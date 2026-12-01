@@ -474,7 +474,7 @@ export const personalProjects = [
     },
     "mark": "/assets/projects/showtracker-mark.png",
     "image": "/assets/projects/showtracker.jpg",
-    "imageAlt": "ShowTracker home watchlist with shows in progress and a shared watch queue",
+    "imageAlt": "ShowTracker desktop watchlist alongside the native iOS app showing live watch progress and shared queues",
     "loop": {
       "src": "/assets/projects/showtracker-loop.mp4",
       "poster": "/assets/projects/showtracker.jpg"
@@ -482,7 +482,7 @@ export const personalProjects = [
     "film": {
       "src": "/assets/projects/showtracker-film.mp4",
       "poster": "/assets/projects/showtracker-film.jpg",
-      "seconds": 38
+      "seconds": 40
     },
     "summary": "A TV, anime and movie tracker I built for personal use. Tracks progress and upcoming episodes across four media providers, with shared watches and imports. Friends and I have used it daily for months.",
     "points": [
@@ -549,7 +549,7 @@ export const heroShots = [
     "status": "Live on the web",
     "url": "https://showtrackerapp.netlify.app",
     "image": "/assets/projects/showtracker.jpg",
-    "imageAlt": "ShowTracker home watchlist with shows in progress and a shared watch queue",
+    "imageAlt": "ShowTracker desktop watchlist alongside the native iOS app showing live watch progress and shared queues",
     "loop": {
       "src": "/assets/projects/showtracker-loop.mp4",
       "poster": "/assets/projects/showtracker.jpg"
