@@ -460,6 +460,8 @@
           filmVideo.poster = link.dataset.poster || "";
           filmVideo.src = link.getAttribute("href");
         }
+        filmVideo.muted = false;
+        filmVideo.volume = 1;
         filmVideo.currentTime = 0;
         document.documentElement.classList.add("film-open");
         film.showModal();

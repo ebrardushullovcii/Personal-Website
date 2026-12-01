@@ -319,7 +319,7 @@ const filmDialog = () => `
           <p class="mono" id="film-title">Product film</p>
           <button class="film-close" type="button" aria-label="Close the film">${icon("x")}</button>
         </div>
-        <video class="film-video" controls muted playsinline preload="none"></video>
+        <video class="film-video" controls playsinline preload="none"></video>
       </div>
     </dialog>`;
 

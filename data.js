@@ -444,7 +444,7 @@ export const personalProjects = [
     },
     "mark": "/assets/projects/clipvault-mark.png",
     "image": "/assets/projects/clipvault.jpg",
-    "imageAlt": "ClipVault editor trimming a League of Legends clip with separate desktop and microphone audio tracks",
+    "imageAlt": "ClipVault editor trimming a VALORANT 5K Ace clip with separate desktop and microphone audio tracks",
     "loop": {
       "src": "/assets/projects/clipvault-loop.mp4",
       "poster": "/assets/projects/clipvault-loop.jpg",
@@ -453,7 +453,7 @@ export const personalProjects = [
     "film": {
       "src": "/assets/projects/clipvault-film.mp4",
       "poster": "/assets/projects/clipvault-film.jpg",
-      "seconds": 35
+      "seconds": 38
     },
     "summary": "A Windows game-clipping app I built for my own use. A replay buffer saves a clip on a hotkey, with separate game and microphone audio tracks, ready to trim and export.",
     "points": [
@@ -561,7 +561,7 @@ export const heroShots = [
     "status": "Released for Windows",
     "url": "https://getclipvault.netlify.app",
     "image": "/assets/projects/clipvault.jpg",
-    "imageAlt": "ClipVault editor trimming a League of Legends clip with separate desktop and microphone audio tracks",
+    "imageAlt": "ClipVault editor trimming a VALORANT 5K Ace clip with separate desktop and microphone audio tracks",
     "loop": {
       "src": "/assets/projects/clipvault-loop.mp4",
       "poster": "/assets/projects/clipvault-loop.jpg",
