@@ -17,7 +17,7 @@ walk(dist);
 let total = 0;
 for (const page of pages) {
   const contents = readFileSync(page, "utf8");
-  const pattern = extname(page) === ".css" ? /url\(\s*["']?([^"')]+)["']?\s*\)/g : /\b(?:href|src|poster|data-src|data-poster)="([^"]+)"/g;
+  const pattern = extname(page) === ".css" ? /url\(\s*["']?([^"')]+)["']?\s*\)/g : /\b(?:href|src|poster|data-src|data-webm|data-poster)="([^"]+)"/g;
   for (const match of contents.matchAll(pattern)) {
     const ref = match[1];
     if (/^(#|%23|https?:|mailto:|data:|\/\/)/.test(ref)) continue;

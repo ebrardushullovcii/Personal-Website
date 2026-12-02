@@ -61,7 +61,7 @@ for (const directory of copiedDirectories) {
 const referencedAssets = new Set();
 for (const page of pages) {
   const contents = readFileSync(join(dist, page), "utf8");
-  const pattern = extname(page) === ".css" ? /url\(\s*["']?([^"')]+)["']?\s*\)/g : /\b(?:href|src|poster|data-src|data-poster)="([^"]+)"/g;
+  const pattern = extname(page) === ".css" ? /url\(\s*["']?([^"')]+)["']?\s*\)/g : /\b(?:href|src|poster|data-src|data-webm|data-poster)="([^"]+)"/g;
   for (const match of contents.matchAll(pattern)) {
     const ref = match[1].trim();
     if (/^(#|%23|https?:|mailto:|data:|\/\/)/.test(ref)) continue;

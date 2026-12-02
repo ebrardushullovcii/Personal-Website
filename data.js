@@ -1,5 +1,7 @@
 // Public portfolio content. Edit here, then run npm run build.
 
+export const mediaCdn = "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com";
+
 export const profile = {
   "firstName": "Ebrar",
   "lastName": "Dushullovci",
@@ -446,12 +448,12 @@ export const personalProjects = [
     "image": "/assets/projects/clipvault.jpg",
     "imageAlt": "ClipVault editor trimming a VALORANT 5K Ace clip with separate desktop and microphone audio tracks",
     "loop": {
-      "src": "/assets/projects/clipvault-loop.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.b55ccd9f.mp4",
       "poster": "/assets/projects/clipvault-loop.jpg",
       "pos": "50% 50%"
     },
     "film": {
-      "src": "/assets/projects/clipvault-film.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-film.7fb4b0ac.mp4",
       "poster": "/assets/projects/clipvault-film.jpg",
       "seconds": 38
     },
@@ -476,11 +478,11 @@ export const personalProjects = [
     "image": "/assets/projects/showtracker.jpg",
     "imageAlt": "ShowTracker desktop watchlist alongside the native iOS app showing live watch progress and shared queues",
     "loop": {
-      "src": "/assets/projects/showtracker-loop.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/showtracker-loop.17e3f73a.mp4",
       "poster": "/assets/projects/showtracker.jpg"
     },
     "film": {
-      "src": "/assets/projects/showtracker-film.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/showtracker-film.06d69133.mp4",
       "poster": "/assets/projects/showtracker-film.jpg",
       "seconds": 40
     },
@@ -505,12 +507,12 @@ export const personalProjects = [
     "image": "/assets/projects/nestor.jpg",
     "imageAlt": "Nestor Job Finder with job results, fit scores, and the details of a selected job, on sample data",
     "loop": {
-      "src": "/assets/projects/nestor-loop.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
       "poster": "/assets/projects/nestor-loop.jpg",
       "zoom": 1.18
     },
     "film": {
-      "src": "/assets/projects/nestor-film.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-film.8e40fcf9.mp4",
       "poster": "/assets/projects/nestor-film.jpg",
       "seconds": 38
     },
@@ -538,7 +540,7 @@ export const heroShots = [
     "image": "/assets/projects/nestor.jpg",
     "imageAlt": "Nestor Job Finder with job results, fit scores, and the details of a selected job, on sample data",
     "loop": {
-      "src": "/assets/projects/nestor-loop.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
       "poster": "/assets/projects/nestor-loop.jpg",
       "zoom": 1.18
     }
@@ -551,7 +553,7 @@ export const heroShots = [
     "image": "/assets/projects/showtracker.jpg",
     "imageAlt": "ShowTracker desktop watchlist alongside the native iOS app showing live watch progress and shared queues",
     "loop": {
-      "src": "/assets/projects/showtracker-loop.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/showtracker-loop.17e3f73a.mp4",
       "poster": "/assets/projects/showtracker.jpg"
     }
   },
@@ -563,7 +565,7 @@ export const heroShots = [
     "image": "/assets/projects/clipvault.jpg",
     "imageAlt": "ClipVault editor trimming a VALORANT 5K Ace clip with separate desktop and microphone audio tracks",
     "loop": {
-      "src": "/assets/projects/clipvault-loop.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.b55ccd9f.mp4",
       "poster": "/assets/projects/clipvault-loop.jpg",
       "pos": "50% 50%"
     }

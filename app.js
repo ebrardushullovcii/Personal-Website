@@ -113,6 +113,8 @@
         const rect = el.getBoundingClientRect();
         const px = (event.clientX - rect.left) / rect.width - 0.5;
         const py = (event.clientY - rect.top) / rect.height - 0.5;
+        el.style.setProperty("--gx", `${((px + 0.5) * 100).toFixed(1)}%`);
+        el.style.setProperty("--gy", `${((py + 0.5) * 100).toFixed(1)}%`);
         el.style.transform = `perspective(900px) rotateX(${(-py * 6).toFixed(2)}deg) rotateY(${(px * 8).toFixed(2)}deg) translateY(-3px)`;
       });
       el.addEventListener("pointerleave", () => {
@@ -411,35 +413,133 @@
   });
 
   /* ---------- product clips: shelf loops play in view, collage loops play on hover ---------- */
+  const setVideoSources = (video, { webm, mp4 }) => {
+    video.textContent = "";
+    if (webm) {
+      const s = document.createElement("source");
+      s.src = webm;
+      s.type = "video/webm";
+      video.appendChild(s);
+    }
+    if (mp4) {
+      const s = document.createElement("source");
+      s.src = mp4;
+      s.type = "video/mp4";
+      video.appendChild(s);
+    }
+  };
   const loadClip = (video) => {
-    if (!video.src && video.dataset.src) video.src = video.dataset.src;
+    if (video.dataset.loaded) return;
+    if (!video.dataset.src && !video.dataset.webm) return;
+    video.dataset.loaded = "1";
+    video.preload = "auto";
+    setVideoSources(video, { webm: video.dataset.webm, mp4: video.dataset.src });
+    video.load();
   };
   const playClip = (video) => {
+    video.dataset.wantPlay = "1";
     loadClip(video);
     const started = video.play();
     if (started && started.catch) started.catch(() => {});
   };
+  const pauseClip = (video) => {
+    delete video.dataset.wantPlay;
+    video.pause();
+  };
   if (!reduceMotion) {
     const shelfClips = [...document.querySelectorAll(".shelf-loop")];
     if (shelfClips.length && "IntersectionObserver" in window) {
+      shelfClips.forEach((video) => {
+        const container = video.closest(".shelf-media");
+        let retries = 0;
+        let stallTimer = null;
+        const reveal = () => {
+          if (video.readyState >= 2) container?.classList.add("playing");
+        };
+        const clearStall = () => {
+          if (stallTimer) {
+            clearTimeout(stallTimer);
+            stallTimer = null;
+          }
+        };
+        const retryIfWanted = () => {
+          if (video.dataset.wantPlay && video.paused) {
+            const p = video.play();
+            if (p && p.catch) p.catch(() => {});
+          }
+        };
+        video.addEventListener("playing", () => {
+          clearStall();
+          retries = 0;
+          reveal();
+        });
+        video.addEventListener("timeupdate", () => {
+          if (video.currentTime > 0.02) {
+            clearStall();
+            reveal();
+          }
+        });
+        video.addEventListener("loadeddata", retryIfWanted);
+        video.addEventListener("canplay", retryIfWanted);
+        video.addEventListener("stalled", () => {
+          if (!video.dataset.wantPlay || retries >= 2 || stallTimer) return;
+          stallTimer = setTimeout(() => {
+            stallTimer = null;
+            if (!video.dataset.wantPlay || video.readyState >= 3) return;
+            retries += 1;
+            const at = video.currentTime;
+            video.load();
+            if (at > 0) video.currentTime = at;
+            const p = video.play();
+            if (p && p.catch) p.catch(() => {});
+          }, 2500);
+        });
+        if (hasHover && container) {
+          container.addEventListener("pointerenter", () => {
+            if (video.paused) playClip(video);
+          });
+        }
+      });
+
+      const preloader = new IntersectionObserver(
+        (entries) =>
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            loadClip(entry.target);
+            preloader.unobserve(entry.target);
+          }),
+        { rootMargin: "700px 0px", threshold: 0.01 },
+      );
       const watcher = new IntersectionObserver(
         (entries) =>
           entries.forEach((entry) => {
             if (entry.isIntersecting) playClip(entry.target);
-            else entry.target.pause();
+            else pauseClip(entry.target);
           }),
-        { rootMargin: "120px 0px", threshold: 0.3 },
+        { rootMargin: "80px 0px", threshold: 0.15 },
       );
-      shelfClips.forEach((video) => watcher.observe(video));
+      shelfClips.forEach((video) => {
+        preloader.observe(video);
+        watcher.observe(video);
+      });
     }
     if (hasHover) {
       document.querySelectorAll(".shot").forEach((shot) => {
         const video = shot.querySelector(".shot-loop");
         if (!video) return;
-        video.addEventListener("playing", () => shot.classList.add("playing"));
+        const showIfWanted = () => {
+          if (video.dataset.wantPlay && video.readyState >= 2) shot.classList.add("playing");
+        };
+        video.addEventListener("playing", showIfWanted);
+        video.addEventListener("loadeddata", () => {
+          if (video.dataset.wantPlay && video.paused) {
+            const p = video.play();
+            if (p && p.catch) p.catch(() => {});
+          }
+        });
         shot.addEventListener("pointerenter", () => playClip(video));
         shot.addEventListener("pointerleave", () => {
-          video.pause();
+          pauseClip(video);
           shot.classList.remove("playing");
         });
       });
@@ -456,9 +556,13 @@
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
         filmTitle.textContent = link.dataset.title || "Product film";
-        if (filmVideo.getAttribute("src") !== link.getAttribute("href")) {
+        const mp4 = link.getAttribute("href");
+        const webm = link.dataset.webm || "";
+        if (filmVideo.dataset.activeHref !== mp4) {
+          filmVideo.dataset.activeHref = mp4;
           filmVideo.poster = link.dataset.poster || "";
-          filmVideo.src = link.getAttribute("href");
+          setVideoSources(filmVideo, { webm, mp4 });
+          filmVideo.load();
         }
         filmVideo.muted = false;
         filmVideo.volume = 1;

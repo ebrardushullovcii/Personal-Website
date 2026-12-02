@@ -975,7 +975,7 @@ em {
   border: 1px solid var(--line-2);
   background: #0e0e11;
   overflow: hidden;
-  transform-style: preserve-3d;
+  isolation: isolate;
   transition: transform 500ms var(--ease-out), box-shadow 500ms var(--ease-out);
   box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
 }
@@ -984,6 +984,7 @@ em {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.1), transparent 60%);
   opacity: 0;
   transition: opacity 300ms var(--ease);
@@ -1003,11 +1004,26 @@ em {
   object-position: top left;
 }
 
-/* Looping product clips: framed like the still, cropped by --zoom when the video has padding baked in. */
-.shelf-media video {
+/* Looping product clips sit over their matching still and fade in only once real frames play. */
+.shelf-media.has-loop .shelf-still,
+.shelf-media .shelf-loop {
   object-position: var(--pos, 0 0);
   transform: scale(var(--zoom, 1));
   transform-origin: 50% 50%;
+}
+
+.shelf-media .shelf-loop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 280ms var(--ease);
+  pointer-events: none;
+}
+
+.shelf-media.playing .shelf-loop {
+  opacity: 1;
 }
 
 .shelf-media.contain {
@@ -2820,9 +2836,15 @@ html.film-open {
   .film[open] .film-frame {
     animation: none;
   }
-  .shot-loop {
+  .shot-loop,
+  .shelf-loop {
     display: none;
   }
+}
+
+html:not(.js) .shot-loop,
+html:not(.js) .shelf-loop {
+  display: none;
 }
 
 /* Readable career history; the timeline is an optional enhancement. */

@@ -6,6 +6,7 @@ import {
   contact,
   earlierRoles,
   experience,
+  mediaCdn,
   milestones,
   personalProjects,
   profile,
@@ -140,11 +141,12 @@ function products() {
             .map(
               (project, index) => `
           <article class="shelf-item reveal" style="--i:${index}">
-            <a class="shelf-media" href="${project.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true" data-tilt>
+            <a class="shelf-media${project.loop ? " has-loop" : ""}" href="${project.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true" data-tilt>
+              <img class="shelf-still" src="${project.loop?.poster || project.image}" alt="${escapeHtml(project.imageAlt)}" loading="lazy" decoding="async"${project.loop ? ` style="--zoom:${project.loop.zoom || 1};--pos:${project.loop.pos || (project.loop.zoom ? "50% 50%" : "0 0")}"` : ""} />
               ${
                 project.loop
-                  ? loopVideo(project.loop, "shelf-loop")
-                  : `<img src="${project.image}" alt="${escapeHtml(project.imageAlt)}" loading="lazy" decoding="async" />`
+                  ? loopVideo({ src: project.loop.src, webm: project.loop.webm, zoom: project.loop.zoom, pos: project.loop.pos }, "shelf-loop")
+                  : ""
               }
             </a>
             <div class="shelf-copy">
@@ -162,7 +164,7 @@ function products() {
                 <a class="btn btn-sm btn-solid" href="${project.primary.href}" target="_blank" rel="noreferrer">${escapeHtml(project.primary.label)}${arrowUpRight}</a>
                 ${
                   project.film
-                    ? `<a class="btn btn-sm" href="${project.film.src}" target="_blank" rel="noreferrer" data-film data-poster="${project.film.poster}" data-title="${escapeHtml(project.name)} in ${project.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${project.film.seconds} s</span></a>`
+                    ? `<a class="btn btn-sm" href="${project.film.src}" target="_blank" rel="noreferrer" data-film${project.film.webm ? ` data-webm="${project.film.webm}"` : ""} data-poster="${project.film.poster}" data-title="${escapeHtml(project.name)} in ${project.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${project.film.seconds} s</span></a>`
                     : ""
                 }
                 ${project.repo !== project.primary.href ? `<a class="textlink" href="${project.repo}" target="_blank" rel="noreferrer">GitHub${arrowUpRight}</a>` : ""}
@@ -336,7 +338,7 @@ export function renderIndex({ version, cssHref = "/styles.css" }) {
       cssHref,
       themeColor: "#0b0b0d",
       fonts: "family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1",
-      extraHead: `<script type="speculationrules">{"prerender":[{"urls":["/canvas/"],"eagerness":"moderate"}]}</script>`,
+      extraHead: `${mediaCdn ? `<link rel="preconnect" href="${mediaCdn}" crossorigin />\n    ` : ""}<script type="speculationrules">{"prerender":[{"urls":["/canvas/"],"eagerness":"moderate"}]}</script>`,
     })}
   </head>
   <body>
