@@ -44,6 +44,15 @@ for (const page of pages) {
   if (extname(page) === ".html" && /\+\d{2,3}[\s-]?\d{2,3}[\s-]?\d{3}[\s-]?\d{3}/.test(contents)) {
     failures.push(`Potential phone number leaked in ${rel}`);
   }
+  if (extname(page) === ".html") {
+    const seenIds = new Set();
+    for (const idMatch of contents.matchAll(/\bid="([^"]+)"/g)) {
+      const id = idMatch[1];
+      if (id === "undefined" || id === "null") failures.push(`Invalid id="${id}" in ${rel}`);
+      if (seenIds.has(id)) failures.push(`Duplicate id="${id}" in ${rel}`);
+      seenIds.add(id);
+    }
+  }
 }
 
 // Privacy & source leak guard
@@ -55,12 +64,18 @@ if (!/assets\/references/.test(gitignore)) {
   failures.push(".gitignore must exclude assets/references");
 }
 
-// Canvas noindex & sitemap boundary
+// Canvas noindex, static node integrity & sitemap boundary
 const canvasHtml = join(dist, "canvas", "index.html");
 if (!existsSync(canvasHtml)) {
   failures.push("Missing dist/canvas/index.html");
-} else if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(readFileSync(canvasHtml, "utf8"))) {
-  failures.push("dist/canvas/index.html must include a noindex robots meta tag");
+} else {
+  const canvasContents = readFileSync(canvasHtml, "utf8");
+  if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(canvasContents)) {
+    failures.push("dist/canvas/index.html must include a noindex robots meta tag");
+  }
+  if (!canvasContents.includes("data-node=")) {
+    failures.push("dist/canvas/index.html must contain rendered Canvas nodes");
+  }
 }
 const sitemapPath = join(dist, "sitemap.xml");
 if (!existsSync(sitemapPath)) {
