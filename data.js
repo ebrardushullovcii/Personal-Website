@@ -8,7 +8,7 @@ export const profile = {
   "name": "Ebrar Dushullovci",
   "role": "Senior Full-Stack Software Engineer",
   "tagline": "I build the software that runs real *operations*.",
-  "pitch": "Senior full-stack engineer working in TypeScript, React/Next.js, Node.js and C#/.NET. At AutomatedPros I lead teams of 3-5 on Orderific, a platform serving thousands of restaurants, and on internal QA and frontend-generation tools. Building software professionally since 2019.",
+  "pitch": "Senior full-stack engineer with 7+ years building web, mobile, and desktop software in TypeScript, React/Next.js, Node.js, and C#/.NET. At AutomatedPros I lead teams of 3–5 on Orderific (serving thousands of restaurants) and internal QA and frontend tooling, while supporting self-hosted LLM serving. Also working part-time as Technical Lead at Nordri.",
   "email": "ebrar.dushullovci@gmail.com",
   "github": "https://github.com/ebrardushullovcii",
   "linkedin": "https://www.linkedin.com/in/ebrar-dushullovci/",
@@ -17,94 +17,122 @@ export const profile = {
   "timezone": "CET/CEST",
   "workMode": "Remote across Europe, UK, and US time zones",
   "availability": "Available now",
-  "updated": "November 2026",
+  "updated": "December 2026",
   "siteUrl": "https://ebrar-dushullovci.netlify.app"
 };
 
 export const stackGroups = [
   {
-    "name": "Development",
+    "name": "Frontend & Mobile",
     "items": [
       "TypeScript",
-      "React / Next.js",
-      "Node.js",
-      "C# / .NET",
-      "Expo / React Native",
+      "React",
+      "Next.js",
+      "Tailwind CSS",
+      "shadcn/ui",
+      "React Native",
+      "Expo",
       "Electron"
     ]
   },
   {
-    "name": "Data and integration",
+    "name": "Backend & Data",
     "items": [
+      "Node.js",
+      "C# / .NET",
+      "ASP.NET Core",
       "SQL Server",
       "PostgreSQL",
       "Convex",
+      "SQLite",
       "REST APIs",
       "WebSockets",
-      "SignalR"
+      "SignalR",
+      "Stripe"
     ]
   },
   {
-    "name": "Quality",
+    "name": "AI & Quality",
     "items": [
+      "vLLM",
+      "LiteLLM",
+      "llama.cpp",
+      "AI Agents & MCP",
       "Playwright",
+      "Vitest",
       "xUnit",
-      "NUnit",
-      "CI/CD"
+      "NUnit"
     ]
   },
   {
-    "name": "Platform",
+    "name": "Platform & Systems",
     "items": [
+      "AWS",
       "Docker",
       "Linux",
       "NGINX",
-      "vLLM",
-      "LiteLLM"
+      "GitHub Actions",
+      "CI/CD",
+      "C++ (libobs)",
+      "FFmpeg"
     ]
   }
 ];
 
 export const skillTiers = [
   {
-    "name": "Development",
+    "name": "Frontend & Mobile",
     "items": [
       "TypeScript",
-      "React / Next.js",
-      "Node.js",
-      "C# / .NET",
-      "Expo / React Native",
+      "React",
+      "Next.js",
+      "Tailwind CSS",
+      "shadcn/ui",
+      "React Native",
+      "Expo",
       "Electron"
     ]
   },
   {
-    "name": "Data and integration",
+    "name": "Backend & Data",
     "items": [
+      "Node.js",
+      "C# / .NET",
+      "ASP.NET Core",
       "SQL Server",
       "PostgreSQL",
       "Convex",
+      "SQLite",
       "REST APIs",
       "WebSockets",
-      "SignalR"
+      "SignalR",
+      "Stripe"
     ]
   },
   {
-    "name": "Quality",
+    "name": "AI & Quality",
     "items": [
+      "vLLM",
+      "LiteLLM",
+      "llama.cpp",
+      "AI Agents & MCP",
       "Playwright",
+      "Vitest",
       "xUnit",
-      "NUnit",
-      "CI/CD"
+      "NUnit"
     ]
   },
   {
-    "name": "Platform",
+    "name": "Platform & Systems",
     "items": [
+      "AWS",
       "Docker",
       "Linux",
       "NGINX",
-      "vLLM",
-      "LiteLLM"
+      "GitHub Actions",
+      "CI/CD",
+      "C++ (libobs)",
+      "FFmpeg"
     ]
   }
 ];
@@ -122,10 +150,11 @@ export const workProjects = [
     "points": [
       {
         "result": "Ordering and kitchen-display workflows.",
-        "how": "Delivered features in React, Next.js and Node.js, including redesigned tablet flows tested with staff."
+        "how": "Replaced polling with per-venue WebSockets and queued order writes so kitchen tickets arrive in under a second, and rebuilt tablet screens in React and shadcn/ui for staff."
       },
       {
-        "result": "Reusable adapters for delivery and payment integrations."
+        "result": "Reusable adapters for delivery and payment integrations.",
+        "how": "Replaced one-off partner wiring with a shared internal order contract and reusable partner adapters."
       },
       {
         "result": "Customer research informed kitchen UI changes.",
@@ -146,7 +175,7 @@ export const workProjects = [
         "label": "less new-integration effort"
       }
     ],
-    "stack": "React · Next.js · TypeScript · Node.js · WebSockets · SQL",
+    "stack": "React · Next.js · TypeScript · Node.js · shadcn/ui · WebSockets · SQL",
     "diagram": {
       "nodes": [
         {
@@ -309,7 +338,7 @@ export const workProjects = [
     "points": [
       {
         "result": "Roughly halved delivery time on design-heavy pages.",
-        "how": "The frontend stage turns Figma design data into React and Next.js interfaces within the wider generation system."
+        "how": "Generates React and Next.js component trees from nested Figma structures within the wider generation system."
       }
     ],
     "outcomes": [
@@ -363,10 +392,10 @@ export const workProjects = [
     "index": "04",
     "tag": "Additional engineering work",
     "title": "Self-hosted model serving",
-    "summary": "Diagnosed timeouts and API failures on the team's vLLM, LiteLLM and llama.cpp model servers, evaluated GPU capacity and worked with DevOps on configuration fixes.",
+    "summary": "Diagnosed timeouts and API failures on the team's self-hosted vLLM and llama.cpp model servers (OpenAI-compatible gateway behind NGINX with LiteLLM routing and hosted-API fallback). Evaluated GPU capacity, worked with DevOps on configuration fixes, and wrote agent and tool-calling guidelines.",
     "points": [],
     "outcomes": [],
-    "stack": "vLLM · LiteLLM · llama.cpp · Docker · NGINX",
+    "stack": "vLLM · LiteLLM · llama.cpp · Docker · NGINX · Linux",
     "diagram": {
       "nodes": [
         {
@@ -459,7 +488,7 @@ export const personalProjects = [
     },
     "summary": "A Windows game-clipping app I built for my own use. A replay buffer saves a clip on a hotkey, with separate game and microphone audio tracks, ready to trim and export.",
     "points": [
-      "C++/libobs capture with NVENC encoding and x264 fallback; an Electron/React editor for trimming and FFmpeg export.",
+      "C++/libobs capture with NVENC hardware encoding and x264 software fallback; an Electron/React editor for trimming and FFmpeg export.",
       "Installer and portable releases on GitHub. Friends and I have used it daily for months."
     ],
     "stack": "C++ · libobs · Electron · React · FFmpeg"
@@ -516,7 +545,7 @@ export const personalProjects = [
       "poster": "/assets/projects/nestor-film.jpg",
       "seconds": 38
     },
-    "summary": "An Electron/React job-search app in development, with typed IPC and resumable Playwright browser workflows, using TypeScript and SQLite.",
+    "summary": "A local-first Electron/React job-search desktop workspace in development, built in a TypeScript monorepo with SQLite, typed IPC boundaries, and resumable Playwright browser workflows.",
     "points": [],
     "stack": "Electron · React · TypeScript · SQLite · Playwright"
   }
@@ -596,7 +625,7 @@ export const experience = [
     "company": "AutomatedPros",
     "mode": "Full-time / Remote",
     "current": true,
-    "summary": "Lead 3-5 engineers across architecture, code review and delivery on Orderific and internal engineering tools.",
+    "summary": "Lead 3–5 engineers across projects, covering architecture, code reviews, and delivery on Orderific and internal engineering tools, while supporting self-hosted LLM serving.",
     "points": [
       {
         "result": "Worked with the team to rewrite an Elixir/Phoenix codebase in Node.js because too few engineers could maintain the original stack."
@@ -616,8 +645,8 @@ export const experience = [
     "summary": "Sole engineer and product decision owner for a Swiss services marketplace in invite-only user testing. Web, mobile and admin with TypeScript, Next.js, Expo/React Native, Convex and Stripe Connect.",
     "points": [
       {
-        "result": "Designed payment recovery around partial failures.",
-        "how": "Webhook events are stored before processing and retried. Payouts reserve an operation before calling Stripe, so retries reuse it instead of starting a new payout."
+        "result": "Designed recovery for partial failures between Stripe and Nordri's records.",
+        "how": "Incoming webhook events are persisted before processing and retried. Payouts reserve a stable operation record before calling Stripe, so retries reuse it instead of starting a new payout."
       }
     ]
   },
@@ -630,8 +659,14 @@ export const experience = [
     "title": ".NET Consultant",
     "company": "Infotech L.L.C.",
     "mode": "Part-time consultancy / Remote",
-    "summary": ".NET architecture reviews, SQL performance work and production incident support alongside my primary role.",
+    "summary": "Provided .NET architecture reviews, planned modernization from .NET Framework to modern .NET, tuned SQL Server performance, right-sized AWS instances, and supported production incidents alongside my primary role.",
     "points": [
+      {
+        "result": "Profiled slow SQL Server workflows with execution plans, added missing indexes, replaced N+1 loops with set-based queries, and cut end-of-day reporting from minutes to seconds using precomputed report tables."
+      },
+      {
+        "result": "Right-sized AWS instances and scheduled off-hours non-production shutdowns, and supported production incidents using runbooks and deployment rollback paths."
+      },
       {
         "result": "Mentored six junior developers through pairing and written playbooks, reducing onboarding from four weeks to ten days."
       }
@@ -646,7 +681,7 @@ export const experience = [
     "title": "Chief Experience Officer",
     "company": "Orderific (AutomatedPros)",
     "mode": "Customer experience and QA leadership",
-    "summary": "Led customer experience and QA for Orderific, a product within AutomatedPros. Grew QA from two to five, selected its tools and translated support and test findings into release priorities.",
+    "summary": "Led customer experience and QA for Orderific, a product within AutomatedPros. Grew QA from two to five, selected its testing tools, introduced pre-release QA gates and automated regression checks for high-traffic flows, and translated recurring support and test findings into release priorities.",
     "points": [
       "Chose to return to hands-on engineering in July 2023 to focus on building products."
     ]
@@ -660,10 +695,10 @@ export const experience = [
     "title": ".NET Developer",
     "company": "Infotech L.L.C.",
     "mode": "Full-time / Hybrid",
-    "summary": "Developed C# desktop business software with WPF, WinForms and SQL Server for a suite used by around 1,000 client businesses: inventory, sales, tax documents, POS, restaurants, repair workshops and fuel-pump control.",
+    "summary": "Developed C# desktop business software with WPF, WinForms and SQL Server for a suite used by around 1,000 client businesses: POS, inventory, sales, automated invoicing and tax documents, restaurant orders, repair workshops and fuel-pump hardware control.",
     "points": [
-      "Reduced car-repair parts lookup from 15 seconds to 2 seconds.",
-      "Led development of a .NET MVC logistics and delivery web application covering registration, ordering, tracking and database work."
+      "Reduced car-repair parts lookup from 15 seconds to 2 seconds by replacing full-catalog client filtering with indexed SQL Server queries, pagination, and cached reference lists.",
+      "Led development of an ASP.NET MVC logistics and delivery web application covering registration, ordering, live tracking, and database tuning."
     ]
   },
   {
@@ -675,7 +710,7 @@ export const experience = [
     "title": "Junior .NET Developer",
     "company": "CREA-KO",
     "mode": "First developer role",
-    "summary": "Contributed to a team migration of a web ERP from .NET Framework to .NET Core MVC, refactoring frontend and backend code and replacing deprecated dependencies.",
+    "summary": "Contributed to migrating a web ERP from .NET Framework to ASP.NET Core MVC, refactoring frontend and backend modules and replacing deprecated NuGet packages to clear CI security warnings.",
     "points": []
   }
 ];
