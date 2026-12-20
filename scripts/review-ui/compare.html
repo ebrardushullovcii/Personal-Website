@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Local vs Live · Portfolio Comparison Studio</title>
+  <link rel="icon" href="/__review-ui/favicons/active.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08080b;
+      --panel: #131318;
+      --panel-2: #1b1b23;
+      --line: rgba(255, 255, 255, 0.1);
+      --line-2: rgba(255, 255, 255, 0.18);
+      --ink: #f2efe9;
+      --ink-2: #c2bdb4;
+      --ink-3: #969088;
+      --amber: #ffb454;
+      --amber-2: #ffcd85;
+      --mint: #7fe0b0;
+      --mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; }
+    .app { display: grid; grid-template-rows: 54px 40px 1fr; height: 100vh; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+    }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .brand { font-weight: 700; font-size: 14px; }
+    .pill-group { display: inline-flex; padding: 3px; border-radius: 999px; background: #0a0a0e; border: 1px solid var(--line); gap: 3px; }
+    .pill { padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-size: 12px; font-weight: 500; cursor: pointer; }
+    .pill.active { background: var(--amber); color: #2b1a00; font-weight: 600; }
+    .btn {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-2);
+      color: var(--ink-2); font-size: 12px; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { color: var(--ink); border-color: var(--amber); }
+
+    .subbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 16px; background: #0d0d11; border-bottom: 1px solid var(--line);
+      font-family: var(--mono); font-size: 11px; color: var(--ink-3);
+    }
+    .jump {
+      padding: 3px 9px; border-radius: 999px; border: 1px solid transparent; background: transparent;
+      color: var(--ink-2); font-family: var(--mono); font-size: 11px; cursor: pointer;
+    }
+    .jump:hover { border-color: var(--line-2); color: var(--ink); }
+
+    .stage { position: relative; overflow: hidden; background: #050507; }
+
+    /* Labels cleanly tucked at bottom corners so they never overlap the embedded site navbar */
+    .pane-tag {
+      position: absolute; bottom: 14px; z-index: 20; padding: 5px 11px; border-radius: 999px;
+      font-family: var(--mono); font-size: 11px; font-weight: 600; pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+    .tag-live { left: 16px; background: rgba(20, 20, 26, 0.92); border: 1px solid var(--line-2); color: var(--ink-2); }
+    .tag-local { right: 16px; background: rgba(24, 19, 12, 0.92); border: 1px solid rgba(255, 180, 84, 0.55); color: var(--amber-2); }
+
+    /* Viewport containers */
+    .mode-wipe .pane-live, .mode-wipe .pane-local,
+    .mode-flip .pane-live, .mode-flip .pane-local {
+      position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+    }
+    .mode-wipe .pane-local { clip-path: inset(0 0 0 var(--split, 50%)); z-index: 2; }
+    .mode-wipe .pane-live { z-index: 1; }
+
+    .mode-flip .pane-live { z-index: 1; opacity: 1; }
+    .mode-flip .pane-local { z-index: 2; opacity: 1; }
+    .mode-flip.showing-live .pane-local { opacity: 0; pointer-events: none; }
+
+    .mode-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--line); }
+    .mode-split .pane-live, .mode-split .pane-local { position: relative; overflow: hidden; display: grid; place-items: center; background: #050507; }
+
+    .frame-shell { position: relative; transform-origin: center center; box-shadow: 0 24px 70px rgba(0,0,0,0.8); }
+    .frame-shell iframe { border: 0; display: block; background: #0b0b0d; }
+
+    .wipe-handle {
+      display: none; position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 3px;
+      background: var(--amber); z-index: 25; cursor: ew-resize; transform: translateX(-50%);
+      box-shadow: 0 0 18px rgba(255, 180, 84, 0.7);
+    }
+    .mode-wipe .wipe-handle { display: block; }
+    .wipe-knob {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 34px; height: 34px; border-radius: 50%; background: var(--amber); color: #2b1a00;
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,0.7);
+    }
+
+    /* Changes drawer */
+    .drawer {
+      position: fixed; right: 16px; bottom: 16px; z-index: 40; width: 380px; max-height: 70vh; overflow-y: auto;
+      padding: 16px 18px; border-radius: 14px; background: rgba(19, 19, 24, 0.96);
+      border: 1px solid var(--line-2); box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
+      display: none;
+    }
+    .drawer.open { display: block; }
+    .drawer h3 { margin: 0 0 10px; font-size: 14px; color: var(--amber-2); }
+    .drawer ul { margin: 0; padding: 0 0 0 16px; font-size: 12.5px; line-height: 1.55; color: var(--ink-2); display: grid; gap: 7px; }
+    .drawer strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="row">
+        <span class="brand">Local vs. Live Comparison</span>
+        <div class="pill-group" role="tablist">
+          <button class="pill active" data-mode="wipe">Curtain Wipe</button>
+          <button class="pill" data-mode="flip">Instant Flip (Space)</button>
+          <button class="pill" data-mode="split">Side-by-Side</button>
+        </div>
+        <div class="pill-group">
+          <button class="pill active" data-vp="1440">1440px Desktop</button>
+          <button class="pill" data-vp="390">390px Mobile</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" id="btn-changes">What Changed (12)</button>
+        <a class="btn" href="/__lab">Companion Lab →</a>
+        <a class="btn" href="https://ebrar-dushullovci.netlify.app" target="_blank" rel="noreferrer">Open Live ↗</a>
+      </div>
+    </header>
+
+    <div class="subbar">
+      <div class="row">
+        <span>Jump both:</span>
+        <button class="jump" data-jump="#hero">Hero</button>
+        <button class="jump" data-jump="#work">Work</button>
+        <button class="jump" data-jump="#products">Products</button>
+        <button class="jump" data-jump="#experience">Experience</button>
+        <button class="jump" data-jump="#about">About</button>
+        <button class="jump" data-jump="#contact">Contact</button>
+      </div>
+      <span id="hint">Drag the amber divider · scroll either side to sync both · press Space in Flip mode</span>
+    </div>
+
+    <main class="stage mode-wipe" id="stage">
+      <span class="pane-tag tag-live" id="lbl-live">LIVE · ebrar-dushullovci.netlify.app</span>
+      <span class="pane-tag tag-local" id="lbl-local">LOCAL · upgraded build</span>
+
+      <div class="pane-live">
+        <div class="frame-shell" id="shell-live">
+          <iframe id="f-live" src="/__live/" title="Live production site"></iframe>
+        </div>
+      </div>
+      <div class="pane-local">
+        <div class="frame-shell" id="shell-local">
+          <iframe id="f-local" src="/" title="Local upgraded site"></iframe>
+        </div>
+      </div>
+      <div class="wipe-handle" id="handle"><div class="wipe-knob">↔</div></div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="drawer">
+    <h3>Key Upgrades (Local vs. Live)</h3>
+    <ul>
+      <li><strong>47 Companion Moves &amp; Scenes:</strong> 18 orb travel moves (skateboard, jetpack, parachute, trampoline, zipline, boomerang, wave-surf, afterimage, cannon + all 9 originals), 17 scroll-persistent contextual page scenes (ClipVault 5K blaster frame-synced to shots/hotkey, ShowTracker couch+popcorn, Nestor magnifier, Orderific chef+bell, TestingMill bug-swat, Timeline skate, About Yuna &amp; charcoal grill, Contact @ paper plane), and 12 reactions/physics!</li>
+      <li><strong>8 Brand-New 3D Chibi Sprites + 3 Cleaned Originals:</strong> <code>sit-dangle</code>, <code>blaster-aim</code>, <code>blaster-fire</code>, <code>popcorn-watch</code>, <code>popcorn-munch</code>, <code>inspect</code>, <code>sleep</code>, <code>yuna-pet</code>, plus artifact cleanup on <code>balloon-pull</code>, <code>land</code>, <code>wings</code>.</li>
+      <li><strong>New Favicon Pack:</strong> Tight-cropped 3D Mini-Ebrar portrait badge (plus 3 alternate concepts testable in <code>/__lab</code>).</li>
+      <li><strong>De-slopped Typography &amp; Rhythm:</strong> Reserved gold italic serif for Hero &amp; About only; distinct surface chapters (Hero grid, deeper cinema Products, warm About/Contact); lifted muted contrast to AA.</li>
+      <li><strong>Desktop Nav &amp; Sculpted Dark Orbs:</strong> Restored clean desktop header nav; restyled light-mode marbles to obsidian/amber orbs with hairline rail; fixed 1440px "Experience" label overlapping the timeline.</li>
+      <li><strong>Interactive Hero Deck:</strong> Selector tabs bring Orderific, ClipVault, ShowTracker, or Nestor forward (ClipVault no longer buried/hidden on mobile).</li>
+      <li><strong>Interactive Work Diagrams &amp; Bug Fixes:</strong> Fixed TestingMill backwards diagonal edge, auto-fitted viewBoxes, added node hover notes + live Orderific/TestingMill simulations, rendered Work #04 AI serving diagram, single-baseline metrics.</li>
+      <li><strong>ShowTracker Size Bug Fixed:</strong> Flipped even-row grid columns so ShowTracker gets the full 7fr media frame + per-product ambilight glow.</li>
+      <li><strong>Experience, Method &amp; Skills Elevated:</strong> Segmented Interactive Timeline / 2-column Role List switcher, numbered How I Work cards, full-width Brand-SVG Skill chips.</li>
+      <li><strong>Contact Email Fix &amp; Copy Polish:</strong> Separated one-click Copy from mailto, deduplicated headings &amp; ClipVault/ShowTracker copy, added Nestor bullets.</li>
+    </ul>
+  </aside>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const fLive = document.getElementById('f-live');
+    const fLocal = document.getElementById('f-local');
+    const sLive = document.getElementById('shell-live');
+    const sLocal = document.getElementById('shell-local');
+    const handle = document.getElementById('handle');
+    let mode = 'wipe';
+    let vpWidth = 1440;
+    let syncing = false;
+
+    function layoutFrames() {
+      const rect = stage.getBoundingClientRect();
+      const availW = mode === 'split' ? (rect.width / 2) - 16 : rect.width - 24;
+      const availH = rect.height - 20;
+      const targetW = vpWidth;
+      const scale = Math.min(1, availW / targetW);
+      const frameH = Math.round(availH / scale);
+      for (const [shell, ifr] of [[sLive, fLive], [sLocal, fLocal]]) {
+        ifr.style.width = `${targetW}px`;
+        ifr.style.height = `${frameH}px`;
+        shell.style.width = `${targetW}px`;
+        shell.style.height = `${frameH}px`;
+        shell.style.transform = `scale(${scale.toFixed(4)})`;
+      }
+    }
+
+    function setMode(next) {
+      mode = next;
+      stage.className = `stage mode-${mode}`;
+      document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+      layoutFrames();
+    }
+
+    document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+    document.querySelectorAll('[data-vp]').forEach((b) => b.addEventListener('click', () => {
+      vpWidth = Number(b.dataset.vp);
+      document.querySelectorAll('[data-vp]').forEach((x) => x.classList.toggle('active', x === b));
+      layoutFrames();
+    }));
+
+    document.getElementById('btn-changes').addEventListener('click', () => {
+      document.getElementById('drawer').classList.toggle('open');
+    });
+
+    // Curtain drag
+    let dragging = false;
+    handle.addEventListener('pointerdown', (e) => { dragging = true; handle.setPointerCapture(e.pointerId); });
+    addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const r = stage.getBoundingClientRect();
+      const pct = Math.max(5, Math.min(95, ((e.clientX - r.left) / r.width) * 100));
+      stage.style.setProperty('--split', `${pct.toFixed(2)}%`);
+    });
+    addEventListener('pointerup', () => { dragging = false; });
+
+    // Spacebar instant flip
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && mode === 'flip' && !e.target.closest('button,input,textarea')) {
+        e.preventDefault();
+        stage.classList.toggle('showing-live');
+        const showingLive = stage.classList.contains('showing-live');
+        document.getElementById('lbl-live').style.opacity = showingLive ? '1' : '0.35';
+        document.getElementById('lbl-local').style.opacity = showingLive ? '0.35' : '1';
+      }
+    });
+
+    // Section jump sync
+    document.querySelectorAll('[data-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sel = btn.dataset.jump;
+        for (const ifr of [fLive, fLocal]) {
+          try {
+            const el = ifr.contentDocument?.querySelector(sel);
+            if (el) ifr.contentWindow.scrollTo({ top: Math.max(0, el.offsetTop - 76), behavior: 'smooth' });
+          } catch {}
+        }
+      });
+    });
+
+    // Proportional scroll sync between same-origin Live & Local iframes
+    function bindScroll(src, dst) {
+      try {
+        src.contentWindow.addEventListener('scroll', () => {
+          if (syncing) return;
+          syncing = true;
+          const sd = src.contentDocument.documentElement;
+          const dd = dst.contentDocument.documentElement;
+          const maxS = Math.max(1, sd.scrollHeight - src.contentWindow.innerHeight);
+          const ratio = src.contentWindow.scrollY / maxS;
+          const maxD = Math.max(1, dd.scrollHeight - dst.contentWindow.innerHeight);
+          dst.contentWindow.scrollTo(0, Math.round(ratio * maxD));
+          requestAnimationFrame(() => { syncing = false; });
+        }, { passive: true });
+      } catch {}
+    }
+
+    fLive.addEventListener('load', () => bindScroll(fLive, fLocal));
+    fLocal.addEventListener('load', () => bindScroll(fLocal, fLive));
+    addEventListener('resize', layoutFrames);
+    layoutFrames();
+  </script>
+</body>
+</html>

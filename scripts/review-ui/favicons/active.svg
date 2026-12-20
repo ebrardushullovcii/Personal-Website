@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="e3bg" cx="68%" cy="32%" r="82%">
+      <stop offset="0%" stop-color="#1e1b18"/>
+      <stop offset="58%" stop-color="#111115"/>
+      <stop offset="100%" stop-color="#09090c"/>
+    </radialGradient>
+    <linearGradient id="e3rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffcd85" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="e3bone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f4ee"/>
+      <stop offset="100%" stop-color="#dcd5ca"/>
+    </linearGradient>
+    <linearGradient id="e3gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffca74"/>
+      <stop offset="100%" stop-color="#f2a23a"/>
+    </linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#e3bg)" stroke="url(#e3rim)" stroke-width="2.5"/>
+  <rect x="27" y="29" width="74" height="16" rx="8" fill="url(#e3bone)"/>
+  <rect x="27" y="56" width="49" height="16" rx="8" fill="url(#e3gold)"/>
+  <circle cx="93" cy="64" r="8.2" fill="url(#e3gold)"/>
+  <rect x="27" y="83" width="74" height="16" rx="8" fill="url(#e3bone)"/>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="d4bg" cx="76%" cy="46%" r="76%">
+      <stop offset="0%" stop-color="#282016"/>
+      <stop offset="56%" stop-color="#121216"/>
+      <stop offset="100%" stop-color="#09090c"/>
+    </radialGradient>
+    <linearGradient id="d4rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffcd85" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="d4bone" x1="0" y1="0" x2="1" y2="0.2">
+      <stop offset="0%" stop-color="#f7f4ee"/>
+      <stop offset="100%" stop-color="#cec6b9"/>
+    </linearGradient>
+    <linearGradient id="d4gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffd995"/>
+      <stop offset="100%" stop-color="#eb9c34"/>
+    </linearGradient>
+    <radialGradient id="d4orb" cx="34%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#fff4cd"/>
+      <stop offset="46%" stop-color="#ffb454"/>
+      <stop offset="100%" stop-color="#9e5c12"/>
+    </radialGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#d4bg)" stroke="url(#d4rim)" stroke-width="2.5"/>
+  <rect x="26" y="28" width="76" height="16" rx="4" fill="url(#d4bone)"/>
+  <rect x="26" y="56" width="50" height="16" rx="4" fill="url(#d4gold)"/>
+  <circle cx="93" cy="64" r="9.5" fill="url(#d4orb)"/>
+  <rect x="26" y="84" width="66" height="16" rx="4" fill="url(#d4bone)"/>
+</svg>

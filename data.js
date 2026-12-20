@@ -8,7 +8,7 @@ export const profile = {
   "name": "Ebrar Dushullovci",
   "role": "Senior Full-Stack Software Engineer",
   "tagline": "I build the software that runs real *operations*.",
-  "pitch": "Senior full-stack engineer with 7+ years building web, mobile, and desktop software in TypeScript, React/Next.js, Node.js, and C#/.NET. At AutomatedPros I lead teams of 3–5 on Orderific (serving thousands of restaurants) and internal QA and frontend tooling, while supporting self-hosted LLM serving. Also working part-time as Technical Lead at Nordri.",
+  "pitch": "7+ years shipping web, mobile, and desktop software in TypeScript, React/Next.js, Node.js, and C#/.NET. At AutomatedPros I lead teams of 3–5 on Orderific (serving thousands of restaurants) and internal QA and frontend tools, while supporting self-hosted LLM serving. Also part-time Technical Lead at Nordri.",
   "email": "ebrar.dushullovci@gmail.com",
   "github": "https://github.com/ebrardushullovcii",
   "linkedin": "https://www.linkedin.com/in/ebrar-dushullovci/",
@@ -149,7 +149,7 @@ export const workProjects = [
     "summary": "Ordering and kitchen-display work on Orderific, AutomatedPros' restaurant platform, which serves thousands of restaurants. I lead engineers across architecture, code review and delivery, and work directly with the people using the software.",
     "points": [
       {
-        "result": "Ordering and kitchen-display workflows.",
+        "result": "Kitchen tickets in under a second.",
         "how": "Replaced polling with per-venue WebSockets and queued order writes so kitchen tickets arrive in under a second, and rebuilt tablet screens in React and shadcn/ui for staff."
       },
       {
@@ -157,7 +157,7 @@ export const workProjects = [
         "how": "Replaced one-off partner wiring with a shared internal order contract and reusable partner adapters."
       },
       {
-        "result": "Customer research informed kitchen UI changes.",
+        "result": "Field visits in Dubai drove the kitchen UI redesign.",
         "how": "Across my customer-experience and engineering roles, I visited prospective restaurants in Dubai. Watching chefs use the screens exposed touch controls that were too small and information they did not need."
       }
     ],
@@ -167,7 +167,7 @@ export const workProjects = [
         "label": "placement to kitchen"
       },
       {
-        "value": "83% to 98%",
+        "value": "83% → 98%",
         "label": "staff task completion in usability tests"
       },
       {
@@ -177,46 +177,54 @@ export const workProjects = [
     ],
     "stack": "React · Next.js · TypeScript · Node.js · shadcn/ui · WebSockets · SQL",
     "diagram": {
+      "sim": "orderific",
+      "simLabel": "Simulate order",
       "nodes": [
         {
           "id": "app",
           "x": 10,
           "y": 30,
-          "w": 118,
+          "w": 124,
           "label": "Customer app",
-          "sub": "web · kiosk"
+          "sub": "web · kiosk",
+          "note": "Web menus and in-store kiosks submit structured order payloads directly to the order service."
         },
         {
           "id": "pos",
           "x": 10,
           "y": 140,
-          "w": 118,
+          "w": 124,
           "label": "POS / service",
-          "sub": "staff screens"
+          "sub": "staff screens",
+          "note": "Counter and floor staff enter table and pickup tickets on rebuilt React + shadcn/ui tablets."
         },
         {
           "id": "svc",
           "x": 196,
           "y": 85,
-          "w": 128,
+          "w": 132,
           "label": "Order service",
-          "sub": "ordering workflows"
+          "sub": "queued · WS",
+          "core": true,
+          "note": "Shared internal order contract with queued writes and per-venue WebSocket fan-out."
         },
         {
           "id": "kds",
           "x": 392,
           "y": 30,
-          "w": 118,
+          "w": 124,
           "label": "Kitchen display",
-          "sub": "order tickets"
+          "sub": "<1s tickets",
+          "note": "High-contrast tablet tickets sized for busy kitchens after observing chefs in Dubai."
         },
         {
           "id": "mgmt",
           "x": 392,
           "y": 140,
-          "w": 118,
+          "w": 124,
           "label": "Management",
-          "sub": "dashboards"
+          "sub": "dashboards",
+          "note": "Live sales, venue telemetry, and partner delivery status synced from the same event stream."
         }
       ],
       "edges": [
@@ -244,7 +252,7 @@ export const workProjects = [
     "index": "02",
     "tag": "Internal platform",
     "title": "TestingMill",
-    "summary": "I proposed and led TestingMill, the platform used for all of our internal end-to-end tests by about 20 developers and 5-10 QA staff. I built most of the backend and some of the frontend.",
+    "summary": "I proposed and led TestingMill, our internal end-to-end testing platform used by ~20 developers and 5–10 QA staff. I built the core backend and contributed across the Next.js frontend.",
     "points": [
       {
         "result": "Regression runs went from days to hours.",
@@ -257,56 +265,64 @@ export const workProjects = [
         "label": "developers"
       },
       {
-        "value": "5-10",
+        "value": "5–10",
         "label": "QA staff"
       },
       {
-        "value": "Days to hours",
+        "value": "Days → hrs",
         "label": "regression runs"
       }
     ],
     "stack": "TypeScript · Next.js · REST APIs · QA automation",
     "diagram": {
+      "sim": "testingmill",
+      "simLabel": "Run test batch",
       "nodes": [
         {
           "id": "tpl",
           "x": 10,
           "y": 85,
-          "w": 112,
+          "w": 116,
           "label": "Test templates",
-          "sub": "defined by QA"
+          "sub": "defined by QA",
+          "note": "QA authors reusable API test flows and datasets without touching harness boilerplate."
         },
         {
           "id": "api",
           "x": 176,
           "y": 85,
-          "w": 112,
+          "w": 116,
           "label": "API test cases",
-          "sub": "executable"
+          "sub": "executable",
+          "core": true,
+          "note": "Typed test definitions compiled with environment datasets for repeatable runs."
         },
         {
           "id": "run",
           "x": 342,
-          "y": 30,
-          "w": 112,
+          "y": 24,
+          "w": 116,
           "label": "Batch runs",
-          "sub": "on demand"
+          "sub": "on demand",
+          "note": "Parallel single or full-suite batches kicked off by developers and QA before releases."
         },
         {
           "id": "res",
           "x": 342,
-          "y": 140,
-          "w": 112,
+          "y": 142,
+          "w": 116,
           "label": "Results",
-          "sub": "streamed live"
+          "sub": "streamed live",
+          "note": "Step-by-step pass/fail telemetry streamed live with persistent run history."
         },
         {
           "id": "tkt",
-          "x": 500,
-          "y": 140,
+          "x": 506,
+          "y": 142,
           "w": 112,
           "label": "Ticket",
-          "sub": "auto-created"
+          "sub": "auto-created",
+          "note": "Failing assertions automatically open reproducible failure tickets with run traces."
         }
       ],
       "edges": [
@@ -353,26 +369,30 @@ export const workProjects = [
         {
           "id": "fig",
           "x": 10,
-          "y": 85,
-          "w": 112,
+          "y": 72,
+          "w": 124,
           "label": "Figma file",
-          "sub": "nested structure"
+          "sub": "nested structure",
+          "note": "Reads nested layout frames, tokens, and hierarchy directly from source Figma trees."
         },
         {
           "id": "map",
-          "x": 176,
-          "y": 85,
-          "w": 112,
+          "x": 190,
+          "y": 72,
+          "w": 134,
           "label": "Generation",
-          "sub": "Laravel pipeline"
+          "sub": "Laravel pipeline",
+          "core": true,
+          "note": "Frontend-generation stage inside the Laravel orchestration pipeline."
         },
         {
           "id": "tree",
-          "x": 342,
-          "y": 85,
-          "w": 112,
+          "x": 380,
+          "y": 72,
+          "w": 132,
           "label": "Component tree",
-          "sub": "React / Next.js"
+          "sub": "React / Next.js",
+          "note": "Outputs composable React and Next.js component trees ready for engineering polish."
         }
       ],
       "edges": [
@@ -392,7 +412,7 @@ export const workProjects = [
     "index": "04",
     "tag": "Additional engineering work",
     "title": "Self-hosted model serving",
-    "summary": "Diagnosed timeouts and API failures on the team's self-hosted vLLM and llama.cpp model servers (OpenAI-compatible gateway behind NGINX with LiteLLM routing and hosted-API fallback). Evaluated GPU capacity, worked with DevOps on configuration fixes, and wrote agent and tool-calling guidelines.",
+    "summary": "Diagnosed timeouts and API failures on the team's self-hosted vLLM and llama.cpp model servers (OpenAI-compatible LiteLLM routing to GPU servers behind NGINX, with hosted-API fallback). Evaluated GPU capacity, worked with DevOps on configuration fixes, and wrote agent and tool-calling guidelines.",
     "points": [],
     "outcomes": [],
     "stack": "vLLM · LiteLLM · llama.cpp · Docker · NGINX · Linux",
@@ -402,58 +422,64 @@ export const workProjects = [
           "id": "team",
           "x": 10,
           "y": 85,
-          "w": 100,
+          "w": 104,
           "label": "Engineers",
-          "sub": "IDEs · agents"
-        },
-        {
-          "id": "gw",
-          "x": 160,
-          "y": 85,
-          "w": 110,
-          "label": "NGINX gateway",
-          "sub": "auth · TLS"
+          "sub": "IDEs · agents",
+          "note": "Developers and coding agents sending OpenAI-compatible requests."
         },
         {
           "id": "rt",
-          "x": 320,
+          "x": 156,
           "y": 85,
-          "w": 100,
+          "w": 106,
           "label": "LiteLLM",
-          "sub": "routing"
+          "sub": "routing",
+          "core": true,
+          "note": "OpenAI-compatible model routing with hosted-API fallback when local GPUs saturate."
+        },
+        {
+          "id": "gw",
+          "x": 304,
+          "y": 85,
+          "w": 114,
+          "label": "NGINX gateway",
+          "sub": "auth · TLS",
+          "note": "Reverse proxy in front of GPU servers: TLS, auth, and tuned stream timeouts."
         },
         {
           "id": "m1",
-          "x": 470,
+          "x": 462,
           "y": 30,
-          "w": 100,
+          "w": 106,
           "label": "vLLM",
-          "sub": "GPU node A"
+          "sub": "GPU node A",
+          "note": "Self-hosted inference node tuned for team concurrency."
         },
         {
           "id": "m2",
-          "x": 470,
+          "x": 462,
           "y": 140,
-          "w": 100,
-          "label": "vLLM",
-          "sub": "GPU node B"
+          "w": 106,
+          "label": "llama.cpp",
+          "sub": "GPU node B",
+          "note": "Secondary model server backed by capacity and tool-calling benchmarks."
         }
       ],
       "edges": [
         [
           "team",
-          "gw"
-        ],
-        [
-          "gw",
           "rt"
         ],
         [
           "rt",
+          "gw"
+        ],
+        [
+          "gw",
           "m1"
         ],
         [
-          "rt",
+          "gw",
           "m2"
         ]
       ]
@@ -475,14 +501,15 @@ export const personalProjects = [
     },
     "mark": "/assets/projects/clipvault-mark.png",
     "image": "/assets/projects/clipvault.jpg",
-    "imageAlt": "ClipVault editor trimming a VALORANT 5K Ace clip with separate desktop and microphone audio tracks",
+    "imageAlt": "ClipVault 2.0.1 clip library showing captured VALORANT, Tekken 8, League of Legends, and Counter-Strike 2 highlights with filters and search",
     "loop": {
-      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.b55ccd9f.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.6f3d26ac.mp4",
       "poster": "/assets/projects/clipvault-loop.jpg",
-      "pos": "50% 50%"
+      "pos": "50% 50%",
+      "zoom": 1.2
     },
     "film": {
-      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-film.7fb4b0ac.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-film.1fdf8224.mp4",
       "poster": "/assets/projects/clipvault-film.jpg",
       "seconds": 38
     },
@@ -515,9 +542,9 @@ export const personalProjects = [
       "poster": "/assets/projects/showtracker-film.jpg",
       "seconds": 40
     },
-    "summary": "A TV, anime and movie tracker I built for personal use. Tracks progress and upcoming episodes across four media providers, with shared watches and imports. Friends and I have used it daily for months.",
+    "summary": "A TV, anime, and movie tracker for web and mobile. Tracks progress and upcoming episodes across four media providers with shared watchlists and imports—used daily with friends.",
     "points": [
-      "Built with Expo/React Native, TypeScript and Convex. iOS and Android are mobile targets, not store releases.",
+      "Live on the web with Expo/React Native, TypeScript, and Convex; iOS and Android are built as mobile targets (not app-store releases).",
       "Reconciles episode identities across providers. Compact indexed projections cut data read by about 84% in a 203-title release-sync replay test."
     ],
     "stack": "Expo · React Native · TypeScript · Convex · NativeWind"
@@ -545,8 +572,11 @@ export const personalProjects = [
       "poster": "/assets/projects/nestor-film.jpg",
       "seconds": 38
     },
-    "summary": "A local-first Electron/React job-search desktop workspace in development, built in a TypeScript monorepo with SQLite, typed IPC boundaries, and resumable Playwright browser workflows.",
-    "points": [],
+    "summary": "A local-first desktop workspace for finding, scoring, and tracking job applications—currently in active development.",
+    "points": [
+      "Electron and React desktop app over local SQLite storage with typed IPC boundaries.",
+      "Resumable Playwright browser workflows built inside a TypeScript monorepo."
+    ],
     "stack": "Electron · React · TypeScript · SQLite · Playwright"
   }
 ];
@@ -592,10 +622,11 @@ export const heroShots = [
     "status": "Released for Windows",
     "url": "https://getclipvault.netlify.app",
     "image": "/assets/projects/clipvault.jpg",
-    "imageAlt": "ClipVault editor trimming a VALORANT 5K Ace clip with separate desktop and microphone audio tracks",
+    "imageAlt": "ClipVault 2.0.1 clip library showing captured VALORANT, Tekken 8, League of Legends, and Counter-Strike 2 highlights with filters and search",
     "loop": {
-      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.b55ccd9f.mp4",
+      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.6f3d26ac.mp4",
       "poster": "/assets/projects/clipvault-loop.jpg",
+      "zoom": 1.2,
       "pos": "50% 50%"
     }
   }
@@ -803,16 +834,16 @@ export const earlierRoles = "Before engineering: project management and digital 
 
 export const workflow = [
   {
-    "title": "Understand the work",
-    "body": "Start with the people using the product, its code and its real behaviour."
+    "title": "Watch the real workflow",
+    "body": "Start with the people operating the software, the actual code, and where real friction shows up."
   },
   {
-    "title": "Build and review",
-    "body": "Use coding agents for implementation and review while making product and architecture decisions hands-on."
+    "title": "Build fast, own the calls",
+    "body": "Use coding agents to speed up implementation and review while keeping product and architecture decisions hands-on."
   },
   {
-    "title": "Check the result",
-    "body": "Verify the running product, document the decisions and leave enough context for the next change."
+    "title": "Verify in the running app",
+    "body": "Check the shipped behavior end to end, document the tradeoffs, and leave clean context for the next change."
   }
 ];
 
@@ -841,12 +872,12 @@ export const about = {
 };
 
 export const contact = {
-  "heading": "Let's talk about your *product*.",
+  "heading": "Tell me what you're building.",
   "body": "Open to senior full-stack and product engineering roles, working remotely from Prishtina. A few lines about the product, the team and what you need is the best way to start.",
   "fit": [
     "Full-stack product engineering",
     "Internal tools and QA automation",
     "Desktop and cross-platform products",
-    "AI-assisted development"
+    "Developer tooling and self-hosted AI"
   ]
 };

@@ -6,21 +6,42 @@
   const toggle = document.querySelector(".nav-toggle");
 
   /* ---------- navigation ---------- */
+  let syncTopBtn = () => {};
   if (toggle && nav) {
-    const close = () => {
-      document.body.classList.remove("nav-open");
-      toggle.setAttribute("aria-expanded", "false");
-    };
-    toggle.addEventListener("click", () => {
-      const open = document.body.classList.toggle("nav-open");
+    const backdrop = document.createElement("div");
+    backdrop.className = "nav-backdrop";
+    backdrop.setAttribute("aria-hidden", "true");
+    header?.after(backdrop);
+    const backgroundRegions = [document.querySelector("main"), document.querySelector("footer")].filter(Boolean);
+    const setOpen = (open, { restoreFocus = false } = {}) => {
+      document.body.classList.toggle("nav-open", open);
       toggle.setAttribute("aria-expanded", String(open));
+      backgroundRegions.forEach((region) => { region.inert = open; });
+      syncTopBtn();
+      if (open) {
+        requestAnimationFrame(() => nav.querySelector("a")?.focus?.());
+      } else if (restoreFocus) {
+        toggle.focus?.();
+      }
+    };
+    const close = (opts) => setOpen(false, opts);
+    toggle.addEventListener("click", () => {
+      const open = !document.body.classList.contains("nav-open");
+      setOpen(open);
     });
+    backdrop.addEventListener("click", () => close({ restoreFocus: true }));
     nav.addEventListener("click", (event) => {
       if (event.target.closest("a")) close();
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape" && document.body.classList.contains("nav-open")) close({ restoreFocus: true });
     });
+    const desktopBp = window.matchMedia("(min-width: 861px)");
+    const closeIfDesktop = () => {
+      if (desktopBp.matches && document.body.classList.contains("nav-open")) close();
+    };
+    desktopBp.addEventListener?.("change", closeIfDesktop);
+    window.addEventListener("resize", closeIfDesktop, { passive: true });
   }
 
   const onScroll = () => header?.classList.toggle("scrolled", window.scrollY > 12);
@@ -125,23 +146,168 @@
 
   /* ---------- copy email ---------- */
   document.querySelectorAll("[data-copy]").forEach((el) => {
-    if (!navigator.clipboard) return;
     const label = el.querySelector("[data-copy-label]");
+    const textEl = el.querySelector(".big-email-text");
+    const defaultCopyHint = "Copy email address";
+    const fallbackCopy = (text) => {
+      const input = document.createElement("textarea");
+      input.value = text;
+      input.setAttribute("readonly", "");
+      input.style.position = "fixed";
+      input.style.opacity = "0";
+      document.body.appendChild(input);
+      input.select();
+      let ok = false;
+      try { ok = Boolean(document.execCommand("copy")); } catch { ok = false; }
+      input.remove();
+      return ok;
+    };
+    const copyText = (text) => {
+      if (navigator.clipboard?.writeText) {
+        return navigator.clipboard.writeText(text).then(() => true, () => fallbackCopy(text));
+      }
+      return Promise.resolve(fallbackCopy(text));
+    };
+    let resetTimer = null;
+    let didFallbackSelect = false;
     el.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey) return;
-      navigator.clipboard.writeText(el.dataset.copy).then(() => {
-        if (!label) return;
-        const previous = label.textContent;
-        label.textContent = "copied";
-        setTimeout(() => (label.textContent = previous), 1600);
+      copyText(el.dataset.copy).then((ok) => {
+        clearTimeout(resetTimer);
+        didFallbackSelect = false;
+        if (ok) {
+          el.classList.add("copied");
+          if (label) label.textContent = "Copied to clipboard ✓";
+          window.dispatchEvent(new CustomEvent("portfolio:email-copied", { detail: { element: el } }));
+        } else {
+          el.classList.remove("copied");
+          if (label) label.textContent = "Press Ctrl/⌘+C to copy";
+          if (textEl && window.getSelection) {
+            const range = document.createRange();
+            range.selectNodeContents(textEl);
+            const sel = window.getSelection();
+            sel?.removeAllRanges();
+            sel?.addRange(range);
+            didFallbackSelect = true;
+          }
+        }
+        resetTimer = setTimeout(() => {
+          el.classList.remove("copied");
+          if (label) label.textContent = defaultCopyHint;
+          if (didFallbackSelect && textEl && window.getSelection) {
+            const sel = window.getSelection();
+            if (sel?.anchorNode && textEl.contains(sel.anchorNode)) sel.removeAllRanges();
+          }
+          didFallbackSelect = false;
+        }, 2200);
       });
     });
   });
 
-  /* ---------- hero collage: scroll parallax + pointer tilt ---------- */
+  /* ---------- back-to-top links + floating mid-scroll button + companion cue ---------- */
+  const scrollToTop = (event) => {
+    if (event) event.preventDefault();
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    if (location.hash) {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+    }
+    window.dispatchEvent(new CustomEvent("portfolio:back-to-top"));
+  };
+  document.querySelectorAll('a[href="#top"], [data-back-to-top]').forEach((el) => {
+    el.addEventListener("click", scrollToTop);
+  });
+  const floatTopBtn = document.querySelector("[data-back-to-top]");
+  const siteFooter = document.querySelector(".site-footer");
+  if (floatTopBtn) {
+    floatTopBtn.hidden = false;
+    syncTopBtn = () => {
+      const footerInView = siteFooter ? siteFooter.getBoundingClientRect().top <= window.innerHeight - 20 : false;
+      const nearFooter = footerInView || window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 90;
+      const navOpen = document.body.classList.contains("nav-open");
+      const show = window.scrollY > 460 && !nearFooter && !navOpen;
+      floatTopBtn.classList.toggle("is-visible", show);
+      floatTopBtn.setAttribute("aria-hidden", String(!show));
+      floatTopBtn.tabIndex = show ? 0 : -1;
+    };
+    syncTopBtn();
+    window.addEventListener("scroll", syncTopBtn, { passive: true });
+    window.addEventListener("resize", syncTopBtn, { passive: true });
+  }
+
+  /* ---------- experience view switcher (timeline vs role list) ---------- */
+  const expTabs = [...document.querySelectorAll("[data-exp-view]")];
+  const expPanels = [...document.querySelectorAll("[data-exp-panel]")];
+  if (expTabs.length && expPanels.length) {
+    const setExpView = (view, { focus = false } = {}) => {
+      expTabs.forEach((tab) => {
+        const active = tab.dataset.expView === view;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      expPanels.forEach((panel) => {
+        const show = panel.dataset.expPanel === view;
+        panel.hidden = !show;
+        panel.classList.toggle("is-active", show);
+      });
+      if (view === "timeline") {
+        window.dispatchEvent(new CustomEvent("portfolio:timeline-opened"));
+      }
+      window.dispatchEvent(new CustomEvent("portfolio:exp-view-change", { detail: { view } }));
+      if (focus) {
+        const activeTab = expTabs.find((t) => t.dataset.expView === view);
+        activeTab?.focus();
+      }
+    };
+    const defaultView = window.matchMedia("(max-width: 860px)").matches ? "roles" : "timeline";
+    setExpView(defaultView);
+    expTabs.forEach((tab) => {
+      tab.addEventListener("click", () => setExpView(tab.dataset.expView));
+    });
+  }
+
+  /* ---------- hero collage: interactive selector + scroll parallax + pointer tilt ---------- */
   document.querySelectorAll(".collage").forEach((collage) => {
     const scene = collage.querySelector(".collage-scene");
     const shots = [...collage.querySelectorAll(".shot")];
+    const tabs = [...collage.querySelectorAll("[data-select-shot]")];
+    const selectShot = (index, { play = false } = {}) => {
+      const idx = Math.max(0, Math.min(shots.length - 1, Number(index) || 0));
+      collage.dataset.activeShot = String(idx);
+      shots.forEach((shot, i) => {
+        const active = i === idx;
+        shot.classList.toggle("is-lead", active);
+        const video = shot.querySelector(".shot-loop");
+        if (video) {
+          if (active && play && !reduceMotion) {
+            playClip(video);
+            if (video.readyState >= 2) shot.classList.add("playing");
+          } else if (!active) {
+            pauseClip(video);
+            shot.classList.remove("playing");
+          }
+        }
+      });
+      tabs.forEach((tab, i) => {
+        const active = i === idx;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      window.dispatchEvent(new CustomEvent("portfolio:hero-shot", { detail: { index: idx, id: shots[idx]?.dataset.proj || "" } }));
+    };
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => selectShot(tab.dataset.selectShot, { play: true }));
+      if (hasHover) {
+        tab.addEventListener("pointerenter", () => selectShot(tab.dataset.selectShot, { play: true }));
+      }
+    });
+    shots.forEach((shot, i) => {
+      if (hasHover) {
+        shot.addEventListener("pointerenter", () => {
+          if (Number(collage.dataset.activeShot) !== i) selectShot(i, { play: true });
+        });
+      }
+    });
+
     if (!scene || reduceMotion) return;
     let targetX = 0;
     let targetY = 0;
@@ -153,10 +319,10 @@
       raf = null;
       currentX += (targetX - currentX) * 0.08;
       currentY += (targetY - currentY) * 0.08;
-      scene.style.transform = `rotateX(${(-currentY * 4).toFixed(2)}deg) rotateY(${(currentX * 6).toFixed(2)}deg)`;
+      scene.style.transform = `rotateX(${(-currentY * 3.5).toFixed(2)}deg) rotateY(${(currentX * 5).toFixed(2)}deg)`;
       shots.forEach((shot) => {
         const depth = Number(shot.dataset.depth || 0.5);
-        shot.style.setProperty("--py", `${(-scrollOffset * depth * 0.12).toFixed(1)}px`);
+        shot.style.setProperty("--py", `${(-scrollOffset * depth * 0.1).toFixed(1)}px`);
       });
       if (Math.abs(targetX - currentX) > 0.002 || Math.abs(targetY - currentY) > 0.002) schedule();
     };
@@ -272,7 +438,10 @@
       });
     });
 
-    const nowLeft = () => Math.max(0, parseFloat(now?.style.left || "0") - rail.clientWidth * 0.8);
+    const nowLeft = () => {
+      const ratio = rail.clientWidth < 600 ? 0.915 : 0.80;
+      return Math.max(0, parseFloat(now?.style.left || "0") - rail.clientWidth * ratio);
+    };
     rail.scrollTo({ left: nowLeft(), behavior: "auto" });
     const interacted = () => chronoEl.classList.add("touched");
     const current = triggers.find((trigger) => trigger.classList.contains("current"));
@@ -349,6 +518,8 @@
       }
     });
 
+    const bars = [...rail.querySelectorAll(".bar:not(.is-short)")];
+    const shortBars = [...rail.querySelectorAll(".bar.is-short")];
     const update = () => {
       const max = rail.scrollWidth - rail.clientWidth;
       const ratio = max > 0 ? rail.scrollLeft / max : 0;
@@ -359,14 +530,42 @@
       }
       edgeL?.classList.toggle("on", rail.scrollLeft > 8);
       edgeR?.classList.toggle("on", rail.scrollLeft < max - 8);
+      // Dynamically clamp each bar's sticky label width to its actual visible slice inside the rail!
+      const stickyLeft = rail.clientWidth < 600 ? 22 : 40;
+      const viewL = rail.scrollLeft + stickyLeft;
+      const viewR = rail.scrollLeft + rail.clientWidth - 14;
+      bars.forEach((bar) => {
+        const bL = bar.offsetLeft;
+        const bR = bL + bar.offsetWidth;
+        const vis = Math.max(0, Math.min(bR, viewR) - Math.max(bL, viewL) - 12);
+        bar.style.setProperty("--vis", `${Math.floor(vis)}px`);
+        bar.classList.toggle("is-sliver", vis < 84);
+      });
+      // Also guard external short-bar labels from ever crossing under the left edge fade/chevron!
+      shortBars.forEach((bar) => {
+        const room = Math.max(0, bar.offsetLeft - 14 - viewL);
+        bar.style.setProperty("--short-vis", `${Math.floor(room)}px`);
+        bar.classList.toggle("is-sliver", room < 76);
+      });
     };
     update();
     rail.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+    const onTimelineOpen = () => {
+      requestAnimationFrame(() => {
+        rail.scrollTo({ left: nowLeft(), behavior: "auto" });
+        update();
+      });
+    };
+    window.addEventListener("portfolio:timeline-opened", onTimelineOpen);
     chronoEl.closest("details")?.addEventListener("toggle", (event) => {
       if (!event.target.open) return;
-      rail.scrollTo({ left: nowLeft(), behavior: "auto" });
-      update();
+      onTimelineOpen();
+    });
+    triggers.forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("portfolio:timeline-select", { detail: { trigger, id: trigger.dataset.detail } }));
+      });
     });
 
     // One-time nudge when the rail first comes into view, so the sideways scroll is discoverable.
@@ -393,9 +592,116 @@
     if (hint) setTimeout(() => hint.classList.add("seen"), 15000);
   });
 
-  /* ---------- workflow maps on narrow screens ---------- */
+  /* ---------- workflow maps: hover notes, simulations, and narrow-screen scroll ---------- */
   document.querySelectorAll(".diagram-frame").forEach((frame) => {
     const scroll = frame.querySelector(".diagram-scroll");
+    const svg = frame.querySelector(".diagram");
+    const noteEl = frame.querySelector("[data-diagram-note]");
+    const simBtn = frame.querySelector("[data-diagram-sim]");
+    if (svg && noteEl) {
+      if ((!hasHover || window.innerWidth <= 600) && noteEl.dataset.default === "hover any node to inspect") {
+        noteEl.dataset.default = "tap any node to inspect";
+        noteEl.textContent = "tap any node to inspect";
+      }
+      const nodes = [...frame.querySelectorAll(".dg-node, .dg-mnode")];
+      const edges = [...svg.querySelectorAll(".dg-edge")];
+      const resetNote = () => {
+        if (frame.dataset.simRunning === "1") return;
+        nodes.forEach((n) => n.classList.remove("is-hover"));
+        edges.forEach((e) => e.classList.remove("is-hot"));
+        noteEl.textContent = noteEl.dataset.default || "workflow overview";
+        noteEl.classList.remove("is-active");
+      };
+      const focusNode = (node) => {
+        const id = node.dataset.node;
+        nodes.forEach((n) => n.classList.toggle("is-hover", n.dataset.node === id));
+        edges.forEach((e) => e.classList.toggle("is-hot", e.dataset.from === id || e.dataset.to === id));
+        if (node.dataset.note) {
+          noteEl.textContent = node.dataset.note;
+          noteEl.classList.add("is-active");
+        }
+      };
+      nodes.forEach((node) => {
+        if (hasHover) {
+          node.addEventListener("pointerenter", () => focusNode(node));
+          node.addEventListener("pointerleave", resetNote);
+        }
+        node.addEventListener("click", () => focusNode(node));
+        node.addEventListener("focus", () => focusNode(node));
+        node.addEventListener("blur", resetNote);
+      });
+    }
+    if (simBtn && svg && noteEl) {
+      let simTimers = [];
+      const clearSim = () => {
+        simTimers.forEach(clearTimeout);
+        simTimers = [];
+        frame.dataset.simRunning = "0";
+        frame.querySelectorAll(".dg-node, .dg-mnode").forEach((n) => n.classList.remove("is-pulse", "is-pass", "is-fail"));
+        svg.querySelectorAll(".dg-edge").forEach((e) => e.classList.remove("is-hot"));
+        simBtn.classList.remove("is-running");
+      };
+      const markNode = (id, cls) => frame.querySelectorAll(`[data-node="${id}"]`).forEach((n) => n.classList.add(cls));
+      const markEdge = (from, to) => svg.querySelector(`.dg-edge[data-from="${from}"][data-to="${to}"]`)?.classList.add("is-hot");
+      const runSim = () => {
+        clearSim();
+        const kind = simBtn.dataset.diagramSim;
+        const orderNum = kind === "orderific" ? 400 + Math.floor(Math.random() * 90) : null;
+        frame.dataset.simRunning = "1";
+        simBtn.classList.add("is-running");
+        window.dispatchEvent(new CustomEvent("portfolio:diagram-sim", { detail: { kind, frame, orderNum, ms: 340 } }));
+        if (kind === "orderific") {
+          noteEl.classList.add("is-active");
+          markNode("app", "is-pulse");
+          noteEl.textContent = `Order #${orderNum} placed at kiosk…`;
+          simTimers.push(setTimeout(() => {
+            markEdge("app", "svc");
+            markNode("svc", "is-pulse");
+            noteEl.textContent = `Order #${orderNum} queued → venue WebSocket fan-out…`;
+          }, 260));
+          simTimers.push(setTimeout(() => {
+            markEdge("svc", "kds");
+            markEdge("svc", "mgmt");
+            markNode("kds", "is-pass");
+            markNode("mgmt", "is-pass");
+            noteEl.textContent = `Order #${orderNum} on kitchen display in 340 ms ✓`;
+          }, 620));
+          simTimers.push(setTimeout(() => {
+            clearSim();
+            noteEl.textContent = noteEl.dataset.default;
+            noteEl.classList.remove("is-active");
+          }, 3400));
+        } else if (kind === "testingmill") {
+          noteEl.classList.add("is-active");
+          markNode("tpl", "is-pulse");
+          noteEl.textContent = "Loading QA API templates & dataset…";
+          simTimers.push(setTimeout(() => {
+            markEdge("tpl", "api");
+            markNode("api", "is-pulse");
+            markEdge("api", "run");
+            markNode("run", "is-pulse");
+            noteEl.textContent = "Streaming batch run: 3 checks passed, 1 assertion failed…";
+          }, 420));
+          simTimers.push(setTimeout(() => {
+            markEdge("run", "res");
+            markNode("res", "is-fail");
+            noteEl.textContent = "Failure detected in checkout flow → opening ticket…";
+          }, 1050));
+          simTimers.push(setTimeout(() => {
+            markEdge("res", "tkt");
+            markNode("tkt", "is-pulse");
+            noteEl.textContent = "Failure ticket auto-created with run trace ✓";
+          }, 1620));
+          simTimers.push(setTimeout(() => {
+            clearSim();
+            noteEl.textContent = noteEl.dataset.default;
+            noteEl.classList.remove("is-active");
+          }, 4000));
+        }
+      };
+      simBtn.addEventListener("click", runSim);
+      frame.addEventListener("portfolio:trigger-sim", runSim);
+    }
     if (!scroll) return;
     const buttons = [...frame.querySelectorAll("[data-diagram-scroll]")];
     const update = () => buttons.forEach((button) => {
@@ -413,6 +719,11 @@
   });
 
   /* ---------- product clips: shelf loops play in view, collage loops play on hover ---------- */
+  const snapshotMode = new URLSearchParams(location.search).get("snapshot") === "1";
+  if (snapshotMode) {
+    document.documentElement.classList.add("snapshot-mode");
+    document.querySelectorAll(".reveal, .reveal-words").forEach((el) => el.classList.add("in"));
+  }
   const setVideoSources = (video, { webm, mp4 }) => {
     video.textContent = "";
     if (webm) {
@@ -446,7 +757,7 @@
     delete video.dataset.wantPlay;
     video.pause();
   };
-  if (!reduceMotion) {
+  if (!reduceMotion && !snapshotMode) {
     const shelfClips = [...document.querySelectorAll(".shelf-loop")];
     if (shelfClips.length && "IntersectionObserver" in window) {
       shelfClips.forEach((video) => {
@@ -523,27 +834,28 @@
         watcher.observe(video);
       });
     }
-    if (hasHover) {
-      document.querySelectorAll(".shot").forEach((shot) => {
-        const video = shot.querySelector(".shot-loop");
-        if (!video) return;
-        const showIfWanted = () => {
-          if (video.dataset.wantPlay && video.readyState >= 2) shot.classList.add("playing");
-        };
-        video.addEventListener("playing", showIfWanted);
-        video.addEventListener("loadeddata", () => {
-          if (video.dataset.wantPlay && video.paused) {
-            const p = video.play();
-            if (p && p.catch) p.catch(() => {});
-          }
-        });
+    document.querySelectorAll(".shot").forEach((shot) => {
+      const video = shot.querySelector(".shot-loop");
+      if (!video) return;
+      const showIfWanted = () => {
+        if (video.dataset.wantPlay && video.readyState >= 2) shot.classList.add("playing");
+      };
+      video.addEventListener("playing", showIfWanted);
+      video.addEventListener("loadeddata", () => {
+        if (video.dataset.wantPlay && video.paused) {
+          const p = video.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+        showIfWanted();
+      });
+      if (hasHover) {
         shot.addEventListener("pointerenter", () => playClip(video));
         shot.addEventListener("pointerleave", () => {
           pauseClip(video);
           shot.classList.remove("playing");
         });
-      });
-    }
+      }
+    });
   }
 
   /* ---------- product films in a dialog (links fall back to the plain video file) ---------- */

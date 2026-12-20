@@ -1,5 +1,5 @@
 // "Journal" design: the main site. Renders index.html from data.js.
-import { accent, arrow, arrowUpRight, chrono, collage, diagram, dotnav, escapeHtml, head, icon, list, loopVideo, stackLine, words } from "./lib/html.js";
+import { accent, arrow, arrowUpRight, brandsFirst, chrono, collage, diagram, dotnav, escapeHtml, head, icon, list, loopVideo, skill, stackLine, words } from "./lib/html.js";
 import {
   heroShots,
   about,
@@ -28,18 +28,18 @@ const navItems = [
 
 function header({ fromNotFound = false } = {}) {
   return `
-    <header class="site-header" id="top">
+    <header class="site-header">
       <div class="wrap header-inner">
         <a class="brand" href="${fromNotFound ? "/" : "#top"}" aria-label="${escapeHtml(profile.name)}, ${fromNotFound ? "home" : "back to top"}">
           <span class="brand-first">${escapeHtml(profile.firstName)}</span>
           <span class="brand-last">${escapeHtml(profile.lastName)}</span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="Sections">
-          ${navItems.map(([href, num, label]) => `<a href="${fromNotFound ? "/" : ""}${href}"><span class="num">${num}</span>${label}</a>`).join("")}
+          ${navItems.map(([href, , label]) => `<a href="${fromNotFound ? "/" : ""}${href}">${label}</a>`).join("")}
           <a class="mobile-canvas" href="/canvas/">Canvas</a>
         </nav>
         <div class="header-actions">
-          <span class="avail"><span class="pulse" aria-hidden="true"></span>${escapeHtml(profile.availability)}</span>
+          <span class="avail"><span class="avail-dot" aria-hidden="true"></span>${escapeHtml(profile.availability)}</span>
           <a class="canvas-link" href="/canvas/" title="Explore the same content as a spatial canvas">${icon("panels-top-left")}<span>Canvas</span></a>
           <a class="btn btn-solid btn-sm" href="mailto:${profile.email}">Email me${arrowUpRight}</a>
           <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation"><span></span><span></span></button>
@@ -70,30 +70,48 @@ function hero() {
     </section>`;
 }
 
-function sectionHead(num, eyebrow, title, intro) {
+function sectionHead(num, eyebrow, title, { subtitle = "", intro = "", useSerif = false } = {}) {
+  const heading = useSerif
+    ? accent(title)
+    : `${escapeHtml(title)}${subtitle ? ` <span class="heading-muted">${escapeHtml(subtitle)}</span>` : ""}`;
   return `
       <div class="section-head reveal">
         <p class="kicker"><span class="num">${num}</span>${escapeHtml(eyebrow)}</p>
-        <h2 id="${({ "01": "work-title", "02": "products-title", "03": "experience-title" })[num]}" class="display-2">${accent(title)}</h2>
+        <h2 id="${({ "01": "work-title", "02": "products-title", "03": "experience-title" })[num]}" class="display-2">${heading}</h2>
         ${intro ? `<p class="intro">${escapeHtml(intro)}</p>` : ""}
       </div>`;
 }
 
 function work() {
   return `
-    <section id="work" class="section" aria-labelledby="work-title">
+    <section id="work" class="section section-work" aria-labelledby="work-title">
       <div class="wrap">
-        ${sectionHead("01", "Selected work", "Systems built for *real* operations.", "Selected professional work. Orderific is a public product; TestingMill and the generation pipeline are internal tools.")}
+        ${sectionHead("01", "Selected work", "Production systems", { subtitle: "and internal tools." })}
       </div>
       ${workProjects
         .map(
           (project) => project.compact ? `
       <article class="spread spread-compact" id="${project.id}">
-        <div class="wrap">
-          <p class="kicker">${escapeHtml(project.tag)}</p>
-          <h3 class="display-3">${escapeHtml(project.title)}</h3>
-          <p class="intro">${escapeHtml(project.summary)}</p>
-          <p class="mono stack">${stackLine(project.stack)}</p>
+        <div class="wrap spread-grid spread-grid-compact">
+          <div class="spread-side">
+            <p class="spread-index mono">${project.index}</p>
+            <p class="tag">${escapeHtml(project.tag)}</p>
+            <h3 class="display-3">${escapeHtml(project.title)}</h3>
+            <p class="spread-summary">${escapeHtml(project.summary)}</p>
+            <p class="mono stack">${stackLine(project.stack)}</p>
+          </div>
+          ${
+            project.diagram
+              ? `<div class="spread-main">
+            <figure class="diagram-frame reveal" data-diagram-stage="${project.id}">
+              <div class="diagram-scroll" tabindex="0" role="region" aria-label="${escapeHtml(project.title)} architecture">
+                ${diagram(project.diagram, project.id)}
+              </div>
+              <figcaption class="mono"><span class="diagram-caption-label" data-diagram-note data-default="hover any node to inspect">hover any node to inspect</span><span class="diagram-help">Swipe to explore<button type="button" class="ctl" data-diagram-scroll="-1" aria-label="Scroll workflow left">←</button><button type="button" class="ctl" data-diagram-scroll="1" aria-label="Scroll workflow right">→</button></span></figcaption>
+            </figure>
+          </div>`
+              : ""
+          }
         </div>
       </article>` : `
       <article class="spread" id="${project.id}">
@@ -113,11 +131,15 @@ function work() {
             </div>
           </div>
           <div class="spread-main">
-            <figure class="diagram-frame reveal">
+            <figure class="diagram-frame reveal" data-diagram-stage="${project.id}">
               <div class="diagram-scroll" tabindex="0" role="region" aria-label="${escapeHtml(project.name || project.title)} workflow">
                 ${diagram(project.diagram, project.id)}
               </div>
-              <figcaption class="mono"><span class="diagram-caption-label">workflow overview</span><span class="diagram-help">Swipe to explore<button type="button" class="ctl" data-diagram-scroll="-1" aria-label="Scroll workflow left">←</button><button type="button" class="ctl" data-diagram-scroll="1" aria-label="Scroll workflow right">→</button></span></figcaption>
+              <figcaption class="mono">
+                <span class="diagram-caption-label" data-diagram-note data-default="hover any node to inspect">hover any node to inspect</span>
+                ${project.diagram.sim ? `<button type="button" class="sim-btn" data-diagram-sim="${escapeHtml(project.diagram.sim)}"><span class="sim-dot" aria-hidden="true"></span>${escapeHtml(project.diagram.simLabel)}</button>` : ""}
+                <span class="diagram-help">Swipe to explore<button type="button" class="ctl" data-diagram-scroll="-1" aria-label="Scroll workflow left">←</button><button type="button" class="ctl" data-diagram-scroll="1" aria-label="Scroll workflow right">→</button></span>
+              </figcaption>
             </figure>
             <div class="outcomes reveal">
               ${project.outcomes.map((outcome) => `<div><strong class="display-num">${escapeHtml(outcome.value)}</strong><span>${escapeHtml(outcome.label)}</span></div>`).join("")}
@@ -135,13 +157,13 @@ function products() {
   return `
     <section id="products" class="section section-products" aria-labelledby="products-title">
       <div class="wrap">
-        ${sectionHead("02", "Personal products", "What I build when I own the *whole* product.", "Public projects I build, use and maintain.")}
+        ${sectionHead("02", "Personal products", "Built, shipped,", { subtitle: "and used daily." })}
         <div class="shelf">
           ${personalProjects
             .map(
               (project, index) => `
-          <article class="shelf-item reveal" style="--i:${index}">
-            <a class="shelf-media${project.loop ? " has-loop" : ""}" href="${project.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true" data-tilt>
+          <article class="shelf-item reveal" data-product="${escapeHtml(project.id)}" style="--i:${index}">
+            <a class="shelf-media${project.loop ? " has-loop" : ""}" data-product-stage="${escapeHtml(project.id)}" href="${project.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">
               <img class="shelf-still" src="${project.loop?.poster || project.image}" alt="${escapeHtml(project.imageAlt)}" loading="lazy" decoding="async"${project.loop ? ` style="--zoom:${project.loop.zoom || 1};--pos:${project.loop.pos || (project.loop.zoom ? "50% 50%" : "0 0")}"` : ""} />
               ${
                 project.loop
@@ -191,37 +213,59 @@ function products() {
 
 function experienceSection() {
   return `
-    <section id="experience" class="section" aria-labelledby="experience-title">
+    <section id="experience" class="section section-experience" aria-labelledby="experience-title">
       <div class="wrap">
-        ${sectionHead("03", "Experience", "A career close to the *product*.", "Engineering, customer experience and QA, with concurrent work marked clearly.")}
-        <div class="role-list">
-          ${experience.map((job) => `
-          <article class="role-entry" id="role-${job.id}">
-            <div class="role-heading"><div><p class="mono role-company">${escapeHtml(job.company)}</p><h3>${escapeHtml(job.title)}</h3></div><p class="mono role-dates">${escapeHtml(job.period)}</p></div>
-            <p class="mono role-mode">${escapeHtml(job.mode)}</p>
-            <p class="role-summary">${escapeHtml(job.summary)}</p>
-            ${job.points.length ? list(job.points) : ""}
-          </article>`).join("")}
+        <div class="exp-header">
+          ${sectionHead("03", "Experience", "Seven years across", { subtitle: "engineering, QA, and CX." })}
+          <div class="exp-switcher" role="tablist" aria-label="Experience view">
+            <button class="exp-tab active" type="button" role="tab" aria-selected="true" data-exp-view="timeline">Interactive timeline</button>
+            <button class="exp-tab" type="button" role="tab" aria-selected="false" data-exp-view="roles">Role list</button>
+          </div>
         </div>
-        <p class="earlier">${escapeHtml(earlierRoles)}</p>
-        <details class="timeline-disclosure">
-          <summary>Explore the career timeline</summary>
+        <div class="exp-panel exp-timeline-panel" data-exp-panel="timeline">
           ${chrono({ experience, milestones })}
-        </details>
+        </div>
+        <div class="exp-panel exp-roles-panel" data-exp-panel="roles">
+          <div class="role-list">
+            ${experience.map((job) => `
+            <article class="role-entry${job.current ? " is-current" : ""}" id="role-${job.id}">
+              <div class="role-meta-col">
+                <p class="mono role-dates">${escapeHtml(job.period)}</p>
+                <p class="mono role-company">${escapeHtml(job.company)}</p>
+                <p class="mono role-mode">${escapeHtml(job.mode)}</p>
+              </div>
+              <div class="role-body-col">
+                <h3>${escapeHtml(job.title)}</h3>
+                <p class="role-summary">${escapeHtml(job.summary)}</p>
+                ${job.points.length ? list(job.points) : ""}
+              </div>
+            </article>`).join("")}
+          </div>
+          <p class="earlier">${escapeHtml(earlierRoles)}</p>
+        </div>
       </div>
       <div class="wrap work-method" aria-labelledby="loop-title">
         <p class="kicker">How I work</p>
         <h3 id="loop-title" class="display-3">From understanding the problem to checking the result.</h3>
-        <ol class="method-steps">${workflow.map((step) => `<li><h4>${escapeHtml(step.title)}</h4><p>${escapeHtml(step.body)}</p></li>`).join("")}</ol>
+        <ol class="method-steps">${workflow.map((step, i) => `<li><span class="method-num mono">0${i + 1}</span><h4>${escapeHtml(step.title)}</h4><p>${escapeHtml(step.body)}</p></li>`).join("")}</ol>
       </div>
       <div class="wrap skills-block" aria-labelledby="skills-title">
-        <p class="kicker">Skills</p><h3 id="skills-title" class="display-3">The main tools I work with.</h3>
-        <dl class="skills-list">${skillTiers.map((tier) => `<div><dt>${escapeHtml(tier.name)}</dt><dd>${tier.items.map(escapeHtml).join(", ")}</dd></div>`).join("")}</dl>
+        <p class="kicker">Skills</p>
+        <h3 id="skills-title" class="display-3">The tools I ship with.</h3>
+        <div class="skills-grid">
+          ${skillTiers.map((tier) => `<div class="skill-row"><h4 class="mono skill-cat">${escapeHtml(tier.name)}</h4><div class="skill-chips">${brandsFirst(tier.items).map((item) => skill(item, "skill")).join("")}</div></div>`).join("")}
+        </div>
       </div>
     </section>`;
 }
 
 function aboutSection() {
+  const renderFactValue = (fact) => {
+    if (fact.label !== "Off the clock") return escapeHtml(fact.value);
+    return escapeHtml(fact.value)
+      .replace("cooking over charcoal", '<span class="about-cue" data-about-cue="grill">cooking over charcoal</span>')
+      .replace("Yuna the Pomeranian", '<span class="about-cue" data-about-cue="yuna">Yuna the Pomeranian</span>');
+  };
   return `
     <section id="about" class="section section-about" aria-labelledby="about-title">
       <div class="wrap">
@@ -232,8 +276,8 @@ function aboutSection() {
             <p class="lead">${escapeHtml(about.lead)}</p>
             <p>${escapeHtml(about.body)}</p>
           </div>
-          <dl class="facts reveal">
-            ${about.facts.map((fact) => `<div><dt class="mono">${escapeHtml(fact.label)}</dt><dd>${escapeHtml(fact.value)}</dd></div>`).join("")}
+          <dl class="facts reveal" data-about-stage="facts">
+            ${about.facts.map((fact) => `<div><dt class="mono">${escapeHtml(fact.label)}</dt><dd>${renderFactValue(fact)}</dd></div>`).join("")}
           </dl>
         </div>
       </div>
@@ -241,16 +285,19 @@ function aboutSection() {
 }
 
 function contactSection() {
+  const [userPart, domainPart] = profile.email.split("@");
   return `
     <section id="contact" class="section section-contact" aria-labelledby="contact-title">
       <div class="wrap">
         <p class="kicker reveal"><span class="num">05</span>Contact</p>
         <h2 id="contact-title" class="display-2 reveal-words">${words(contact.heading)}</h2>
         <p class="intro reveal">${escapeHtml(contact.body)}</p>
-        <a class="big-email reveal" href="mailto:${profile.email}" data-copy="${profile.email}">
-          <span class="big-email-text">${escapeHtml(profile.email)}</span>
-          <span class="big-email-hint mono">click to email <span class="sep">·</span> <span data-copy-label>copy address</span></span>
-        </a>
+        <div class="big-email-row reveal" data-contact-stage="email">
+          <button class="big-email" type="button" data-copy="${profile.email}" aria-label="Copy email address ${profile.email}">
+            <span class="big-email-text">${escapeHtml(userPart)}<span class="email-at" data-email-at>@</span>${escapeHtml(domainPart)}</span>
+            <span class="big-email-hint mono"><span data-copy-label>Copy email address</span></span>
+          </button>
+        </div>
         <div class="contact-row reveal">
           <div class="actions">
             <a class="btn btn-solid" href="mailto:${profile.email}">Send an email${arrowUpRight}</a>
@@ -295,6 +342,7 @@ export function renderNotFound({ version, cssHref = "/styles.css" }) {
     })}
   </head>
   <body>
+    <div id="top" class="top-anchor" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
     ${header({ fromNotFound: true })}
     <main id="main" class="not-found">
@@ -342,6 +390,7 @@ export function renderIndex({ version, cssHref = "/styles.css" }) {
     })}
   </head>
   <body>
+    <div id="top" class="top-anchor" aria-hidden="true"></div>
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="grain" aria-hidden="true"></div>
     ${header()}
@@ -355,6 +404,10 @@ export function renderIndex({ version, cssHref = "/styles.css" }) {
       ${contactSection()}
     </main>
     ${footer()}
+    <button class="back-to-top" type="button" data-back-to-top aria-label="Back to top" hidden>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+      <span class="mono">Top</span>
+    </button>
     ${filmDialog()}
     <script src="/app.js?v=${version}" defer></script>
   </body>
