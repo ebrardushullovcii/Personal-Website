@@ -1498,7 +1498,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   height: 100svh;
   margin-top: calc(var(--header) * -1);
   overflow: hidden;
-  background: var(--plain-sky, linear-gradient(#070a16, #141a35 45%, #5a3a4e 83%, #06070c 83.2%));
+  background: var(--plain-sky, linear-gradient(#070a18, #161d3d 43%, #5d3f58 83%, #0b0c16 83.2%));
 }
 
 .riding .stage::after {
@@ -1514,6 +1514,32 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 
 .riding .stage.hopping::after {
   opacity: 1;
+}
+
+/* the first view, until the live one has been prepared. The page draws it in the same place and at the same size */
+.dawn {
+  display: none;
+}
+
+.riding .dawn {
+  position: absolute;
+  left: 50%;
+  bottom: var(--floor);
+  display: block;
+  width: calc(1600px * var(--s));
+  aspect-ratio: 1600 / 372;
+  background: url("/assets/companion/ride-dawn.webp") 0 100% / 100% 100%;
+  translate: -50% 0;
+  -webkit-mask: linear-gradient(transparent, #000 36%), linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(transparent, #000 36%), linear-gradient(90deg, transparent, #000 9% 91%, transparent);
+  mask-composite: intersect;
+  transition: opacity 300ms var(--ease);
+}
+
+
+.riding .stage.off .dawn {
+  opacity: 0;
 }
 
 .riding .world {
@@ -2398,15 +2424,15 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 /* standing: dipped. At the end: off, the morning does the rest */
-.still .beam {
+.halted .beam {
   opacity: 0.26;
 }
 
-.home :is(.beam, .glow) {
+.seal.home :is(.beam, .glow) {
   opacity: 0;
 }
 
-.home :is(.drl, .tail) {
+.seal.home :is(.drl, .tail) {
   opacity: 0.5;
 }
 

@@ -118,9 +118,9 @@ export const between = [
   { len: 1.05, far: 2.1, text: "And a shorter road from design to *code*." },
   { len: 1.05, far: 2.1, text: "And models we run *ourselves*." },
   { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "All that time, a second train on the upper line: *more than four years of .NET consulting for Infotech.*", dark: "After hours, I build things *I want to use*." },
-  { len: 1, far: 2, text: "And something to *watch together*." },
+  { len: 2.5, far: 3, change: [0.36, 0.7, 0.45], text: "And something to *watch together*." },
   { len: 1, far: 2, text: "One more, still on the *workbench*." },
-  { len: 2.8, far: 3.9, via: "alpsnight", change: [0.33, 0.62, 0.4], text: "In August 2026 a new road opened. *This one runs to Switzerland.*" },
+  { len: 1.7, far: 3.3, via: "alpsnight", text: "In August 2026 a new road opened. *This one runs to Switzerland.*" },
   { len: 1.6, far: 3.1, text: "That’s the trip so far. *The next stop hasn’t been built yet.*" },
 ];
 // After the tunnel there are no rails any more.
@@ -213,6 +213,7 @@ export function render({ version }) {
     </header>
     <main id="main" class="story" data-story style="--sheet:url('${companionPicture("ride-sheet")}');${masks}">
       <div class="stage">
+        <div class="dawn" aria-hidden="true"></div>
         <canvas class="world" data-world aria-hidden="true"></canvas>
         ${stops.map((stop, i) => stopHtml(stop, i) + (STILLS[i] || "") + (between[i] ? betweenHtml(between[i], i) : "")).join("")}
         ${train()}

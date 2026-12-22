@@ -271,7 +271,7 @@ void main(){
   /* darker behind the words */
   /* ... but never the sun itself */
   vec2 uv = p / uRes; float hot = smoothstep(1.3, 1.9, max(col.r, max(col.g, col.b)));
-  float words = uScrim * mix(smoothstep(.6, .4, uv.x), .95, uWide) * smoothstep(mix(1.02, .98, uWide), mix(.72, .76, uWide), p.y / uTrack);
+  float words = uScrim * mix(smoothstep(.74, .36, uv.x), .95, uWide) * smoothstep(mix(1.02, .98, uWide), mix(.72, .76, uWide), p.y / uTrack);
   col *= mix(1. - .56 * words, 1., hot);
   col *= 1. - .2 * pow(length((uv - vec2(.5, .46)) * vec2(1.05, .9)) * 1.18, 3.);
   /* a gentle shoulder, so bright skies roll off instead of clipping to yellow */

@@ -134,7 +134,7 @@
   // He works through the journey, with the pauses people have.
   const working = (now) => { const beat = now % 7400; return beat < 4300 ? (Math.floor(now / 260) % 2 ? "typing-a" : "typing-b") : beat < 5600 ? "typing-a" : Math.floor(now / 300) % 2 ? "typing-a" : "typing-b"; };
   const acting = (now, i, t) => (now < greetUntil ? "wave" : t > 0.3 && t < 0.62 && talks[i].via === "desert" ? "look-right" : working(now));
-  // On the scooter he gets off at every stop, for the thing the stop is about.
+  // At the stops for his own things he gets off, or out, and does what the stop is about.
   const ACTS = {
     clipvault: working,
     showtracker: (now) => (now % 4600 > 3300 ? "popcorn-munch" : "popcorn-watch"),
@@ -209,7 +209,7 @@
       // On a wide screen the next stop's words may come as close as the end of this sentence.
       const line = talks[i];
       const reach = Math.max(...line.words.map((word) => word.offsetLeft + word.offsetWidth)) + line.el.offsetLeft;
-      const clear = phone ? 0.96 : clamp((reach + 40 - $(".copy", stops[i + 1]).offsetLeft) / W + 0.06, 0.5, 0.95);
+      const clear = phone ? 0.96 : clamp((reach + 40 - $(".copy", stops[i + 1]).offsetLeft) / W + 0.1, 0.5, 0.95);
       return [when(i, Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), talks[i].tunnel ? 0.5 : when(i, 1 - Math.min(0.42, (W * clear) / span.far))];
     });
     const k = LEAVES;
@@ -506,7 +506,9 @@
     }
 
     /* the scooter */
-    let off = false;
+    stood = t || i <= LEAVES ? 0 : stood || now;
+    const off = Boolean(stood && now - stood > 260 && ACTS[stops[i].id]);
+    let beside = 0;
     if (riding) {
       const arrive = clamp((t - 0.63) / 0.11, 0, 1);
       const x = i === LEAVES ? mix(mix(-170 * size, ROLL, 1 - (1 - arrive) ** 3), KERB, smooth((t - 0.86) / 0.14))
@@ -514,24 +516,21 @@
         : t < stopsAt ? mix(mix(KERB, ROLL, smooth(t / (stopsAt * 0.4))), HALT, smooth((t - stopsAt * 0.45) / (stopsAt * 0.55)))
         : HALT - passed;
       front = x;
-      stood = t || i === LEAVES ? 0 : stood || now;
-      off = Boolean(stood && now - stood > 260 && ACTS[stops[i].id]);
+      beside = x + 128 * size;
       const left = i === SWAPS && swap > 0.22;
       scoot.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.abs(Math.sin(cam * 0.013)) * -0.9 * sway).toFixed(2)}px,0) scale(${size})`;
       if (moved && !left) scootWheels.forEach((wheel) => { wheel.style.transform = `rotate(${((((cam + x) / (14.4 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
       if (scoot.empty !== (off || left)) { scoot.empty = off || left; scoot.classList.toggle("empty", off || left); }
-      if (off || act.on) act.style.transform = `translate3d(${(x + (stops[i].id === "showtracker" ? 158 : 128) * size).toFixed(1)}px,${(T - 25 * S).toFixed(1)}px,0) scale(${size})`;
-      if (off) dress(acts, ACTS[stops[i].id](now));
       const walk = i === SWAPS ? clamp((swap - 0.22) / 0.36, 0, 1) : 0;
       const walks = walk > 0 && walk < 1;
       seen(walker, walks);
       if (walks) walker.style.transform = `translate3d(${(x + (14 + 215 * walk) * size).toFixed(1)}px,${(T - Math.abs(Math.sin(walk * 15.7)) * 4 * size).toFixed(1)}px,0) scale(${size})`;
     } else seen(walker, false);
-    if (act.on !== off) { act.on = off; act.classList.toggle("on", off); }
 
     /* the car */
     if (driving) {
-      const parks = (k) => (phone ? (k === last ? REST : W * 0.5 + 238 * size) : NOSE);
+      // Where its front is at a stop: further back where he gets out and needs the room beside it.
+      const parks = (k) => (phone ? (k === last ? REST : ACTS[stops[k].id] ? W * 0.55 : W * 0.5 + 238 * size) : ACTS[stops[k].id] ? W * 0.345 : NOSE);
       const x = i === SWAPS
         ? t < goesAt ? WAITS - passed : mix(mix(WAITS, DRIVE, smooth((t - goesAt) / ((1 - goesAt) * 0.45))), parks(next), smooth((t - 0.86) / 0.14))
         : mix(mix(parks(i), parks(next), smooth((t - 0.5) / 0.5)), DRIVE, pull);
@@ -539,10 +538,14 @@
       seal.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.sin(cam * 0.017) * 0.8 * sway).toFixed(2)}px,0) scale(${size})`;
       if (moved && swap >= 1) discs.forEach((disc) => { disc.style.transform = `rotate(${((((cam + x) / (39.2 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
       if (i === SWAPS) charger.style.transform = `translate3d(${(WAITS - passed).toFixed(2)}px,${(T - 24 * S).toFixed(1)}px,0) scale(${size})`;
+      if (i > SWAPS) beside = x + (stops[i].id === "showtracker" ? 96 : 78) * size;
       const home = i === last;
-      const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home ? " driven" : ""}${swap > 0.72 ? " lamps" : ""}${home ? " home" : t ? "" : " still"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
+      const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home && !off ? " driven" : ""}${swap > 0.72 && !off ? " lamps" : ""}${home ? " home" : t ? "" : " halted"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
       if (seal.state !== state) { seal.state = state; seal.className = state; charger.classList.toggle("free", swap > 0.3); stops[last].classList.toggle("here", home); }
     }
+    if (off || act.on) act.style.transform = `translate3d(${beside.toFixed(1)}px,${(T - 25 * S).toFixed(1)}px,0) scale(${size})`;
+    if (off) dress(acts, ACTS[stops[i].id](now));
+    if (act.on !== off) { act.on = off; act.classList.toggle("on", off); }
     const inside = tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
     const sweeps = inside && aboard;
     if (stage.sweeps !== sweeps) { stage.sweeps = sweeps; stage.classList.toggle("underground", sweeps); }
@@ -557,6 +560,8 @@
     if (moved || now - fell > 30) { fell = now; snowfall(now, (light || skies[i]).snow, inside); }
     // Time passes with every bit of scrolling: on the road by the kilometre, at a stop by the hour.
     const time = i + (t ? 1 : at.stay);
+    // The still under the landscape is only right for the first view.
+    if (stage.off !== time > 0.02) { stage.off = time > 0.02; stage.classList.toggle("off", stage.off); }
     const turning = time !== elapsed;
     elapsed = time;
     if (world && (moved || turning || now - painted > 30)) {
