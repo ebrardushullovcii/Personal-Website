@@ -726,6 +726,44 @@ svg.brand {
   transform: none;
 }
 
+/* scrolled past too fast to fade: already there */
+.js .at-once,
+.js .reveal-items.at-once > *,
+.js .reveal-words.at-once .wi {
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+}
+
+@media (max-width: 860px) {
+  .js .reveal {
+    transform: translateY(12px);
+    transition-duration: 380ms, 520ms;
+    transition-delay: calc(var(--i, 0) * 40ms);
+  }
+
+  .js .reveal-items > * {
+    transform: translateY(10px);
+    transition-duration: 360ms, 480ms;
+    transition-delay: calc(var(--n, 0) * 45ms);
+  }
+
+  .js .reveal-words .wi {
+    transition-duration: 640ms;
+    transition-delay: calc(var(--w, 0) * 22ms);
+  }
+
+  .js .reveal-media {
+    transform: translateY(18px) scale(0.985);
+    transition-duration: 420ms, 620ms, 300ms;
+  }
+
+  /* Each job is taller than the screen. Its line and dot do the moving; the words are just there. */
+  .js .role-entry.reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* big media: settles forward out of the page */
 .js .reveal-media {
   opacity: 0;
