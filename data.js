@@ -143,7 +143,7 @@ export const workProjects = [
     "index": "01",
     "name": "Orderific",
     "url": "https://orderific.com",
-    "mark": "/assets/projects/orderific-mark.png",
+    "mark": "/assets/projects/orderific-mark.webp",
     "tag": "Real-time operations",
     "title": "Restaurant ordering and kitchen platform",
     "summary": "Ordering and kitchen-display work on Orderific, AutomatedPros’ restaurant platform, which serves thousands of restaurants. I lead engineers across architecture, code review and delivery, and work directly with the people using the software.",
@@ -503,12 +503,12 @@ export const personalProjects = [
       "label": "Website",
       "href": "https://getclipvault.netlify.app"
     },
-    "mark": "/assets/projects/clipvault-mark.png",
-    "image": "/assets/projects/clipvault.jpg",
+    "mark": "/assets/projects/clipvault-mark.webp",
+    "image": "/assets/projects/clipvault-960.webp",
     "imageAlt": "ClipVault 2.0.1 clip library showing captured VALORANT, Tekken 8, League of Legends, and Counter-Strike 2 highlights with filters and search",
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.6f3d26ac.mp4",
-      "poster": "/assets/projects/clipvault-loop.jpg",
+      "poster": "/assets/projects/clipvault-loop.webp",
       "pos": "50% 50%",
       "zoom": 1.2
     },
@@ -534,12 +534,12 @@ export const personalProjects = [
       "label": "Open the app",
       "href": "https://showtrackerapp.netlify.app"
     },
-    "mark": "/assets/projects/showtracker-mark.png",
-    "image": "/assets/projects/showtracker.jpg",
+    "mark": "/assets/projects/showtracker-mark.webp",
+    "image": "/assets/projects/showtracker-960.webp",
     "imageAlt": "ShowTracker desktop watchlist alongside the native iOS app showing live watch progress and shared queues",
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/showtracker-loop.17e3f73a.mp4",
-      "poster": "/assets/projects/showtracker.jpg"
+      "poster": "/assets/projects/showtracker-loop.webp"
     },
     "film": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/showtracker-film.06d69133.mp4",
@@ -563,12 +563,12 @@ export const personalProjects = [
       "label": "Website",
       "href": "https://trynestor.netlify.app"
     },
-    "mark": "/assets/projects/nestor-mark.png",
-    "image": "/assets/projects/nestor.jpg",
+    "mark": "/assets/projects/nestor-mark.webp",
+    "image": "/assets/projects/nestor-960.webp",
     "imageAlt": "Nestor Job Finder with job results, fit scores, and the details of a selected job, on sample data",
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
-      "poster": "/assets/projects/nestor-loop.jpg",
+      "poster": "/assets/projects/nestor-loop.webp",
       "zoom": 1.18
     },
     "film": {
@@ -608,7 +608,7 @@ export const heroShots = [
     "name": "Orderific",
     "status": "Live in restaurants",
     "url": "https://orderific.com",
-    "image": "/assets/projects/orderific.jpg",
+    "image": "/assets/projects/orderific-960.webp",
     "imageAlt": "Orderific restaurant dashboard with sales progress, new customers, weekly stats and latest orders, from Orderific’s public site",
     "pan": true
   },
@@ -617,11 +617,11 @@ export const heroShots = [
     "name": "Nestor",
     "status": "In development",
     "url": "https://trynestor.netlify.app",
-    "image": "/assets/projects/nestor.jpg",
+    "image": "/assets/projects/nestor-960.webp",
     "imageAlt": "Nestor Job Finder with job results, fit scores, and the details of a selected job, on sample data",
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
-      "poster": "/assets/projects/nestor-loop.jpg",
+      "poster": "/assets/projects/nestor-loop.webp",
       "zoom": 1.18
     }
   },
@@ -630,11 +630,11 @@ export const heroShots = [
     "name": "ShowTracker",
     "status": "Live on the web",
     "url": "https://showtrackerapp.netlify.app",
-    "image": "/assets/projects/showtracker.jpg",
+    "image": "/assets/projects/showtracker-960.webp",
     "imageAlt": "ShowTracker desktop watchlist alongside the native iOS app showing live watch progress and shared queues",
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/showtracker-loop.17e3f73a.mp4",
-      "poster": "/assets/projects/showtracker.jpg"
+      "poster": "/assets/projects/showtracker-loop.webp"
     }
   },
   {
@@ -642,11 +642,11 @@ export const heroShots = [
     "name": "ClipVault",
     "status": "Released for Windows",
     "url": "https://getclipvault.netlify.app",
-    "image": "/assets/projects/clipvault.jpg",
+    "image": "/assets/projects/clipvault-960.webp",
     "imageAlt": "ClipVault 2.0.1 clip library showing captured VALORANT, Tekken 8, League of Legends, and Counter-Strike 2 highlights with filters and search",
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.6f3d26ac.mp4",
-      "poster": "/assets/projects/clipvault-loop.jpg",
+      "poster": "/assets/projects/clipvault-loop.webp",
       "zoom": 1.2,
       "pos": "50% 50%"
     }
@@ -817,7 +817,7 @@ export const milestones = [
     "detail": "A Vampire Survivors-style browser game in Phaser 3 and TypeScript: two classes, auto-attacking weapons, upgrades, and waves. Built for fun.",
     "kind": "project",
     "url": "https://github.com/ebrardushullovcii/RogueLike",
-    "image": "/assets/projects/arcane.jpg"
+    "image": "/assets/projects/arcane-480.webp"
   },
   {
     "date": "2026-01",
@@ -826,8 +826,8 @@ export const milestones = [
     "detail": "A C++/libobs replay buffer with an Electron/React editor, distributed as installer and portable releases on GitHub.",
     "kind": "project",
     "url": "https://getclipvault.netlify.app",
-    "image": "/assets/projects/clipvault.jpg",
-    "mark": "/assets/projects/clipvault-mark.png"
+    "image": "/assets/projects/clipvault-960.webp",
+    "mark": "/assets/projects/clipvault-mark.webp"
   },
   {
     "date": "2026-02",
@@ -836,8 +836,8 @@ export const milestones = [
     "detail": "TV, anime and movie tracking, live on the web. Expo/React Native and Convex, with iOS and Android as mobile targets.",
     "kind": "project",
     "url": "https://showtrackerapp.netlify.app",
-    "image": "/assets/projects/showtracker.jpg",
-    "mark": "/assets/projects/showtracker-mark.png"
+    "image": "/assets/projects/showtracker-960.webp",
+    "mark": "/assets/projects/showtracker-mark.webp"
   },
   {
     "date": "2026-03",
@@ -846,8 +846,8 @@ export const milestones = [
     "detail": "Electron/React job-search app in development, with typed IPC and resumable Playwright browser workflows.",
     "kind": "project",
     "url": "https://trynestor.netlify.app",
-    "image": "/assets/projects/nestor.jpg",
-    "mark": "/assets/projects/nestor-mark.png"
+    "image": "/assets/projects/nestor-960.webp",
+    "mark": "/assets/projects/nestor-mark.webp"
   },
   {
     "date": "2026-08",

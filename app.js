@@ -256,13 +256,15 @@
   if (topButton) {
     topButton.hidden = false;
     const footer = document.querySelector(".site-footer");
-    let lastY = window.scrollY;
+    let mark = window.scrollY;
     let goingUp = false;
     follow(() => {
       const y = window.scrollY;
-      if (Math.abs(y - lastY) > 6) {
-        goingUp = y < lastY;
-        lastY = y;
+      // A real change of mind, not the few pixels a browser moves while content settles.
+      mark = goingUp ? Math.min(mark, y) : Math.max(mark, y);
+      if (goingUp ? y - mark > 30 : mark - y > 90) {
+        goingUp = !goingUp;
+        mark = y;
       }
       const nearEnd = (footer ? footer.getBoundingClientRect().top <= window.innerHeight + 40 : false) || y + window.innerHeight >= root.scrollHeight - 90;
       // On a phone it would sit on top of the text, so it only appears once you head back up.

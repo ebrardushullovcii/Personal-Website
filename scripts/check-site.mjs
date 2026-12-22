@@ -105,7 +105,7 @@ if (!existsSync(indexHtmlPath)) {
 const companionSource = readFileSync(join(root, "companion.js"), "utf8");
 if (existsSync(indexHtmlPath)) {
   const indexHtml = readFileSync(indexHtmlPath, "utf8");
-  for (const [, selector] of companionSource.matchAll(/el: has\((?:"|')(.+?)(?:"|')\),/g)) {
+  for (const [, selector] of companionSource.matchAll(/has\((?:"|')(.+?)(?:"|')\)/g)) {
     const parts = [...selector.matchAll(/\.([\w-]+)|\[([\w-]+)(?:="([^"]+)")?\]/g)];
     const missing = parts.find(([, cls, attr, value]) => (cls ? !new RegExp(`class="[^"]*\\b${cls}\\b`).test(indexHtml) : !indexHtml.includes(value ? `${attr}="${value}"` : attr)));
     if (missing) failures.push(`companion.js perches on "${selector}", but ${missing[0]} is not on the page`);

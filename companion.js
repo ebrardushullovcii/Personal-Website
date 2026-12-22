@@ -1467,8 +1467,11 @@
       },
     },
     {
+      // The @ is a fine seat on a big screen. On a phone he would hide it, so he takes the line above.
       id: "contact", label: "Contact, on the @", at: "#contact",
-      el: has("[data-email-at]"), spots: [["center", 0]], inset: () => ($("[data-email-at]").offsetHeight || 60) * 0.27,
+      el: () => (wide.matches ? has("[data-email-at]") : has(".big-email"))(),
+      get spots() { return wide.matches ? [["center", 0]] : [["right", 44], ["right", 90]]; },
+      inset: () => (wide.matches ? ($("[data-email-at]").offsetHeight || 60) * 0.27 : 1),
       *scene(anchor, first) { if (first) yield* greet(900); },
       *mail() {
         yield* standUp();
@@ -1688,7 +1691,8 @@
       if (y < top || y > bottom) continue;
       const spot = p.spots.find((s) => {
         const x = spotX(rect, s);
-        return x > rect.left + (p.id === "contact" ? 0 : 24) && x < rect.right - (p.id === "contact" ? 0 : 24) && roomAt(x, edgeAt(el, rect, x) + inset, p.id === "contact" ? boxes.filter((r) => r.bottom < rect.top + 6) : boxes);
+        const small = rect.width < 90; // a letter, not a card
+        return (small || (x > rect.left + 24 && x < rect.right - 24)) && roomAt(x, edgeAt(el, rect, x) + inset, small ? boxes.filter((r) => r.bottom < rect.top + 6) : boxes);
       });
       if (spot) found.push({ perch: p, el, spot, inset, off: Math.abs(y - innerHeight * 0.42) });
     }
@@ -2178,7 +2182,7 @@
   });
 
   /* ---------- the visitor ---------- */
-  let lastY = scrollY;
+  let lastY = 0;
   addEventListener("scroll", () => {
     const now = performance.now();
     if (now - lastScroll > 260) scrollSince = now;
@@ -2420,10 +2424,13 @@
 
   /* ---------- hello ---------- */
   let ready = false;
-  const sheet = new Image();
-  sheet.src = SHEET;
+  // He is the last thing to load: the page is complete before his drawings are even requested.
   const pageReady = document.readyState === "complete" ? Promise.resolve() : new Promise((resolve) => addEventListener("load", resolve, { once: true }));
-  Promise.all([sheet.decode().catch(() => {}), pageReady]).then(() => {
+  pageReady.then(() => {
+    const sheet = new Image();
+    sheet.src = SHEET;
+    return sheet.decode().catch(() => {});
+  }).then(() => {
     S.want = S.orb = Math.max(0, orbs.findIndex((a) => a.classList.contains("active")));
     layer.classList.add("is-ready");
     hit.disabled = false;
