@@ -138,7 +138,7 @@ export function render({ version }) {
     ${head({
       profile, description, version, cssHref: "/pass.css", themeColor: "#d5dadd",
       extraHead: mediaCdn ? `<link rel="preconnect" href="${mediaCdn}" crossorigin />` : "",
-    })}
+    }).replace("InstrumentSerif-Italic.woff2", "JetBrainsMono.woff2") /* this page has no italics, but plenty of print */}
   </head>
   <body>
     <header class="rail" id="top">
