@@ -426,8 +426,8 @@ html:not(.js) .seek canvas {
   position: absolute;
   left: 50%;
   bottom: 13px;
-  width: 96px;
-  margin-left: -48px;
+  width: 46px;
+  margin-left: -23px;
   font-family: var(--mono);
   font-size: 11px;
   font-style: normal;
@@ -1268,6 +1268,19 @@ html:not(.js) .seek canvas {
   background: radial-gradient(closest-side, rgba(20, 14, 38, 0.5), transparent);
 }
 
+/* he has to get out of the car first */
+.riding #contact .us {
+  opacity: 0;
+  translate: calc(-22px * var(--u)) 6px;
+  transition: opacity 160ms var(--ease), translate 300ms var(--ease);
+}
+
+.riding #contact.here .us {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 420ms var(--ease) 380ms, translate 760ms var(--ease-out) 380ms;
+}
+
 /* the picture has room around it; warm on the side of the fire */
 .us img {
   position: absolute;
@@ -1375,6 +1388,49 @@ html:not(.js) .seek canvas {
 
 .stop-start {
   padding-top: 116px;
+}
+
+/* stills from the journey, edge to edge, fading into the page */
+.still {
+  height: clamp(190px, 30vw, 470px);
+  margin-block: 26px 44px;
+  background-position: 50% 100%;
+  background-size: cover;
+  -webkit-mask-image: linear-gradient(transparent, #000 34% 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 34% 82%, transparent);
+}
+
+.still-train { background-image: url("/assets/companion/ride-still-train.webp"); }
+.still-scooter { background-image: url("/assets/companion/ride-still-scooter.webp"); }
+.still-car { background-image: url("/assets/companion/ride-still-car.webp"); }
+
+.riding .still {
+  display: none;
+}
+
+/* buttons that would do nothing */
+html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .still {
+    background-position: 42% 100%;
+  }
+
+  html:not(.riding) .ex-bench {
+    flex-wrap: wrap;
+    row-gap: 44px;
+    --u: 0.94;
+  }
+
+  html:not(.riding) .bulbs {
+    display: none;
+  }
+
+  html:not(.riding) .today {
+    margin-inline: calc(50% - 94px);
+  }
 }
 
 .between,
@@ -1579,9 +1635,22 @@ html:not(.js) .seek canvas {
   background: rgba(9, 10, 17, 0.72);
 }
 
+.riding .email-at {
+  color: #ffc06b;
+}
+
 .riding .stop .textlink,
 .riding .big-email-hint {
-  color: #ece6db;
+  color: #f2ede4;
+}
+
+.riding .stats dd,
+.riding .copy .stack {
+  color: #e4ded4;
+}
+
+.riding .copy-body {
+  color: #ece7de;
 }
 
 .riding .stop h1 {
@@ -2324,7 +2393,7 @@ html:not(.js) .seek canvas {
   transition: opacity 600ms var(--ease);
 }
 
-.lit .beam {
+.lamps .beam {
   opacity: 1;
 }
 
@@ -2713,6 +2782,22 @@ html:not(.js) .seek canvas {
   font-size: 12px;
 }
 
+/* the two profiles shrink to their icons, so everything stays on one line, clear of the car */
+.riding.low #contact .actions {
+  flex-wrap: nowrap;
+  gap: 9px;
+}
+
+.riding.low #contact .actions .btn-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  font-size: 0;
+  gap: 0;
+}
+
 .riding.low .o-kitchen {
   height: 186px;
 }
@@ -2734,6 +2819,21 @@ html:not(.js) .seek canvas {
 
   .riding .copy {
     width: 39vw;
+  }
+
+  .riding #contact .actions {
+    flex-wrap: nowrap;
+    gap: 9px;
+  }
+
+  .riding #contact .actions .btn-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
   }
 
   .riding .show {
@@ -3008,6 +3108,15 @@ html:not(.js) .seek canvas {
   /* miniatures, smaller still */
   .seeks {
     gap: 14px;
+  }
+
+  .seek {
+    min-width: 0;
+  }
+
+  .seek code {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .seek-top b {
@@ -3342,6 +3451,67 @@ html:not(.js) .seek canvas {
 
   .hint i {
     display: none;
+  }
+
+  .on-phone .exhibit {
+    transform-origin: 50% 100%;
+  }
+
+  /* the shortest phones: what he does matters more than what it is made with */
+  .riding.tiny .stop-product .stack,
+  .riding.tiny .stop-product .actions .dim,
+  .riding.tiny .hinting .tip {
+    display: none;
+  }
+}
+
+@media (max-width: 388px) {
+  .riding #contact .actions {
+    gap: 6px;
+  }
+
+  .riding #contact .actions .btn {
+    padding-inline: 11px;
+    font-size: 12.5px;
+  }
+
+  .riding #contact .actions .btn-icon {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+
+/* the narrowest */
+@media (max-width: 350px) {
+  .story-header .brand-last,
+  .ex-bar span {
+    display: none;
+  }
+
+  .riding.tiny .copy-body {
+    font-size: 13.5px;
+    line-height: 1.42;
+  }
+
+  .riding.tiny .stop h2 {
+    font-size: 25px;
+  }
+
+  .riding.tiny .stats dd {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  .riding #contact .actions .btn:not(.btn-solid) {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
   }
 }
 

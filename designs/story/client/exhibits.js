@@ -117,7 +117,7 @@ const Exhibits = (() => {
         note.textContent = "pushed";
         await bead(wires.out, false, 360);
         land();
-        t.after(700, () => { note.textContent = "one socket per venue"; });
+        t.after(700, () => { note.textContent = "open socket"; });
       });
     }
     // The old way: the kitchen asks, mostly for nothing.
@@ -137,7 +137,7 @@ const Exhibits = (() => {
       mode = next;
       t.clear();
       modes.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.modeSet === mode)));
-      if (mode === "push") { note.textContent = "one socket per venue"; while (waiting > 0) { waiting -= 1; land(); } fill(); } else poll();
+      if (mode === "push") { note.textContent = "open socket"; while (waiting > 0) { waiting -= 1; land(); } fill(); } else poll();
       if (!hands) auto();
     };
     const auto = () => t.after(mode === "poll" ? 2300 : 2600, () => { if (!hands) { send(); auto(); } });

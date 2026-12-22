@@ -127,6 +127,10 @@ export const between = [
 const ROAD = between.findIndex((item) => item.tunnel);
 const upperFacts = [["2022 to 2026", ".NET consultant"], ["End-of-day reports", "minutes to seconds"], ["Onboarding juniors", "four weeks to ten days"], ["AWS", "right-sized, off when idle"]];
 
+// The same journey in three pictures, for whoever does not get the moving one. Nobody else downloads them.
+const still = (name) => `\n        <div class="still still-${name}" aria-hidden="true"></div>`;
+const STILLS = { 0: still("train"), 5: still("scooter"), 8: still("car") };
+
 const words = (text) => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
   const em = part.startsWith("<em>");
   return part.replace(/<\/?em>/g, "").split(/(\s+)/).filter(Boolean).map((token) => (/^\s+$/.test(token) ? " " : `<span${em ? ' class="em"' : ""}>${token}</span>`)).join("");
@@ -181,7 +185,7 @@ const caseDialog = (item) => `
 
 // Runs before the first paint, so the first screen is laid out at once and never waits for the ride's own script.
 // The same sums as measure() in client/ride.js, which takes over from here.
-const boot = `(function(d,w,h){if(h<480||matchMedia("(prefers-reduced-motion: reduce)").matches)return;var p=w<861,t=p&&h<610,c=function(v,a,b){return Math.max(a,Math.min(b,v))},s=function(k,v){d.style.setProperty(k,v)};d.classList.add("riding");if(p)d.classList.add("on-phone");if(p&&h<880)d.classList.add("in-turns");if(t)d.classList.add("tiny");if(!p&&h<730)d.classList.add("low");s("--floor",Math.round(p?(t?76:92):c(h*.165,104,190))+"px");s("--s",c(h/900,.66,1.5));s("--size",p?(t?.5:c(w/600,.62,1)):c(h/900,.68,1.3))})(document.documentElement,innerWidth,innerHeight)`;
+const boot = `(function(d,w,h){d.classList.add("js");if(h<480||matchMedia("(prefers-reduced-motion: reduce)").matches)return;var p=w<861,t=p&&h<610,c=function(v,a,b){return Math.max(a,Math.min(b,v))},s=function(k,v){d.style.setProperty(k,v)};d.classList.add("riding");if(p)d.classList.add("on-phone");if(p&&h<880)d.classList.add("in-turns");if(t)d.classList.add("tiny");if(!p&&h<730)d.classList.add("low");s("--floor",Math.round(p?(t?76:92):c(h*.165,104,190))+"px");s("--s",c(h/900,.66,1.5));s("--size",p?(t?.5:c(w/600,.62,1)):c(h/900,.68,1.3))})(document.documentElement,innerWidth,innerHeight)`;
 
 export function render({ version }) {
   const description = `${profile.name} is a senior full-stack software engineer. Ride along: .NET, restaurant kitchens, test platforms, self-hosted models and a Swiss marketplace, stop by stop.`;
@@ -210,7 +214,7 @@ export function render({ version }) {
     <main id="main" class="story" data-story style="--sheet:url('${companionPicture("ride-sheet")}');${masks}">
       <div class="stage">
         <canvas class="world" data-world aria-hidden="true"></canvas>
-        ${stops.map((stop, i) => stopHtml(stop, i) + (between[i] ? betweenHtml(between[i], i) : "")).join("")}
+        ${stops.map((stop, i) => stopHtml(stop, i) + (STILLS[i] || "") + (between[i] ? betweenHtml(between[i], i) : "")).join("")}
         ${train()}
         ${scooter()}
         ${car()}

@@ -269,7 +269,10 @@ void main(){
     if (dd > 0. && dd < 34.) { float block = step(.08, fract((up + 9. * step(17., dd)) / 38.)); col = mix(uLand * 1.5, uHaze * .5, .3) * (.72 + .28 * block) * (.8 + .2 * n2(p * .1, 2)); }
   }
   /* darker behind the words */
-  vec2 uv = p / uRes; col *= mix(1., .42, uScrim * mix(smoothstep(.7, .2, uv.x), .92, uWide) * smoothstep(mix(1.02, .95, uWide), mix(.6, .66, uWide), p.y / uTrack));
+  /* ... but never the sun itself */
+  vec2 uv = p / uRes; float hot = smoothstep(1.3, 1.9, max(col.r, max(col.g, col.b)));
+  float words = uScrim * mix(smoothstep(.6, .4, uv.x), .95, uWide) * smoothstep(mix(1.02, .98, uWide), mix(.72, .76, uWide), p.y / uTrack);
+  col *= mix(1. - .56 * words, 1., hot);
   col *= 1. - .2 * pow(length((uv - vec2(.5, .46)) * vec2(1.05, .9)) * 1.18, 3.);
   /* a gentle shoulder, so bright skies roll off instead of clipping to yellow */
   col = max(col, 0.); float peak = max(col.r, max(col.g, col.b)); float soft = peak < .7 ? peak : .7 + .3 * (1. - exp(-(peak - .7) / .42)); col *= soft / max(peak, 1e-4); col = mix(col, vec3(soft), .22 * smoothstep(.95, 2.2, peak));

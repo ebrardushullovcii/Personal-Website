@@ -33,7 +33,7 @@ export const orders = () =>
         <div class="o-node o-table"><strong>Table 7</strong><span>2 skewers</span><span>1 lemonade</span></div>
         <div class="o-wire" data-wire="in"><i></i></div>
         <div class="o-node o-service"><strong>Order service</strong><span class="o-queue" data-queue aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><small>queued writes</small></div>
-        <div class="o-wire" data-wire="out"><i></i><em data-wire-note>one socket per venue</em></div>
+        <div class="o-wire" data-wire="out"><i></i><em data-wire-note>open socket</em></div>
         <div class="o-node o-kitchen"><strong>Kitchen screen</strong><ol data-tickets>${ticket(411, ["1 flatbread", "2 lemonade"])}${ticket(412, ["2 skewers", "1 lemonade"])}</ol></div>
       </div>${run("Send an order", "data-run")}`,
     "Before, every screen kept asking for news. Now the order is pushed the moment it’s placed.",

@@ -1,7 +1,25 @@
 /* The ride. Scroll position becomes a place on the line; the train, the light and the words all follow from that place. */
 (() => {
   const story = document.querySelector("[data-story]");
-  if (!story || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!story) return;
+
+  // How each project works. This part does not need the ride.
+  document.querySelectorAll("[data-case]").forEach((button) => {
+    const dialog = document.getElementById(`case-${button.dataset.case}`);
+    button.addEventListener("click", () => {
+      dialog.showModal();
+      document.documentElement.classList.add("film-open");
+      setTimeout(() => dialog.querySelector(".outcomes")?.classList.add("in"), 300);
+    });
+    dialog.addEventListener("click", (event) => { if (event.target === dialog || event.target.closest(".case-close")) dialog.close(); });
+    dialog.addEventListener("close", () => document.documentElement.classList.remove("film-open"));
+  });
+
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // No ride, but the miniatures still show their result and still answer to their buttons.
+    story.querySelectorAll("[data-exhibit]").forEach((el) => Exhibits(el)?.stop());
+    return;
+  }
   const $ = (s, el = story) => el.querySelector(s);
   const $$ = (s, el = story) => [...el.querySelectorAll(s)];
   const root = document.documentElement;
@@ -46,7 +64,7 @@
     predawn: sky("#070a18", "#161d3d", "#5d3f58", "#38355a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.3], [0.5, 0.17, 15, 0.95], 0.62, 0.95, 0.6, 0.55, 0.35, [0.72, 0.6, 0, 0.56]),
     sunrise: sky("#12142e", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.455, 0.1, 24, 0.9], [0.62, 0.4, 14, 0], 0.2, 0.62, 1, 0.16, 0.75, [0.75, 0.42, 0, 0.46]),
     desert: sky("#15172b", "#573739", "#eca262", "#a56b4c", "#21141a", "#ffd08a", [0.74, 0.4, 28, 0.95], [0.3, 0.1, 14, 0], 0, 0.25, 0.5, 0, 0.85, [0.25, 0.8, 1, 0]),
-    golden: sky("#141b38", "#463f63", "#d9935a", "#876268", "#171420", "#ffc27c", [0.463, 0.31, 24, 0.66], [0.3, 0.1, 14, 0], 0.02, 0.5, 0.8, 0, 0.95, [0.5, 1, 0, 0.24]),
+    golden: sky("#141b38", "#463f63", "#d9935a", "#876268", "#171420", "#ffc27c", [0.466, 0.31, 24, 0.55], [0.3, 0.1, 14, 0], 0.02, 0.5, 0.8, 0, 1, [0.5, 1, 0, 0.24]),
     dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, -0.01, 22, 0.46], [0.468, 0.87, 17, 0.9], 0.42, 0.9, 0.8, 0, 0.6, [0.5, 1, 0, 0.28]),
     evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.474, 0.52, 17, 0.95], 0.72, 0.95, 0.7, 0, 0.5, [0.55, 0.95, 0, 0.32]),
     bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.482, 0.26, 16, 0.95], 0.85, 1, 0.6, 0.12, 0.45, [0.6, 0.85, 0, 0.38]),
@@ -55,22 +73,22 @@
     latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.81, 0.13, 16, 0.95], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
     alpsnight: sky("#060c20", "#16305c", "#7d7cb0", "#4a6494", "#0b1424", "#c9b8ff", [0.42, -0.08, 20, 0.25], [1.02, 0.36, 16, 0], 0.85, 0.94, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
     alps: sky("#081128", "#1f3b69", "#bb93b2", "#6680ad", "#0d1728", "#ffa99c", [0.452, 0, 20, 0.42], [0.3, 0.1, 14, 0], 0.45, 0.82, 0.7, 0.75, 0.6, [0.8, 0.14, 0, 1]),
-    finale: sky("#101837", "#4b3c70", "#f79c74", "#87789f", "#151626", "#ffb274", [0.47, 0.1, 28, 0.95], [0.3, 0.1, 14, 0], 0.16, 0.68, 0.9, 0.5, 0.64, [0.8, 0.16, 0, 1]),
+    finale: sky("#101837", "#4b3c70", "#f79c74", "#87789f", "#151626", "#ffb274", [0.47, 0.1, 28, 0.95], [0.3, 0.1, 14, 0], 0.16, 0.68, 0.9, 0.5, 0.78, [0.8, 0.16, 0, 1]),
   };
   /* Standing still, the world does not: scrolling through a stop is time passing. This is each sky by the time he leaves.
      Together they make one day, from before sunrise to the sunrise after it. */
   const LATER = {
     predawn: { top: rgb("#0b1130"), mid: rgb("#292a56"), low: rgb("#98586a"), haze: rgb("#4d4572"), at: [0.86, 0, 20, 0.5], moon: [0.535, 0.29, 15, 0.7], stars: 0.36, night: 0.86 },
     sunrise: { top: rgb("#17295e"), mid: rgb("#46609f"), low: rgb("#f2bd8f"), haze: rgb("#8b86ad"), land: rgb("#1b1a2c"), sun: rgb("#ffd9a2"), at: [0.466, 0.44, 23, 0.7], stars: 0, night: 0.24, cloud: 0.5, scrim: 1 },
-    golden: { top: rgb("#0f122b"), mid: rgb("#4a2c50"), low: rgb("#ee7148"), haze: rgb("#7f4256"), land: rgb("#150f1c"), sun: rgb("#ff9a58"), at: [0.474, 0.045, 27, 0.95], stars: 0.2, night: 0.86, cloud: 1, scrim: 0.8 },
+    golden: { top: rgb("#0f122b"), mid: rgb("#4a2c50"), low: rgb("#ee7148"), haze: rgb("#7f4256"), land: rgb("#150f1c"), sun: rgb("#ff9a58"), at: [0.474, 0.045, 27, 0.9], stars: 0.2, night: 0.86, cloud: 1, scrim: 1 },
     dusk: { top: rgb("#070a1b"), mid: rgb("#1c1e46"), low: rgb("#61396d"), haze: rgb("#3b3062"), at: [0.51, -0.08, 22, 0.22], moon: [0.472, 0.56, 17, 0.95], stars: 0.8, night: 1 },
     evening: { top: rgb("#060a1a"), mid: rgb("#151b43"), low: rgb("#3f3a70"), haze: rgb("#2f2f5e"), at: [0.52, -0.14, 20, 0.16], moon: [0.48, 0.29, 16, 0.95], stars: 0.92, night: 1 },
     bluehour: { top: rgb("#040714"), mid: rgb("#0d1738"), low: rgb("#2a3d70"), haze: rgb("#1f2f58"), moon: [0.575, 0.125, 16, 1], stars: 1 },
     night: { top: rgb("#04060f"), mid: rgb("#0c122a"), low: rgb("#2b3664"), haze: rgb("#1e284e"), moon: [0.64, 0.12, 16, 0.95], cloud: 0.6 },
     snownight: { moon: [0.8, 0.128, 16, 0.95], stars: 0.95, cloud: 0.45, snow: 0.6 },
     latenight: { top: rgb("#050a18"), mid: rgb("#11253f"), low: rgb("#3a6076"), haze: rgb("#274358"), moon: [0.97, 0.235, 16, 0.8], stars: 0.85 },
-    alps: { top: rgb("#122350"), mid: rgb("#3b5d90"), low: rgb("#f3b49d"), haze: rgb("#8794ba"), land: rgb("#121c2f"), sun: rgb("#ffc3a0"), at: [0.468, 0.225, 22, 0.8], stars: 0.06, night: 0.5, scrim: 0.74 },
-    finale: { top: rgb("#17234f"), mid: rgb("#604e86"), low: rgb("#ffba82"), haze: rgb("#9385b2"), land: rgb("#191a2b"), sun: rgb("#ffcb88"), at: [0.492, 0.245, 31, 1], stars: 0.04, night: 0.5, scrim: 0.7 },
+    alps: { top: rgb("#122350"), mid: rgb("#3b5d90"), low: rgb("#f3b49d"), haze: rgb("#8794ba"), land: rgb("#121c2f"), sun: rgb("#ffc3a0"), at: [0.468, 0.225, 22, 0.8], stars: 0.06, night: 0.5, scrim: 0.86 },
+    finale: { top: rgb("#17234f"), mid: rgb("#604e86"), low: rgb("#ffba82"), haze: rgb("#9385b2"), land: rgb("#191a2b"), sun: rgb("#ffcb88"), at: [0.492, 0.245, 31, 0.95], stars: 0.04, night: 0.5, scrim: 0.86 },
   };
   /* The same day on a clock, in minutes after midnight: arriving, leaving. */
   const HOURS = { start: [365, 390], dotnet: [425, 575], orderific: [885, 980], testingmill: [1005, 1090], "figma-to-next": [1105, 1215], "ai-infrastructure": [1240, 1350], clipvault: [1385, 1465], showtracker: [1485, 1570], nestor: [1600, 1710], nordri: [1855, 1905], contact: [1920, 1945] };
@@ -153,6 +171,8 @@
       story.style.height = "";
       [...stops, ...passes].forEach((el) => { el.style.transform = ""; el.style.visibility = ""; });
       $$(".stats").forEach((el) => el.classList.add("in"));
+      exhibits.forEach((exhibit) => exhibit?.stop());
+      stops[last].classList.add("here");
       return;
     }
     W = stage.clientWidth;
@@ -186,7 +206,10 @@
     story.style.height = `${total + H}px`;
     // When a stop's words have left and the next stop's have not arrived: that is when the line between them is read.
     windows = spans.map((span, i) => {
-      const clear = phone ? 0.96 : 0.6;
+      // On a wide screen the next stop's words may come as close as the end of this sentence.
+      const line = talks[i];
+      const reach = Math.max(...line.words.map((word) => word.offsetLeft + word.offsetWidth)) + line.el.offsetLeft;
+      const clear = phone ? 0.96 : clamp((reach + 40 - $(".copy", stops[i + 1]).offsetLeft) / W + 0.06, 0.5, 0.95);
       return [when(i, Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), talks[i].tunnel ? 0.5 : when(i, 1 - Math.min(0.42, (W * clear) / span.far))];
     });
     const k = LEAVES;
@@ -199,14 +222,16 @@
     }
     passes.forEach((el) => { el.at = cams[el.dataset.pass] + way(el.dataset.pass, Number(el.dataset.at)) * spans[el.dataset.pass].far + W * 0.62; });
     // Taking turns on a phone: a miniature gets exactly the space between the line above it and the train below.
-    $$(".exhibit:not(.ex-screen, .ex-bench)").forEach((el) => {
+    // On a tall phone or an upright tablet, where both are shown at once, everything makes room for the words above it.
+    $$(".exhibit:not(.ex-bench)").forEach((el) => {
       el.style.transform = "";
+      if (el.classList.contains("ex-screen") && (turns || !phone)) return;
       const copy = $(".copy", el.closest(".stop"));
       const kicker = $(".copy-kicker", copy);
       const box = el.parentElement;
       // Elsewhere it only has to stay clear of the header.
-      const space = turns ? T - 176 * size - 12 - (copy.offsetTop + kicker.offsetTop + kicker.offsetHeight + 8) : box.offsetTop + box.offsetHeight - 84;
-      const fit = clamp(space / el.offsetHeight, 0.62, 1);
+      const space = turns ? T - 176 * size - 12 - (copy.offsetTop + kicker.offsetTop + kicker.offsetHeight + 8) : box.offsetTop + box.offsetHeight - (phone ? copy.offsetTop + copy.offsetHeight + 26 : 84);
+      const fit = clamp(space / el.offsetHeight, 0.56, 1);
       if (fit < 1) el.style.transform = `scale(${fit.toFixed(3)})`;
     });
     shows.forEach((el) => { el.style.opacity = ""; el.seen = 1; });
@@ -515,8 +540,8 @@
       if (moved && swap >= 1) discs.forEach((disc) => { disc.style.transform = `rotate(${((((cam + x) / (39.2 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
       if (i === SWAPS) charger.style.transform = `translate3d(${(WAITS - passed).toFixed(2)}px,${(T - 24 * S).toFixed(1)}px,0) scale(${size})`;
       const home = i === last;
-      const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home ? " driven" : ""}${swap > 0.72 ? " lit" : ""}${home ? " home" : t ? "" : " still"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
-      if (seal.state !== state) { seal.state = state; seal.className = state; charger.classList.toggle("free", swap > 0.3); }
+      const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home ? " driven" : ""}${swap > 0.72 ? " lamps" : ""}${home ? " home" : t ? "" : " still"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
+      if (seal.state !== state) { seal.state = state; seal.className = state; charger.classList.toggle("free", swap > 0.3); stops[last].classList.toggle("here", home); }
     }
     const inside = tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
     const sweeps = inside && aboard;
@@ -651,17 +676,6 @@
     }
   });
   stage.addEventListener("scroll", () => W && stage.scrollTo(0, 0));
-
-  document.querySelectorAll("[data-case]").forEach((button) => {
-    const dialog = document.getElementById(`case-${button.dataset.case}`);
-    button.addEventListener("click", () => {
-      dialog.showModal();
-      root.classList.add("film-open");
-      setTimeout(() => dialog.querySelector(".outcomes")?.classList.add("in"), 300);
-    });
-    dialog.addEventListener("click", (event) => { if (event.target === dialog || event.target.closest(".case-close")) dialog.close(); });
-    dialog.addEventListener("close", () => root.classList.remove("film-open"));
-  });
 
   let resizeTimer = 0;
   addEventListener("resize", () => {
