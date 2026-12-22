@@ -4672,6 +4672,10 @@ html.film-open {
     gap: 6px;
   }
 
+  .footer-inner .textlink {
+    padding-left: 0;
+  }
+
   .not-found .actions .btn {
     flex: 1 1 auto;
     justify-content: center;
