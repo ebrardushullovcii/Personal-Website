@@ -57,7 +57,7 @@
     STEP = W * (phone ? 1.85 : 1.56);
     GY = Math.round(H - (phone ? 92 : clamp(H * 0.17, 104, 160)));
     R = phone ? 42 : clamp(H * 0.082, 48, 78);
-    stops = chapters.map((ch, i) => i * STEP + W * (phone ? (i === 0 ? 0.5 : i === last ? 0.24 : 0.2) : Number(ch.dataset.x)));
+    stops = chapters.map((ch, i) => i * STEP + W * (phone ? (i === 0 ? 0.5 : i === last ? 0.24 : 0.215) : Number(ch.dataset.x)));
     roads = chapters.slice(0, -1).map((ch, i) => ({ type: ch.dataset.road, c: i * STEP + W + (STEP - W) / 2, w: Math.min((STEP - W) * 0.62, phone ? 230 : 380) }));
     // How much scrolling each stop and each stretch of road takes.
     dwell = chapters.map((ch, i) => H * (i === 0 ? 0.3 : i === last ? 0.42 : ch.classList.contains("ch-product") ? 0.55 : 0.65));
@@ -76,6 +76,10 @@
       const el = $(".ch-year", ch);
       if (!el || !i) return;
       el.style.left = `${roads[i - 1].c - i * STEP}px`;
+      // It lives between two stops, so it has to fit between two screens.
+      el.style.fontSize = "";
+      const tooWide = el.offsetWidth / ((STEP - W) * 0.96);
+      if (tooWide > 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / tooWide}px`;
       const width = el.offsetWidth;
       years.push({ el, from: roads[i - 1].c - width / 2, width, fill: -1 });
     });
@@ -158,7 +162,7 @@
     lamps.forEach((lamp) => lamp.el.remove());
     lamps = [];
     roads.forEach(({ c, w }) => {
-      const reach = phone ? w * 0.72 : w + 34;
+      const reach = phone ? w * 0.72 : (STEP - W) / 2 + 46;
       for (const x of [c - reach, c + reach]) {
         const el = document.createElement("span");
         el.className = "lamp";
@@ -384,7 +388,7 @@
     // off the board it waits beside him; in the air it does a kickflip
     const parked = 1 - mount;
     const spin = air ? 360 * smooth(clamp((air.t - 0.12) / 0.66, 0, 1)) * -facing : 0;
-    board.style.transform = `translate(${(-64 * parked).toFixed(2)}px, ${(air ? -10 * arc(air.t) : 0).toFixed(2)}px) rotate(${spin.toFixed(1)}deg)`;
+    board.style.transform = `translate(${((phone ? -52 : -64) * parked).toFixed(2)}px, ${(air ? -10 * arc(air.t) : 0).toFixed(2)}px) rotate(${spin.toFixed(1)}deg)`;
     shadow.style.transform = `translateY(${air ? ((bump(x) - air.y) / K).toFixed(1) : 0}px) scale(${air ? 0.7 : 1})`;
     shadow.style.opacity = air ? "0.25" : "0.7";
 
@@ -429,8 +433,9 @@
     const night = [1, 0.9, 0.7, 0.35, 0, 0, 0.85, 0.7, 0.35, 0];
     stars.style.opacity = mix(night[from], night[to], s).toFixed(3);
     // The sun climbs from 2017 to 2023, sets for the after-hours projects, and comes up again at the end.
-    const height = [-0.2, -0.12, 0.02, 0.2, 0.5, 0.66, -0.3, -0.34, -0.3, 0.3];
-    sun.style.transform = `translate3d(${(W * mix(0.3 + at.i * 0.05, 0.3 + next * 0.05, s)).toFixed(1)}px, ${(GY - H * (phone ? 0.5 : 0.62) * mix(height[from], height[to], s)).toFixed(1)}px, 0)`;
+    const height = [-0.2, -0.12, 0.02, 0.2, 0.5, 0.66, -0.3, -0.34, -0.3, 0.44];
+    const across = (i) => W * (i === last ? 0.7 : 0.3 + i * 0.05);
+    sun.style.transform = `translate3d(${mix(across(at.i), across(next), s).toFixed(1)}px, ${(GY - H * (phone ? 0.5 : 0.62) * mix(height[from], height[to], s)).toFixed(1)}px, 0)`;
     const up = mix(from > 5 && from < 9 ? 1 : 0, to > 5 && to < 9 ? 1 : 0, s);
     moon.style.opacity = up.toFixed(3);
     moon.style.transform = `translate3d(${(W * mix(1.02 - at.i * 0.03, 1.02 - next * 0.03, s)).toFixed(1)}px, ${(H * (phone ? 0.53 : 0.17) + (1 - up) * 60).toFixed(1)}px, 0)`;

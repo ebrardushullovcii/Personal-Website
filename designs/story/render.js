@@ -1,6 +1,6 @@
 // "The ride": the career as one continuous scroll. He skates from 2016 to today and stops where it mattered.
 // Without JavaScript or with reduced motion the same chapters are simply stacked down the page.
-import { accent, arrow, arrowUpRight, companionSheet, diagram, escapeHtml, head, icon, list, loopVideo, outcomeValue, stackLine, words } from "../../lib/html.js";
+import { arrow, arrowUpRight, companionSheet, diagram, escapeHtml, framing, head, icon, list, loopVideo, outcomeValue, stackLine, words } from "../../lib/html.js";
 import { mediaCdn, personalProjects, profile, workProjects } from "../../data.js";
 import * as sets from "./sets.js";
 
@@ -13,7 +13,7 @@ const resume = `<a class="btn" href="${profile.resume}" target="_blank" rel="nor
 
 const screen = (id) => {
   const item = project(id);
-  return `<div class="cinema" data-product="${id}"><a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="--zoom:${item.loop.zoom || 1};--pos:${item.loop.pos || (item.loop.zoom ? "50% 50%" : "0 0")}" />${loopVideo({ src: item.loop.src, zoom: item.loop.zoom, pos: item.loop.pos }, "shelf-loop")}</span></a><i></i><i></i></div>`;
+  return `<div class="cinema" data-product="${id}"><a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><i></i><i></i></div>`;
 };
 const productCopy = (id, title, body) => {
   const item = project(id);

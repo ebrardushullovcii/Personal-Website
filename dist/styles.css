@@ -1330,6 +1330,7 @@ svg.brand {
 .shot-loop {
   object-position: var(--pos, 0 0);
   transform: scale(var(--zoom, 1));
+  transform-origin: var(--origin, 50% 50%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 420ms var(--ease);
@@ -2442,6 +2443,7 @@ html:not(.js) .shelf-loop {
   object-fit: cover;
   object-position: var(--pos, 0 0);
   transform: scale(var(--zoom, 1));
+  transform-origin: var(--origin, 50% 50%);
 }
 
 /* Looping clips sit over their matching still and fade in only once real frames play. */

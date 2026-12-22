@@ -38,6 +38,12 @@ def _rewrite_live_js(text: str) -> str:
     return re.sub(r"([`\"'])/assets/companion/", r"\1/__live/assets/companion/", text)
 
 
+class PortfolioServer(ThreadingHTTPServer):
+    # The default queue of 5 drops images when a page asks for everything at once.
+    request_queue_size = 128
+    daemon_threads = True
+
+
 class PortfolioDevHandler(SimpleHTTPRequestHandler):
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
@@ -123,7 +129,7 @@ if __name__ == "__main__":
         raise SystemExit("dist/ is missing. Run `npm run build` before starting the server.")
 
     handler = partial(PortfolioDevHandler, directory=str(DIST))
-    server = ThreadingHTTPServer((HOST, PORT), handler)
+    server = PortfolioServer((HOST, PORT), handler)
     print(f"Portfolio local dev server running:")
     print(f"  Site:           http://{HOST}:{PORT}/")
     print(f"  Companion Lab:  http://{HOST}:{PORT}/__lab")

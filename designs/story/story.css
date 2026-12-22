@@ -1195,6 +1195,7 @@
   }
 
   .riding .set-platform {
+    max-width: 74vw;
     max-height: 22svh;
   }
 

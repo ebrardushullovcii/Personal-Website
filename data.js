@@ -569,7 +569,8 @@ export const personalProjects = [
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
       "poster": "/assets/projects/nestor-loop.webp",
-      "zoom": 1.18
+      "zoom": 1.42,
+      "origin": "69% 39.5%"
     },
     "film": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-film.8e40fcf9.mp4",
@@ -622,7 +623,8 @@ export const heroShots = [
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
       "poster": "/assets/projects/nestor-loop.webp",
-      "zoom": 1.18
+      "zoom": 1.42,
+      "origin": "69% 39.5%"
     }
   },
   {
