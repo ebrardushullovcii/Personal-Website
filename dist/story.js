@@ -14,7 +14,7 @@ uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast, u
 uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
 uniform float uStars, uNight, uDrift, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
-uniform vec2 uTun, uVia;
+uniform vec2 uTun, uVia; uniform vec4 uWood;
 uniform sampler2D uReg, uDice, uGrid;
 out vec4 outColor;
 
@@ -93,6 +93,28 @@ vec2 trees(float sx, float up, float d){
   return cov;
 }
 
+/* The woods the road ends in. uWood.x is where the last view begins, .y how far into the woods we are, .z where the track stops,
+   .w how tall a tree may get without standing in his words.
+   rise: how tall the trees may be, by where they will stand in that last view. Low behind the words, with a gap for the sun. */
+float rise(float x){ float begins = smoothstep(-1.55, -.75, x); return begins * (uWide > .5 ? .74 - .3 * smoothstep(.24, .06, abs(x - .84)) : .8 - .46 * smoothstep(.17, .03, abs(x - .47)) + .24 * smoothstep(.62, .85, x)); }
+/* one row of firs: boughs that sag, shorter towards the tip, no two the same. x coverage, y snow on them, z the side of the sun */
+vec3 firs(float sx, float up, float d, float cw, float tall, float v, int s){
+  float a = aa() + v * d * .2, x = sx + uCam * d, end = (uCam + uWood.x) * d; vec3 cov = vec3(0.); int c0 = int(floor(x / cw));
+  for (int j = -2; j <= 2; j++) {
+    int id = c0 + j; float cx = (float(id) + .5 + (h1(id, s + 1) - .5) * .9) * cw; if (abs(x - cx) > tall * .27 + a) continue;
+    float r0 = h1(id, s), r2 = h1(id, s + 2), P = min(tall * rise((cx - end) / uRes.x), uWood.w) * (.6 + .4 * r0);
+    float q = x - cx, dx = abs(q); if (P < 12. || up > P || dx > P * .31 + a) continue;
+    float full = P * (.18 + .07 * r2), rows = 9. + P / (10.5 * uS);
+    float t = 1. - (up + dx * .4) / P, thick = P * .013 * (1. - up / P), trunk = smoothstep(thick + a, thick - a * .5, dx) * smoothstep(P, P * .97, up);
+    float c = trunk, lies = 0.;
+    if (t > 0.) { float k = pow(t, .56) * rows, f = fract(k); int side = q < 0. ? 0 : 57, n = int(k); float len = full * pow((float(n) + 1.) / rows, 1.56) * mix(1., .68 + .56 * h1(id * 7 + n * 13 + side, s + 3), smoothstep(.02, .16, t));
+      float reach = len * (1. - .5 * f) * (.88 + .24 * h1(int(up / (1.9 * uS)) + id * 31 + side, s + 4)); c = max(c, smoothstep(reach + a, reach - a, dx));
+      lies = smoothstep(.5, .28, f + .14 * h1(int(dx / (4.1 * uS)) + n * 17, s + 5)) * smoothstep(.02, .2, dx / len) * smoothstep(.02, .1, t); }
+    cov = vec3(max(cov.x, c), mix(cov.y, lies, c), mix(cov.z, step(q, 0.), c));
+  }
+  return cov;
+}
+
 vec3 warm(float k){ return mix(vec3(1., .72, .36), vec3(1., .86, .62), k); }
 
 /* a cable car between towers on the near slopes: how high it hangs at x, and a rounded box for the cabins */
@@ -152,7 +174,7 @@ vec3 scene(vec2 p){
       float white = smoothstep(.34, .9, g.a); if (white > 0.) { float patchy = fbm(vec2(x * .034, up * .06), 23); m = mix(m, mix(uLand, uHaze, .4), white * .8); m = mix(m, mix(uShade, uLit, .12) * .96, white * smoothstep(.4, .54, up / max(h, 1.) + (patchy - .5) * .8)); }
       col = mix(col, m, c); } }
   /* cable car */
-  { float d = .13, x = p.x + uRope, there = smoothstep(.8, .94, region(p.x, d).a);
+  { float d = .13, x = p.x + uRope, there = smoothstep(.8, .94, region(p.x, d).a) * (1. - uWood.y);
     if (there > 0. && up < 300. * uS) {
       float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
       float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
@@ -171,18 +193,28 @@ vec3 scene(vec2 p){
     s /= float(N);
     vec3 m = mix(uLand, uHaze, near ? .12 : .33); m = mix(m, uLow, (near ? .13 : .26) * (1. - smoothstep(0., 75. * uS, up)));
     col = mix(col, m, s.x); col = mix(col, mix(uShade, uLit, near ? .55 : .4), s.z * .9); col += warm(near ? .5 : .2) * s.y * (.17 + (near ? .74 : .62) * uNight); }
+  /* the first two rows of the woods, the further one deep in the haze */
+  bool woods = uWood.x < 2.4 * uRes.x;
+  if (woods && up < min(330. * uS, uWood.w)) for (int row = 0; row < 2; row++) { bool near = row == 1; vec3 c = firs(p.x, up, near ? .58 : .4, near ? 56. * uS : 38. * uS, (near ? 330. : 236.) * uS, v, near ? 21 : 11);
+    vec3 m = mix(mix(uLand, uHaze, near ? .17 : .42), uLow, (near ? .07 : .2) * (1. - smoothstep(0., 120. * uS, up))); col = mix(col, m, c.x); col = mix(col, mix(uShade, uLit, near ? .16 + .24 * c.z : .24 + .16 * c.z), c.y * c.x * (near ? .72 : .5)); }
   { float d = .56; vec2 c = vec2(0.); if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d); c /= float(N); }
     col = mix(col, uLand * .62, c.x); col = mix(col, mix(uShade, uLit, .42) * .94, c.y * .86); }
   /* drifts along the track */
   if (up < 46. * uS) { float d = .8, x = p.x + uCam * d, lies = frost(region(p.x, d)); float h = lies * uS * (9. + 24. * n1(x / (190. * uS), 84) + 5. * n1(x / (43. * uS), 85)); float c = smoothstep(-a, a, h - up) * step(.02, lies);
     col = mix(col, mix(uShade, uLit, .16 + .5 * smoothstep(13. * uS, 0., h - up)) * .9, c); }
 
+  /* the last row, and the clearing: a bank of snow that is higher where the cabin stands */
+  if (woods) { float wx = p.x - uWood.x;
+    if (uWide < .5 && up < 430. * uS) { vec3 c = firs(p.x, up, .82, 92. * uS, 430. * uS * smoothstep(.5, .8, wx / uRes.x + .14), v, 61); col = mix(col, uLand * .78, c.x); col = mix(col, mix(uShade, uLit, .1 + .22 * c.z), c.y * c.x * .8); }
+    float h = uS * smoothstep(-1.25, -.6, wx / uRes.x) * (13. + 26. * smoothstep(.34, .6, wx / uRes.x) * (1. - uWide) + 14. * uWide + 7. * n1(wx / (160. * uS) + 40., 84) + 2.2 * n1(wx / (33. * uS) + 90., 85));
+    if (up < h + 1.) { float soft = n2(vec2(wx / (120. * uS) + 40., up / (9. * uS)), 27); col = mix(col, mix(uShade, uLit, .5 + .26 * (soft - .5) + .36 * smoothstep(15. * uS, 0., h - up)) * .98, smoothstep(-a, a, h - up)); } }
+
   /* mast and wires, as long as there is a line to go with them */
   if (p.x < uRoad) { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
     float arm = smoothstep(1.6, .6, abs(up - 184. * uS - (m) * .12)) * step(0., m) * step(m, 44.) * step(b, 14.);
     float u = m / w * 2.; float wire = smoothstep(1.15, .35, abs(up - 170. * uS)) * .75 + smoothstep(1.1, .3, abs(up - (182. + 16. * u * u) * uS)) * .6;
     col = mix(col, uLand * .5, max(pole, max(arm, wire * .8))); }
-  else {
+  else if (p.x < uWood.x - .95 * uRes.x) {
     /* reflector posts beside the road, and a rail where it crosses the valley */
     float w = 250. * uS, m = mod(p.x + uCam, w) - .5 * w, b = v * .5, hw = 2.2 * uS;
     float post = smoothstep(hw + b + a, hw + b * .2 - a, abs(m)) * smoothstep(29. * uS + a, 29. * uS - a, up + m * .5) * (hw / (hw + b * .8));
@@ -231,6 +263,15 @@ vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
       tar = mix(tar, mix(uHaze, vec3(.92, .92, .94), .55) * .82, max(edge * .5, dash * .62));
       if (lies > 0.) { float heap = smoothstep(4.6 * uS, 1.4 * uS, dn - 2.6 * uS * n1(x / (21. * uS), 23)), packed = .55 * smoothstep(.5, .84, n2(vec2(x / (170. * uS), dn / (10. * uS)), 21)), verge = .85 * smoothstep(46. * uS, 70. * uS, dn + 15. * uS * n1(x / (70. * uS), 24)); tar = mix(tar, mix(uShade, uLit, .34) * .86, lies * max(heap, max(packed, verge))); }
       g = tar * mix(1., .34, smoothstep(12. * uS, 112. * uS, dn));
+      /* where it ends, a track goes on through the snow */
+      float wx = p.x - uWood.x, wild = smoothstep(-.86, -.7, wx / uRes.x + .05 * (n1(dn / (13. * uS), 77) - .5));
+      if (wild > 0.) { float soft = .6 * n2(vec2(wx / (190. * uS) + 50., dn / (17. * uS)), 21) + .4 * n2(vec2(wx / (47. * uS) + 70., dn / (8. * uS)), 22);
+        vec3 white = mix(uShade, uLit, .3 + .42 * soft) * mix(.98, .26, smoothstep(6. * uS, 112. * uS, dn - 12. * soft));
+        /* pressed flat by the wheels, a lip of loose snow along it. It stops where the car does */
+        float to = smoothstep(12. * uS, -12. * uS, wx - uWood.z), wob = 3.4 * uS * (n1(wx / (74. * uS) + 20., 31) - .5) + 1.2 * uS * (n1(wx / (15. * uS) + 60., 32) - .5), y = dn - wob;
+        float rut = smoothstep(-1., 2. * uS, y) * smoothstep(9.5 * uS, 5.5 * uS, y) * to, tread = .5 + .5 * sin(wx / (1.9 * uS)) * sin(y * 1.9 / uS);
+        white = mix(white, mix(uShade, uLit, .14) * (.8 + .12 * tread * (1. - sat(v / 9.))), rut * .74); white += uLit * .1 * smoothstep(3.4 * uS, .4 * uS, abs(y - 10.4 * uS)) * to * (.4 + .6 * n1(wx / (22. * uS), 35));
+        g = mix(g, white, wild); }
     }
   }
   if (drop > -1.) {
@@ -385,6 +426,7 @@ void main(){
       gl.uniform2f(U.uRes, W, H);
       const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uDrift: s.drift, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
+      gl.uniform4fv(U.uWood, s.woods);
       for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);
       gl.uniform4fv(U.uMoon, s.moon);
@@ -672,60 +714,6 @@ const Exhibits = (() => {
     return { start() { t.clear(); restore(); request(); type(); t.after(4200, outage); }, stop() { t.clear(); restore(); beads.replaceChildren(); out.textContent = text; } };
   }
 
-  /* one job, from post to paid. The visitor picks the offer; after a while it picks itself */
-  function job(el) {
-    const t = timers();
-    const post = $("[data-post]", el);
-    const offers = $$("[data-offer]", el);
-    const steps = $$("[data-steps] li", el);
-    const note = $("[data-note]", el);
-    const JOBS = [
-      ["Hang three shelves and a mirror", "Saturday morning", [90, 75, 110]],
-      ["Build a wardrobe and a bed frame", "Friday evening", [140, 160, 125]],
-      ["Pick up a sofa and bring it home", "Today", [85, 70, 95]],
-    ];
-    let which = 0;
-    const reach = (n) => steps.forEach((li, i) => li.classList.toggle("on", i <= n));
-    const name = (button) => $("b", button).textContent;
-    const fill = () => {
-      const [title, when, prices] = JOBS[which];
-      $("[data-title]", el).textContent = title;
-      $("[data-when]", el).textContent = when;
-      offers.forEach((button, i) => {
-        $("em", button).textContent = `CHF ${prices[i]}`;
-        button.setAttribute("aria-label", `Pick ${name(button)}, CHF ${prices[i]}`);
-      });
-    };
-    const settle = (picked, state) => {
-      el.dataset.state = state;
-      offers.forEach((button, i) => { button.classList.toggle("picked", i === picked); button.disabled = state !== "choosing"; });
-    };
-    const pick = (i) => {
-      t.clear();
-      settle(i, "booked");
-      reach(2);
-      note.textContent = `Nordri holds ${$("em", offers[i]).textContent} until the job is done.`;
-      t.after(2300, () => { reach(3); note.textContent = "The job is done."; });
-      t.after(3900, () => { reach(4); note.textContent = `${name(offers[i])} has been paid.`; });
-    };
-    const run = () => {
-      t.clear();
-      fill();
-      settle(-1, "posting");
-      post.classList.remove("in");
-      offers.forEach((button) => button.classList.remove("in"));
-      reach(-1);
-      note.textContent = "";
-      t.after(120, () => { post.classList.add("in"); reach(0); });
-      offers.forEach((button, i) => t.after(1000 + i * 620, () => { button.classList.add("in"); reach(1); }));
-      t.after(2500, () => { settle(-1, "choosing"); note.textContent = "Pick an offer."; });
-      t.after(8200, () => pick(1));
-    };
-    offers.forEach((button, i) => button.addEventListener("click", () => { if (el.dataset.state === "choosing") pick(i); }));
-    $("[data-run]", el).addEventListener("click", () => { which = (which + 1) % JOBS.length; run(); });
-    return { start: run, stop() { t.clear(); which = 0; fill(); post.classList.add("in"); offers.forEach((button) => button.classList.add("in")); settle(1, "paid"); reach(4); note.textContent = `${name(offers[1])} has been paid.`; } };
-  }
-
   /* the grill at the end of the line: two turns and dinner is ready */
   function grill(el) {
     const t = timers();
@@ -763,7 +751,7 @@ const Exhibits = (() => {
     return { start() { t.clear(); rest(); t.after(1500, () => el.classList.add("hinting")); t.after(6200, () => el.classList.remove("hinting")); }, stop() { t.clear(); rest(); } };
   }
 
-  const kinds = { lookup, orders, tests, figma, models, job, grill };
+  const kinds = { lookup, orders, tests, figma, models, grill };
   return (el) => kinds[el.dataset.exhibit]?.(el) || null;
 })();
 
@@ -820,6 +808,7 @@ const Exhibits = (() => {
   const route = $$(".route a");
   const routeFill = $("[data-route]");
   const hint = $("[data-hint]");
+  const footer = document.querySelector(".site-footer");
   const last = stops.length - 1;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
@@ -914,7 +903,8 @@ const Exhibits = (() => {
   const OPENING = 19680;
   const ENDING = 2780;
   let W = 0, H = 0, S = 1, T = 0, size = 1, phone = false, turns = false, density = 1;
-  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, REST, ROLL, KERB, HALT, WAITS, DRIVE, TOWER;
+  let foot = 0;
+  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, HOME, ROLL, KERB, HALT, WAITS, DRIVE, TOWER, TALLEST;
   // He leaves the train in the tunnel, and the scooter where the car is waiting.
   const LEAVES = talks.findIndex((talk) => talk.tunnel);
   const SWAPS = talks.findIndex((talk) => talk.change);
@@ -964,7 +954,10 @@ const Exhibits = (() => {
     stage.style.setProperty("--size", size.toFixed(3));
     const unit = Math.max(W, 620);
     spans = talks.map((talk) => ({ len: talk.len * H, far: talk.far * unit }));
-    dwell = stops.map((_, i) => H * (i === 0 ? 0.4 : i === last ? 0.7 : turns ? 1.5 : 0.95));
+    // The footer slides over the snow at the very end, so that his words can stay where they are.
+    foot = footer ? footer.offsetHeight : 0;
+    root.style.setProperty("--foot", `${foot}px`);
+    dwell = stops.map((_, i) => H * (i === 0 ? 0.4 : i === last ? 0.7 : turns ? 1.5 : 0.95) + (i === last ? foot : 0));
     cams = [0];
     starts = [0];
     spans.forEach((span, i) => {
@@ -1014,20 +1007,25 @@ const Exhibits = (() => {
       if (fit < 1) el.style.transform = `scale(${fit.toFixed(3)})`;
     });
     shows.forEach((el) => { el.style.opacity = ""; el.seen = 1; });
-    // The scene at the end is as large as the platform beside the train allows.
-    REST = W * 0.27;
+    // Where the car stops in front of the cabin. On a wide screen it stands under his words and leaves the rest to the clearing.
+    HOME = phone ? W * 0.1 : Math.max(W * 0.36, 478 * size - 70);
     // Middle of the scooter: riding, at a stop, and where he leaves it. Front of the car: waiting, and on the road.
     ROLL = W * (phone ? 0.52 : 0.4);
     KERB = W * (phone ? 0.27 : 0.235);
     HALT = phone ? 34 : W * 0.15;
     WAITS = HALT + (phone ? 552 : 600) * size;
     DRIVE = phone ? W * 0.5 + 248 * size : W * 0.6;
-    const room = phone ? W - REST - 26 : W - NOSE - 24 - parseFloat(getComputedStyle(shows[last]).right);
+    // The clearing is as large as the space to the right of the car allows: at least the front of the cabin has to be in it.
+    // On a phone it lies below his words, and no tree grows into them.
+    const start = HOME + (phone ? 8 : 20 * size);
     const words = $(".copy", stops[last]);
-    const fits = phone ? Math.min(room / 318, (T - 27 * S - 6 - words.offsetTop - words.offsetHeight) / 192) : room > 528 ? room / 528 : (room - 198) / 330;
-    scene.style.setProperty("--u", clamp(Math.min(fits, phone ? 0.92 : S), 0.5, 1.5).toFixed(3));
-    // The towers of the cable car stand where the string of lights is tied, not behind the grill.
-    TOWER = phone ? -20 : W - parseFloat(getComputedStyle(shows[last]).right) - scene.offsetWidth - 12;
+    const room = T - words.offsetTop - words.offsetHeight - 10;
+    const fits = phone ? Math.min((W - start - 6) / 360, (room - 4 * S) / 164) : Math.min(size, (W - 12 - start) / 950);
+    TALLEST = phone ? room : H;
+    scene.style.setProperty("--u", clamp(fits, 0.5, phone ? 2.2 : 1.5).toFixed(3));
+    scene.style.setProperty("--room", `${room.toFixed(0)}px`);
+    stage.style.setProperty("--home", `${start.toFixed(1)}px`);
+    TOWER = phone ? -20 : W * 0.56;
     plant();
     scatter();
     if (world) {
@@ -1161,8 +1159,11 @@ const Exhibits = (() => {
   let slow = 0;
   let tinted = 0;
 
+  // The film at Nordri tells a story, so it begins when somebody is there to see it.
+  const rewind = (stop) => { const film = $(".n-screen video", stop); if (film && film.currentTime > 0.6) film.currentTime = 0; };
   function enter(i) {
     active = i;
+    if (!turns) rewind(stops[i]);
     stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
     route.forEach((a, k) => {
       a.classList.toggle("on", k === i);
@@ -1207,7 +1208,7 @@ const Exhibits = (() => {
     const turned = turns && i > 0 && (t > 0 || at.stay > 0.46);
     stops.forEach((el, k) => {
       const is = turned && k === i;
-      if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); }
+      if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); if (is) rewind(el); }
     });
     play((resting || t < 0.08 || t > 0.94) && (!turns || turned || here === last) ? here : -1);
 
@@ -1310,7 +1311,7 @@ const Exhibits = (() => {
     if (driving) {
       // Where its front is at a stop: further back where he gets out and needs the room beside it.
       // At the drive-in he does not need any: he sits on it.
-      const parks = (k) => { const seat = stops[k].id === "showtracker"; return phone ? (k === last ? REST : ACTS[stops[k].id] && !seat ? W * 0.55 : W * 0.5 + 238 * size) : seat ? W * 0.43 : ACTS[stops[k].id] ? W * 0.345 : NOSE; };
+      const parks = (k) => { const seat = stops[k].id === "showtracker"; return k === last ? HOME : phone ? (ACTS[stops[k].id] && !seat ? W * 0.55 : W * 0.5 + 238 * size) : seat ? W * 0.43 : ACTS[stops[k].id] ? W * 0.345 : NOSE; };
       const x = i === SWAPS
         ? t < goesAt ? WAITS - passed : mix(mix(WAITS, DRIVE, smooth((t - goesAt) / ((1 - goesAt) * 0.45))), parks(next), smooth((t - 0.86) / 0.14))
         : mix(mix(parks(i), parks(next), smooth((t - 0.5) / 0.5)), DRIVE, pull);
@@ -1354,7 +1355,7 @@ const Exhibits = (() => {
       // Which mountains: one view to open with, one to end on. They change places in the dark of the tunnel, where the rails end too.
       const far = cam < (tunnel[0] + tunnel[1] - W) / 2 ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
       const mast = (phone ? W * 0.72 : NOSE - 74 * size) - cam - (320 * S + 60);
-      world.draw({ t: now / 1000, drift: time, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      world.draw({ t: now / 1000, drift: time, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam], woods: [cams[last] - cam, i === last ? 1 : i === last - 1 ? smooth((t - 0.5) / 0.35) : 0, HOME - 84 * size, TALLEST] });
       // If the graphics card cannot keep up, soften the landscape rather than the ride.
       slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
       if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
@@ -1464,6 +1465,8 @@ const Exhibits = (() => {
     }
   });
   stage.addEventListener("scroll", () => W && stage.scrollTo(0, 0));
+  // At the very end the footer lies over the map; whoever gets there with the keyboard should see it.
+  $(".route").addEventListener("focusin", () => { if (W && scrollY > top() + total - foot) scrollTo({ top: top() + total - foot, behavior: "instant" }); });
 
   let resizeTimer = 0;
   addEventListener("resize", () => {

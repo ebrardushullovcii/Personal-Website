@@ -275,60 +275,6 @@ const Exhibits = (() => {
     return { start() { t.clear(); restore(); request(); type(); t.after(4200, outage); }, stop() { t.clear(); restore(); beads.replaceChildren(); out.textContent = text; } };
   }
 
-  /* one job, from post to paid. The visitor picks the offer; after a while it picks itself */
-  function job(el) {
-    const t = timers();
-    const post = $("[data-post]", el);
-    const offers = $$("[data-offer]", el);
-    const steps = $$("[data-steps] li", el);
-    const note = $("[data-note]", el);
-    const JOBS = [
-      ["Hang three shelves and a mirror", "Saturday morning", [90, 75, 110]],
-      ["Build a wardrobe and a bed frame", "Friday evening", [140, 160, 125]],
-      ["Pick up a sofa and bring it home", "Today", [85, 70, 95]],
-    ];
-    let which = 0;
-    const reach = (n) => steps.forEach((li, i) => li.classList.toggle("on", i <= n));
-    const name = (button) => $("b", button).textContent;
-    const fill = () => {
-      const [title, when, prices] = JOBS[which];
-      $("[data-title]", el).textContent = title;
-      $("[data-when]", el).textContent = when;
-      offers.forEach((button, i) => {
-        $("em", button).textContent = `CHF ${prices[i]}`;
-        button.setAttribute("aria-label", `Pick ${name(button)}, CHF ${prices[i]}`);
-      });
-    };
-    const settle = (picked, state) => {
-      el.dataset.state = state;
-      offers.forEach((button, i) => { button.classList.toggle("picked", i === picked); button.disabled = state !== "choosing"; });
-    };
-    const pick = (i) => {
-      t.clear();
-      settle(i, "booked");
-      reach(2);
-      note.textContent = `Nordri holds ${$("em", offers[i]).textContent} until the job is done.`;
-      t.after(2300, () => { reach(3); note.textContent = "The job is done."; });
-      t.after(3900, () => { reach(4); note.textContent = `${name(offers[i])} has been paid.`; });
-    };
-    const run = () => {
-      t.clear();
-      fill();
-      settle(-1, "posting");
-      post.classList.remove("in");
-      offers.forEach((button) => button.classList.remove("in"));
-      reach(-1);
-      note.textContent = "";
-      t.after(120, () => { post.classList.add("in"); reach(0); });
-      offers.forEach((button, i) => t.after(1000 + i * 620, () => { button.classList.add("in"); reach(1); }));
-      t.after(2500, () => { settle(-1, "choosing"); note.textContent = "Pick an offer."; });
-      t.after(8200, () => pick(1));
-    };
-    offers.forEach((button, i) => button.addEventListener("click", () => { if (el.dataset.state === "choosing") pick(i); }));
-    $("[data-run]", el).addEventListener("click", () => { which = (which + 1) % JOBS.length; run(); });
-    return { start: run, stop() { t.clear(); which = 0; fill(); post.classList.add("in"); offers.forEach((button) => button.classList.add("in")); settle(1, "paid"); reach(4); note.textContent = `${name(offers[1])} has been paid.`; } };
-  }
-
   /* the grill at the end of the line: two turns and dinner is ready */
   function grill(el) {
     const t = timers();
@@ -366,6 +312,6 @@ const Exhibits = (() => {
     return { start() { t.clear(); rest(); t.after(1500, () => el.classList.add("hinting")); t.after(6200, () => el.classList.remove("hinting")); }, stop() { t.clear(); rest(); } };
   }
 
-  const kinds = { lookup, orders, tests, figma, models, job, grill };
+  const kinds = { lookup, orders, tests, figma, models, grill };
   return (el) => kinds[el.dataset.exhibit]?.(el) || null;
 })();

@@ -3,7 +3,6 @@
 import { escapeHtml, framing, loopVideo } from "../../lib/html.js";
 import { personalProjects } from "../../data.js";
 import { drivein, lot } from "./drivein.js";
-import { bag, bulbs, grill } from "./grill.js";
 
 const frame = (id, title, note, body, caption) => `<figure class="exhibit ex-${id}" data-exhibit="${id}">
       <div class="ex-bar"><i aria-hidden="true"></i><strong>${escapeHtml(title)}</strong><span>${escapeHtml(note)}</span></div>
@@ -84,16 +83,8 @@ export const models = () =>
     "When one server stops answering, requests move to the next one.",
   );
 
-/* one job on the marketplace, from post to paid. Visitors can pick the offer */
-const offer = ([name, away, price], i) => `<li><button type="button" data-offer="${i}" aria-label="Pick ${name}, ${price}"><b>${name}</b><span>${away}</span><em>${price}</em></button></li>`;
-export const job = () =>
-  frame(
-    "job", "One job on Nordri", "sample data",
-    `<div class="j-post" data-post><span>Job</span><strong data-title>Hang three shelves and a mirror</strong><small data-when>Saturday morning</small></div>
-      <ul class="j-offers" data-offers>${[["Marc", "0.8 km away", "CHF 90"], ["Sofia", "1.4 km away", "CHF 75"], ["Luan", "2.1 km away", "CHF 110"]].map(offer).join("")}</ul>
-      <ol class="j-steps" data-steps><li class="on">Posted</li><li class="on">Offers</li><li class="on">Booked</li><li class="on">Done</li><li class="on">Paid</li></ol>
-      <p class="j-note" data-note aria-live="polite">Sofia has been paid.</p>${run("Post another job")}`,
-  );
+/* Nordri, on a billboard */
+export { billboard } from "./billboard.js";
 
 /* my own products, on a trackside screen */
 export const screen = (id) => {
@@ -102,9 +93,5 @@ export const screen = (id) => {
   return `<div class="exhibit ex-screen${cinema ? " is-cinema" : ""}" data-product="${id}">${cinema ? drivein() : ""}<a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><p class="ex-lamps" aria-hidden="true"><i></i><i></i><i></i></p>${cinema ? lot() : ""}</div>`;
 };
 
-/* the last platform: off the clock, with the grill on */
-export const bench = () => `<div class="exhibit ex-bench" data-exhibit="grill">${bulbs()}
-      <div class="today"><p>Off the clock</p><ul><li>Building my own apps</li><li>Cooking over charcoal</li><li>Games</li><li>Walks with Yuna</li></ul></div>
-      ${bag()}
-      <button type="button" class="grill" data-run><span class="smoke" aria-hidden="true">${"<i></i>".repeat(6)}</span><span class="heat" aria-hidden="true"></span>${grill()}<span class="sparks" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="tip" data-tip>Turn the skewers</span></button>
-      <div class="us"><img src="/assets/companion/ride-yuna.webp" alt="Me next to the grill with Yuna, my Pomeranian" width="224" height="192" loading="lazy" decoding="async" /></div></div>`;
+/* the last stop: off the clock, with the grill on */
+export { bench } from "./clearing.js";

@@ -2,7 +2,7 @@
 // Stops are the engineering work. Everything before it is a station the train passes without stopping.
 // Without JavaScript or with reduced motion, the same stops are simply stacked down the page.
 import { accent, arrow, arrowUpRight, companionPicture, diagram, escapeHtml, head, icon, list, outcomeValue, stackLine } from "../../lib/html.js";
-import { mediaCdn, personalProjects, profile, workProjects } from "../../data.js";
+import { mediaCdn, nordri, personalProjects, profile, workProjects } from "../../data.js";
 import * as ex from "./exhibits.js";
 import { masks } from "./snow.js";
 import { frontCar, gangway, midCar, rime, wheels } from "./train.js";
@@ -29,7 +29,7 @@ export const stops = [
     id: "start", label: "Start", sign: "Prishtina", sky: "predawn",
     kicker: `${escapeHtml(profile.role)} <br /><i class="dot">· </i>${escapeHtml(profile.location)} · Remote`,
     title: profile.tagline,
-    body: "Since 2019 I’ve built software for repair shops, restaurant kitchens and test teams. Today I lead teams of 3–5 engineers at AutomatedPros and build a Swiss marketplace on the side.",
+    body: "Since 2019 I’ve built software for repair shops, restaurant kitchens and test teams. Today I lead teams of 3–5 engineers at AutomatedPros.",
     more: `<div class="actions">${btn(`mailto:${profile.email}`, "Get in touch", "btn btn-solid")}${resume}<a class="textlink" href="/facts/">Just the facts${arrow}</a></div>`,
   },
   {
@@ -95,11 +95,11 @@ export const stops = [
   },
   {
     id: "nordri", label: "Nordri", board: "Nordri", remark: "Swiss marketplace", sign: "Nordri", sky: "alps",
-    kicker: "Nordri · Part-time technical lead since August 2026",
+    kicker: "Nordri · Part-time technical lead since August 2026", icon: nordri.mark,
     title: "A marketplace for jobs *around the house*.",
     body: "You post a job, verified people nearby send a price, and the money is held until it’s done. Nordri is Swiss and in invite-only testing. I decide what gets built and build all of it: web, mobile, admin and payments.",
-    more: made("TypeScript · Next.js · Expo · Convex · Stripe Connect"),
-    show: ex.job(),
+    more: `${made("TypeScript · Next.js · Expo · Convex · Stripe Connect")}<div class="actions">${btn(nordri.url, "Open the preview", "btn btn-solid btn-sm")}</div>`,
+    show: ex.billboard(),
   },
   {
     id: "contact", label: "Contact", board: "Contact", remark: "Open to roles", sign: "Contact", sky: "finale",
@@ -120,15 +120,15 @@ export const between = [
   { len: 1, far: 2 },
   { len: 1, far: 2 },
   { len: 1, far: 2 },
-  { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "For more than four years I had *a second job*.", dark: "After hours, I build things *I want to use*." },
+  { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "New developers needed four weeks to get going. *I got it down to ten days.*", dark: "After hours, I build things *I want to use*." },
   { len: 2.5, far: 3, change: [0.36, 0.7, 0.45] },
   { len: 1, far: 2 },
-  { len: 1.7, far: 3.3, via: "alpsnight", text: "Now I’m building a whole product *as its only engineer*." },
-  { len: 1.6, far: 3.1 },
+  { len: 1.2, far: 2.4, via: "alpsnight" },
+  { len: 1.9, far: 3.9 },
 ];
 // After the tunnel there are no rails any more.
 const ROAD = between.findIndex((item) => item.tunnel);
-const upperFacts = [["Infotech, 2022 to 2026", ".NET consultant"], ["End-of-day reports", "from minutes to seconds"], ["Onboarding six juniors", "from four weeks to ten days"]];
+const upperFacts = [["Infotech, 2022 to 2026", ".NET consultant"], ["End-of-day reports", "from minutes to seconds"], ["Six junior developers", "pairing and written guides"]];
 
 // The same journey in three pictures, for whoever does not get the moving one. Nobody else downloads them.
 const still = (name) => `\n        <div class="still still-${name}" aria-hidden="true"></div>`;
@@ -145,7 +145,7 @@ const stopHtml = (stop, i) => `
         <section class="stop${i === 0 ? " stop-start" : ""}${stop.mark ? " stop-product" : ""}${i > ROAD ? " by-road" : ""}" id="${stop.id}" data-sky="${stop.sky}" data-sign="${escapeHtml(stop.sign)}" aria-labelledby="${stop.id}-t">
           <div class="platform" aria-hidden="true"><b class="sign"><i></i>${escapeHtml(stop.sign)}</b><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><b class="sign"><i></i>${escapeHtml(stop.sign)}</b></div>
           <div class="copy">
-            <p class="copy-kicker mono">${stop.mark ? `<img src="${project(stop.mark).mark}" alt="" width="30" height="30" loading="lazy" decoding="async" />` : ""}<span>${stop.kicker}</span></p>
+            <p class="copy-kicker mono">${stop.mark || stop.icon ? `<img src="${stop.icon || project(stop.mark).mark}" alt="" width="30" height="30" loading="lazy" decoding="async" />` : ""}<span>${stop.kicker}</span></p>
             <${i ? "h2" : "h1"} id="${stop.id}-t">${accent(stop.title)}</${i ? "h2" : "h1"}>
             <div class="more"><p class="copy-body">${escapeHtml(stop.body)}</p>${stop.more}</div>
           </div>

@@ -51,6 +51,7 @@
   const route = $$(".route a");
   const routeFill = $("[data-route]");
   const hint = $("[data-hint]");
+  const footer = document.querySelector(".site-footer");
   const last = stops.length - 1;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
@@ -145,7 +146,8 @@
   const OPENING = 19680;
   const ENDING = 2780;
   let W = 0, H = 0, S = 1, T = 0, size = 1, phone = false, turns = false, density = 1;
-  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, REST, ROLL, KERB, HALT, WAITS, DRIVE, TOWER;
+  let foot = 0;
+  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, HOME, ROLL, KERB, HALT, WAITS, DRIVE, TOWER, TALLEST;
   // He leaves the train in the tunnel, and the scooter where the car is waiting.
   const LEAVES = talks.findIndex((talk) => talk.tunnel);
   const SWAPS = talks.findIndex((talk) => talk.change);
@@ -195,7 +197,10 @@
     stage.style.setProperty("--size", size.toFixed(3));
     const unit = Math.max(W, 620);
     spans = talks.map((talk) => ({ len: talk.len * H, far: talk.far * unit }));
-    dwell = stops.map((_, i) => H * (i === 0 ? 0.4 : i === last ? 0.7 : turns ? 1.5 : 0.95));
+    // The footer slides over the snow at the very end, so that his words can stay where they are.
+    foot = footer ? footer.offsetHeight : 0;
+    root.style.setProperty("--foot", `${foot}px`);
+    dwell = stops.map((_, i) => H * (i === 0 ? 0.4 : i === last ? 0.7 : turns ? 1.5 : 0.95) + (i === last ? foot : 0));
     cams = [0];
     starts = [0];
     spans.forEach((span, i) => {
@@ -245,20 +250,25 @@
       if (fit < 1) el.style.transform = `scale(${fit.toFixed(3)})`;
     });
     shows.forEach((el) => { el.style.opacity = ""; el.seen = 1; });
-    // The scene at the end is as large as the platform beside the train allows.
-    REST = W * 0.27;
+    // Where the car stops in front of the cabin. On a wide screen it stands under his words and leaves the rest to the clearing.
+    HOME = phone ? W * 0.1 : Math.max(W * 0.36, 478 * size - 70);
     // Middle of the scooter: riding, at a stop, and where he leaves it. Front of the car: waiting, and on the road.
     ROLL = W * (phone ? 0.52 : 0.4);
     KERB = W * (phone ? 0.27 : 0.235);
     HALT = phone ? 34 : W * 0.15;
     WAITS = HALT + (phone ? 552 : 600) * size;
     DRIVE = phone ? W * 0.5 + 248 * size : W * 0.6;
-    const room = phone ? W - REST - 26 : W - NOSE - 24 - parseFloat(getComputedStyle(shows[last]).right);
+    // The clearing is as large as the space to the right of the car allows: at least the front of the cabin has to be in it.
+    // On a phone it lies below his words, and no tree grows into them.
+    const start = HOME + (phone ? 8 : 20 * size);
     const words = $(".copy", stops[last]);
-    const fits = phone ? Math.min(room / 318, (T - 27 * S - 6 - words.offsetTop - words.offsetHeight) / 192) : room > 528 ? room / 528 : (room - 198) / 330;
-    scene.style.setProperty("--u", clamp(Math.min(fits, phone ? 0.92 : S), 0.5, 1.5).toFixed(3));
-    // The towers of the cable car stand where the string of lights is tied, not behind the grill.
-    TOWER = phone ? -20 : W - parseFloat(getComputedStyle(shows[last]).right) - scene.offsetWidth - 12;
+    const room = T - words.offsetTop - words.offsetHeight - 10;
+    const fits = phone ? Math.min((W - start - 6) / 360, (room - 4 * S) / 164) : Math.min(size, (W - 12 - start) / 950);
+    TALLEST = phone ? room : H;
+    scene.style.setProperty("--u", clamp(fits, 0.5, phone ? 2.2 : 1.5).toFixed(3));
+    scene.style.setProperty("--room", `${room.toFixed(0)}px`);
+    stage.style.setProperty("--home", `${start.toFixed(1)}px`);
+    TOWER = phone ? -20 : W * 0.56;
     plant();
     scatter();
     if (world) {
@@ -392,8 +402,11 @@
   let slow = 0;
   let tinted = 0;
 
+  // The film at Nordri tells a story, so it begins when somebody is there to see it.
+  const rewind = (stop) => { const film = $(".n-screen video", stop); if (film && film.currentTime > 0.6) film.currentTime = 0; };
   function enter(i) {
     active = i;
+    if (!turns) rewind(stops[i]);
     stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
     route.forEach((a, k) => {
       a.classList.toggle("on", k === i);
@@ -438,7 +451,7 @@
     const turned = turns && i > 0 && (t > 0 || at.stay > 0.46);
     stops.forEach((el, k) => {
       const is = turned && k === i;
-      if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); }
+      if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); if (is) rewind(el); }
     });
     play((resting || t < 0.08 || t > 0.94) && (!turns || turned || here === last) ? here : -1);
 
@@ -541,7 +554,7 @@
     if (driving) {
       // Where its front is at a stop: further back where he gets out and needs the room beside it.
       // At the drive-in he does not need any: he sits on it.
-      const parks = (k) => { const seat = stops[k].id === "showtracker"; return phone ? (k === last ? REST : ACTS[stops[k].id] && !seat ? W * 0.55 : W * 0.5 + 238 * size) : seat ? W * 0.43 : ACTS[stops[k].id] ? W * 0.345 : NOSE; };
+      const parks = (k) => { const seat = stops[k].id === "showtracker"; return k === last ? HOME : phone ? (ACTS[stops[k].id] && !seat ? W * 0.55 : W * 0.5 + 238 * size) : seat ? W * 0.43 : ACTS[stops[k].id] ? W * 0.345 : NOSE; };
       const x = i === SWAPS
         ? t < goesAt ? WAITS - passed : mix(mix(WAITS, DRIVE, smooth((t - goesAt) / ((1 - goesAt) * 0.45))), parks(next), smooth((t - 0.86) / 0.14))
         : mix(mix(parks(i), parks(next), smooth((t - 0.5) / 0.5)), DRIVE, pull);
@@ -585,7 +598,7 @@
       // Which mountains: one view to open with, one to end on. They change places in the dark of the tunnel, where the rails end too.
       const far = cam < (tunnel[0] + tunnel[1] - W) / 2 ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
       const mast = (phone ? W * 0.72 : NOSE - 74 * size) - cam - (320 * S + 60);
-      world.draw({ t: now / 1000, drift: time, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      world.draw({ t: now / 1000, drift: time, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam], woods: [cams[last] - cam, i === last ? 1 : i === last - 1 ? smooth((t - 0.5) / 0.35) : 0, HOME - 84 * size, TALLEST] });
       // If the graphics card cannot keep up, soften the landscape rather than the ride.
       slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
       if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
@@ -695,6 +708,8 @@
     }
   });
   stage.addEventListener("scroll", () => W && stage.scrollTo(0, 0));
+  // At the very end the footer lies over the map; whoever gets there with the keyboard should see it.
+  $(".route").addEventListener("focusin", () => { if (W && scrollY > top() + total - foot) scrollTo({ top: top() + total - foot, behavior: "instant" }); });
 
   let resizeTimer = 0;
   addEventListener("resize", () => {

@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import { spawnSync } from "node:child_process";
+import { outdated } from "./draw-ending.mjs";
 
 const root = process.cwd();
 const dist = join(root, "dist");
@@ -128,6 +129,9 @@ if (!existsSync(srcResume) || !existsSync(distResume)) {
   if (!srcBuf.subarray(0, 5).equals(Buffer.from("%PDF-"))) failures.push(`${PUBLIC_RESUME} is not a valid PDF`);
   if (!srcBuf.equals(distBuf)) failures.push(`dist/${PUBLIC_RESUME} does not match source ${PUBLIC_RESUME}`);
 }
+// The cabin and the firs are drawn from measurements and saved as pictures.
+for (const name of outdated()) failures.push(`assets/companion/${name} is older than its drawing: run node scripts/draw-ending.mjs`);
+
 const resumeScript = join(root, "scripts", "make-resume.mjs");
 if (existsSync(resumeScript)) {
   const res = spawnSync(process.execPath, [resumeScript], { encoding: "utf8" });

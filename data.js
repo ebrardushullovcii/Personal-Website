@@ -22,6 +22,13 @@ export const profile = {
   "siteUrl": "https://ebrar-dushullovci.netlify.app"
 };
 
+// What there is to see of Nordri before it opens: its preview site, and one job filmed in the real app with sample data.
+export const nordri = {
+  "url": "https://nordri-web-preview.vercel.app",
+  "mark": "/assets/projects/nordri-mark.svg",
+  "loop": { "src": "/assets/projects/nordri-job.mp4", "poster": "/assets/projects/nordri-job.webp" }
+};
+
 export const stackGroups = [
   {
     "name": "Frontend & Mobile",

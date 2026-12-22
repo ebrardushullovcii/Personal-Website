@@ -90,17 +90,3 @@ export const grill = () => `<svg class="grill-art" viewBox="0 0 305 530" width="
 
 /* a paper bag of charcoal, open at the top */
 export const bag = () => `<svg class="bag" viewBox="0 0 44 58" width="44" height="58" aria-hidden="true"><path d="M5 12 9 4l5 4 5-6 6 5 5-5 5 6 4 5z" fill="#1c1a1e"/><path d="M3 10q5 3 9 0t9 1 9-1 10 0l1 46H4z" fill="url(#g-paper)"/><path d="M3 10q5 3 9 0t9 1 9-1 10 0" fill="none" stroke="#f0d9b6" stroke-width="1.200"/><path d="M12 28h20v14H12z" fill="#2a221c"/><path d="M22 30c-3 3-4 5-4 7a4 4 0 0 0 8 0c0-1.500-1-2.500-1.500-3.500-.5 1-1 1.300-1.500 1.300.5-1.800 0-3.500-1-4.800z" fill="#ffb454"/><path d="M36 14l2 40" stroke="#000" stroke-opacity=".18" stroke-width="3"/></svg>`;
-
-/* a line of bulbs between two posts */
-const ACROSS = 560;
-const TALL = 328;
-const sag = (x) => 16 + 46 * (1 - ((x - ACROSS / 2) / (ACROSS / 2)) ** 2);
-export const bulbs = () => {
-  const at = Array.from({ length: 12 }, (_, i) => 28 + (i * (ACROSS - 56)) / 11);
-  const post = (x, seed) => `<rect x="${x - 3.5}" y="7" width="7" height="${TALL - 7}" rx="3" fill="url(#b-post)"/><path d="M${x - 1.7} 14V${TALL - 4}" stroke="#fff" stroke-opacity=".13" stroke-width="1.200"/><g transform="translate(${x} 0)" fill="url(#b-snow)"><path d="M-7 8.500C-7.500 2.500-3.500 0 .5 0S7.500 3 7 8.500C5.500 11 4 9 2.500 10S-1 12-2.500 9.800-6 10.500-7 8.500Z"/><path d="M${-25 - seed} ${TALL}C${-16 - seed} ${TALL - 2}-11 ${TALL - 11} 1 ${TALL - 11}S${17 + seed} ${TALL - 3} ${26 + seed} ${TALL}Z"/></g>`;
-  return `<svg class="bulbs" viewBox="0 0 ${ACROSS} ${TALL}" width="${ACROSS}" height="${TALL}" aria-hidden="true"><defs><linearGradient id="b-snow" x2="0" y2="1"><stop stop-color="#fff" style="stop-color:color-mix(in srgb, var(--lit, #e6e4ee) 75%, #fff)"/><stop offset="1" stop-color="#a9a3c4" style="stop-color:var(--shade, #a9a3c4)"/></linearGradient><linearGradient id="b-post"><stop stop-color="#7a5a40"/><stop offset="1" stop-color="#3a2a22"/></linearGradient><radialGradient id="b-halo"><stop stop-color="#ffd38a" stop-opacity=".85"/><stop offset=".35" stop-color="#ffb85c" stop-opacity=".34"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></radialGradient></defs>
-  ${post(8, 0)}${post(ACROSS - 8, 5)}
-  <path d="M8 16${Array.from({ length: 28 }, (_, i) => { const x = 8 + ((i + 1) * (ACROSS - 16)) / 28; return `L${n(x)} ${n(sag(x))}`; }).join("")}" fill="none" stroke="#1a1520" stroke-width="1.800"/>
-  ${at.map((x, i) => `<g transform="translate(${n(x)} ${n(sag(x))})"><circle cy="12" r="21" fill="url(#b-halo)" class="halo" style="--n:${i % 5}"/><path d="M0 0v5" stroke="#1a1520" stroke-width="3.600"/><circle cy="10.500" r="5.200" fill="#fff0c9"/><circle cy="10.500" r="5.200" fill="none" stroke="#ffc36b" stroke-width="1.400"/></g>`).join("")}
-</svg>`;
-};
