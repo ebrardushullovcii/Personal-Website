@@ -168,16 +168,54 @@
   if (reduceMotion || snapshotMode || !("IntersectionObserver" in window)) {
     revealed.forEach((el) => show(el, { animate: false }));
   } else {
+    const phone = window.matchMedia("(max-width: 860px)").matches;
     const observer = new IntersectionObserver(
       (entries) =>
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           show(entry.target);
-          observer.unobserve(entry.target);
+          forget(entry.target);
         }),
-      { rootMargin: "0px 0px -9% 0px", threshold: 0.06 },
+      // On a phone a block may be taller than the screen, so it starts the moment its first pixel arrives.
+      phone ? { rootMargin: "0px 0px 6% 0px" } : { rootMargin: "0px 0px -9% 0px", threshold: 0.06 },
     );
-    revealed.forEach((el) => observer.observe(el));
+    // A flick crosses a screen faster than any fade. While scrolling fast, whatever comes next is simply there.
+    const HURRY = 1.3; // px per ms
+    const near = new Set();
+    let speed = 0;
+    let trail = [];
+    const forget = (el) => {
+      near.delete(el);
+      observer.unobserve(el);
+      scout.unobserve(el);
+    };
+    const atOnce = (el) => {
+      el.classList.add("at-once");
+      show(el, { animate: el.matches(".outcomes, .diagram-frame, .chrono") });
+      forget(el);
+    };
+    const scout = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) near.delete(entry.target);
+          else if (speed > HURRY) atOnce(entry.target);
+          else near.add(entry.target);
+        }),
+      { rootMargin: "60% 0px 170% 0px" },
+    );
+    window.addEventListener("scroll", () => {
+      // Measured over the last tenth of a second, so one uneven frame is not mistaken for a flick.
+      const now = performance.now();
+      trail = trail.filter(([at]) => now - at < 140);
+      trail.push([now, window.scrollY]);
+      const [at, y] = trail[0];
+      speed = now - at > 50 ? Math.abs(window.scrollY - y) / (now - at) : 0;
+      if (speed > HURRY) [...near].forEach(atOnce);
+    }, { passive: true });
+    revealed.forEach((el) => {
+      observer.observe(el);
+      scout.observe(el);
+    });
   }
 
   /* ---------- lines that fill as you read: the career path and the role list ---------- */
@@ -985,15 +1023,15 @@
   }
 
   /* ---------- the clock where I am ---------- */
-  const clock = document.querySelector("[data-local-time]");
-  if (clock && window.Intl) {
+  const clocks = document.querySelectorAll("[data-local-time]");
+  if (clocks.length && window.Intl) {
     let format;
     const tick = () => {
       try {
         format ||= new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Belgrade", timeZoneName: "short" });
         const parts = format.formatToParts(new Date());
         const part = (type) => parts.find((item) => item.type === type)?.value || "";
-        clock.textContent = `${part("hour")}:${part("minute")} ${part("timeZoneName")}`;
+        clocks.forEach((clock) => { clock.textContent = `${part("hour")}:${part("minute")} ${part("timeZoneName")}`; });
       } catch {}
     };
     // Loading time zones is slow on phones, and the footer is a long way down.

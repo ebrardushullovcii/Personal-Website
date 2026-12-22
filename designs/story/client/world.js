@@ -1,0 +1,308 @@
+/* The landscape outside the window: sky, mountains, towns, tunnel and viaduct, drawn by the graphics card.
+   Nothing here is an image. Every hill and window is computed from its position along the line, so scrolling back
+   always finds the same place again. Returns null when WebGL 2 is missing; the page then keeps its plain sky. */
+const createWorld = (canvas) => {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+
+  const VERT = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+
+  const FRAG = `#version 300 es
+precision highp float; precision highp int;
+uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS;
+uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC;
+uniform vec4 uSun, uMoon;
+uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
+uniform vec2 uTun, uVia;
+uniform sampler2D uReg;
+out vec4 outColor;
+
+float sat(float x){ return clamp(x, 0., 1.); }
+uint hu(uint x){ x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
+float h1(int a, int s){ return float(hu(uint(a) * 0x9E3779B1U + uint(s) * 0x85EBCA6BU) >> 8) * (1. / 16777215.); }
+float h2(ivec2 p, int s){ return float(hu(uint(p.x) * 0x9E3779B1U ^ hu(uint(p.y) * 0x85EBCA6BU + uint(s) * 0xC2B2AE35U)) >> 8) * (1. / 16777215.); }
+float n1(float x, int s){ float i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return mix(h1(int(i), s), h1(int(i) + 1, s), f); }
+float n2(vec2 p, int s){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); ivec2 q = ivec2(i);
+  return mix(mix(h2(q, s), h2(q + ivec2(1, 0), s), f.x), mix(h2(q + ivec2(0, 1), s), h2(q + ivec2(1, 1), s), f.x), f.y); }
+float fbm(vec2 p, int s){ float v = 0., a = .5; for (int k = 0; k < 5; k++) { v += a * n2(p, s + k); p = p * 2.03 + vec2(17.3, 9.1); a *= .5; } return v; }
+float ridge(float x, int s){ float v = 0., a = .55; for (int k = 0; k < 6; k++) { float n = 1. - abs(2. * n1(x, s + k) - 1.); v += a * n * n; x = x * 2.07 + 11.7; a *= .45; } return v; }
+
+// What kind of country is this? r hills, g town, b desert towers, a alps. Read at the place each pixel will be at.
+vec4 region(float sx, float d){ float c = uCam + (sx - .5 * uRes.x) * min(1. / d, 1.7); return texture(uReg, vec2((c + uRegPad) / uRegLen, .5)); }
+
+float aa(){ return .8 / uPx; }
+
+/* a row of buildings: x coverage, y lit windows */
+vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, float litR, vec2 wg){
+  float x = sx + uCam * d, a = aa();
+  vec2 best = vec2(0.);
+  int c0 = int(floor(x / cw));
+  for (int j = -1; j <= 1; j++) {
+    int id = c0 + j;
+    float r0 = h1(id, s), r1 = h1(id, s + 1), r2 = h1(id, s + 2), r3 = h1(id, s + 3);
+    float cx = (float(id) + .5 + (r1 - .5) * .5) * cw;
+    vec4 g = region(cx - uCam * d, d);
+    float hw = cw * (.3 + .34 * r2);
+    float H = (lo + (hi - lo) * r0 * r0) * g.g * uS;
+    float tall = step(.5, r3) * smoothstep(.35, .8, g.b);
+    H = mix(H, hi * (.9 + 1.9 * r0 * r0) * g.b * uS, tall);
+    hw = mix(hw, cw * (.2 + .12 * r2), tall);
+    if (up > H * 1.4 || H < 3.) continue;
+    float t = sat(up / H);
+    hw *= mix(1., 1. - .68 * pow(floor(t * 7.) / 7., 1.4), tall);
+    if (tall < .5 && r3 > .28 && up > H * .74) hw *= .58;
+    float dx = abs(x - cx);
+    float cov = smoothstep(hw + a, hw - a, dx) * smoothstep(H + a, H - a, up);
+    float mast = step(.66, r1 + tall) * smoothstep(1.1 + a, .4, dx) * smoothstep(H * mix(1.2, 1.34, tall) + a, H * mix(1.2, 1.34, tall) - a, up);
+    cov = max(cov, mast);
+    if (cov > best.x) {
+      best.x = cov; best.y = 0.;
+      if (dx < hw - 2.5 && up < H - 4. && up > 3.) {
+        vec2 w = vec2((x - cx) / wg.x + 40., up / wg.y); ivec2 wi = ivec2(floor(w)); vec2 f = fract(w);
+        float on = h2(wi + ivec2(id * 37, id * 11), s + 9);
+        float flick = step(.985, h2(wi + ivec2(id, int(floor(uT * .35 + on * 9.))), s + 5));
+        float lit = step(1. - litR * (.55 + .9 * r2), on) * (1. - flick);
+        best.y = lit * smoothstep(.2, .3, f.x) * smoothstep(.84, .74, f.x) * smoothstep(.26, .36, f.y) * smoothstep(.8, .7, f.y) * (.55 + .45 * h2(wi, s + 3));
+      }
+    }
+  }
+  return best;
+}
+
+/* trees beside the line: a ragged canopy with the odd poplar, pines where it is alpine */
+float trees(float sx, float up, float d, float s0){
+  float x = sx + uCam * d, a = aa(), S = uS; vec4 g = region(sx, d);
+  float leafy = (1. - g.a) * (1. - .85 * g.b);
+  float H = S * leafy * (6. + 44. * (.35 + .65 * g.r) * pow(n1(x / (92. * S), 91), 1.7) + 15. * n1(x / (24. * S), 92) + 6. * n1(x / (7.5 * S), 93) + 2.6 * n1(x / (2.6 * S), 94));
+  float cov = smoothstep(H + a, H - a, up);
+  float cw = 27. * S + 3.; int c0 = int(floor(x / cw));
+  for (int j = -1; j <= 1; j++) {
+    int id = c0 + j; float r0 = h1(id, 95), r1 = h1(id, 96), r2 = h1(id, 97);
+    float cx = (float(id) + .5 + (r1 - .5) * .8) * cw, dx = abs(x - cx);
+    /* pine */
+    float P = (34. + 78. * r0) * S * g.a; if (up < P) { float t = up / P; float hw = cw * (.46 + .2 * r2) * (1. - t) * (.66 + .34 * (1. - fract(up / (7. * S) + r1))) + .7; cov = max(cov, smoothstep(hw + a, hw - a, dx)); }
+    /* poplar */
+    float Q = (38. + 40. * r0) * S * leafy * step(.8, r2); if (up < Q) { float t = up / Q; float hw = cw * .2 * sqrt(sat(sin(3.1416 * pow(t, .62)))) * (.8 + .3 * n1(up / (4. * S), id)); cov = max(cov, smoothstep(hw + a, hw - a, dx)); }
+  }
+  return cov;
+}
+
+vec3 warm(float k){ return mix(vec3(1., .72, .36), vec3(1., .86, .62), k); }
+
+vec3 scene(vec2 p){
+  float up = uTrack - p.y, k = sat(p.y / uTrack);
+  vec3 col = k < .52 ? mix(uTop, uMid, smoothstep(0., .52, k)) : mix(uMid, uLow, smoothstep(.52, 1., k));
+
+  /* stars */
+  if (uStars > .01) {
+    vec2 q = (p + vec2(uCam * .006, 0.)) / 23.; ivec2 i = ivec2(floor(q)); float r = h2(i, 3);
+    if (r > .62) { vec2 c = vec2(.2 + .6 * h2(i, 4), .2 + .6 * h2(i, 5)); float ds = length((fract(q) - c) * 23.);
+      float m = pow(h2(i, 6), 5.); col += vec3(.86, .92, 1.) * exp(-ds * ds / (.35 + .9 * m)) * (.25 + 1.1 * m) * (.75 + .25 * sin(uT * (1. + 3. * r) + r * 90.)) * uStars * pow(1. - k, .9); }
+  }
+
+  /* sun, with the sky around it catching light */
+  vec2 sd = p - uSun.xy; float sr = length(sd);
+  float glow = uSun.w * (exp(-sr / (210. * uS)) * .75 + exp(-sr / (560. * uS)) * .42);
+  col += uSunC * glow;
+  col = mix(col, mix(uSunC, vec3(1.), .7) * 2.3, smoothstep(uSun.z + 1.2, uSun.z - 1.2, sr) * sat(uSun.w * 1.3));
+
+  /* moon */
+  if (uMoon.w > .01) { vec2 md = p - uMoon.xy; float mr = length(md);
+    float disc = smoothstep(uMoon.z + 1., uMoon.z - 1., mr) * smoothstep(uMoon.z * .92 - 1., uMoon.z * .92 + 1., length(md - vec2(uMoon.z * .46, -uMoon.z * .3)));
+    col += vec3(.52, .6, .82) * exp(-mr / (120. * uS)) * .2 * uMoon.w; col = mix(col, vec3(1., .97, .88), disc * uMoon.w); }
+
+  /* long flat clouds, lit from below */
+  if (uCloud > .01) { vec2 cp = vec2((p.x + uCam * .025) * .00105 + uT * .0016, p.y * .0056);
+    float c = fbm(cp + vec2(fbm(cp * 2.2, 41) * .5, 0.), 37); float band = smoothstep(.1, .5, k) * (1. - smoothstep(.9, 1., k));
+    float cl = smoothstep(.47, .8, c) * band * uCloud; vec3 cc = mix(uMid, uLow, .5 + .4 * smoothstep(.45, .7, c)) + uSunC * glow * 1.1;
+    col = mix(col, cc, cl * .62); }
+
+  float a = aa();
+  /* far range */
+  { float d = .045, x = p.x + uCam * d; vec4 g = region(p.x, d); float amp = (46. + 118. * g.r + 330. * g.a) * uS * (1. - .7 * g.b);
+    float r = max(ridge(x / (330. * uS), 11), g.a * ridge(x / (470. * uS) + 40., 17)); r = mix(r, pow(max(r, 0.), .72), g.a); float h = amp * (r * mix(1.02, .92, g.a) - .1); float c = smoothstep(-a, a, h - up);
+    if (c > 0.) { float t = sat(up / max(h, 1.)); vec3 m = mix(uLand, uHaze, .74); m = mix(m, uLow, .5 * (1. - smoothstep(0., .8, up / (amp + 1.))));
+      /* faces turn towards or away from the light along ridges that run down from each peak */
+      float fall = h - up, dir = uGlowDir, sc = 330. * uS;
+      float e1 = ridge((x + dir * fall * .38 + 9.) / sc, 11) - ridge((x + dir * fall * .38 - 9.) / sc, 11);
+      float rough = fbm(vec2(x * .021 + dir * up * .017, up * .034), 7);
+      float face = smoothstep(-.045, .045, -dir * e1 + .16 * (rough - .5));
+      m += (uSunC * .3 + uLow * .1) * face * (.25 + .75 * g.a) * t;
+      float snow = g.a * smoothstep(.4, .47, t + (rough - .5) * .62);
+      m = mix(m, mix(mix(uMid, uHaze, .72) * .92, mix(vec3(.93, .95, 1.), uSunC + .28, .42) * .98, .1 + .9 * face), snow);
+      col = mix(col, m, c); } }
+  /* near range */
+  { float d = .1, x = p.x + uCam * d; vec4 g = region(p.x, d); float amp = (30. + 84. * g.r + 92. * g.a) * uS * (1. - .55 * g.b);
+    float h = amp * (ridge(x / (270. * uS), 31) * .9 + .05); float c = smoothstep(-a, a, h - up);
+    if (c > 0.) { vec3 m = mix(uLand, uHaze, .47); m = mix(m, uLow, .34 * (1. - smoothstep(0., .9, up / (amp + 1.)))); col = mix(col, m, c); } }
+
+  /* the rest passes quickly enough to smear */
+  float v = min(abs(uVel), 90.); int N = v > 3. ? 6 : 1;
+  { float d = .17; vec2 s = vec2(0.); if (up < 330. * uS) { for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 27. * uS + 3., 51, 16., 92., .3, vec2(5., 7.)); s /= float(N); }
+    vec3 m = mix(uLand, uHaze, .33); m = mix(m, uLow, .26 * (1. - smoothstep(0., 80. * uS, up)));
+    col = mix(col, m, s.x); col += warm(.2) * s.y * (.18 + .62 * uNight); }
+  { float d = .3; vec2 s = vec2(0.); if (up < 360. * uS) { for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 50. * uS + 6., 71, 24., 138., .36, vec2(6.5, 9.5)); s /= float(N); }
+    vec3 m = mix(uLand, uHaze, .12); m = mix(m, uLow, .13 * (1. - smoothstep(0., 70. * uS, up)));
+    col = mix(col, m, s.x); col += warm(.5) * s.y * (.16 + .74 * uNight); }
+  { float d = .56, c = 0.; if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 0.); c /= float(N); }
+    col = mix(col, uLand * .62, c); }
+
+  /* mast and wires over the line */
+  { float x = p.x + uCam, w = 560., m = mod(x, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
+    float arm = smoothstep(1.6, .6, abs(up - 184. * uS - (m) * .12)) * step(0., m) * step(m, 44.) * step(b, 14.);
+    float u = m / w * 2.; float wire = smoothstep(1.15, .35, abs(up - 170. * uS)) * .75 + smoothstep(1.1, .3, abs(up - (182. + 16. * u * u) * uS)) * .6;
+    col = mix(col, uLand * .5, max(pole, max(arm, wire * .8))); }
+
+  /* snow, only where it is alpine */
+  if (uSnow > .01) { float f = 0.; for (int i = 0; i < 3; i++) { float z = 1. + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
+      vec2 c = vec2(.15 + .7 * h2(id, 61 + i), .15 + .7 * h2(id, 63 + i)); vec2 e = (fract(q) - c) * 46.; e.x /= 1. + v * .16; f += step(.55, r) * smoothstep(2.1, .5, length(e)) * .5 / (1. + v * .02); }
+    col = mix(col, vec3(.93, .95, 1.), f * uSnow); }
+  return col;
+}
+
+vec3 tunnel(vec2 p){
+  float x = p.x + uCam, up = uTrack - p.y, v = min(abs(uVel), 120.);
+  vec3 w = mix(vec3(.052, .052, .062), vec3(.022, .022, .029), sat(up / (uTrack * .95)));
+  w *= .86 + .22 * n2(vec2(x * .012, up * .05), 5);
+  float seam = abs(fract(x / 240.) - .5) * 240.; w *= 1. - .42 * smoothstep(118.6 - v, 119.8, seam) / (1. + v * .1);
+  for (int i = 0; i < 3; i++) { float y = (.34 + .045 * float(i)) * uTrack; w += vec3(.02, .02, .026) * smoothstep(2.4, .6, abs(up - y)); w *= 1. - .35 * smoothstep(3., 0., abs(up - y + 4.)); }
+  float L = 420., m = mod(x, L) - .5 * L, b = 17. + v * 1.7, y = up - uTrack * .56;
+  float lamp = smoothstep(b + 5., b - 5., abs(m)) * smoothstep(3.6, 1.6, abs(y)) * mix(1., .55, sat(v / 60.));
+  float pool = exp(-max(0., abs(m) - v * 1.6) / 78.) * exp(-abs(y) / 92.);
+  return w + vec3(1., .83, .58) * (lamp * 1.25 + pool * .17);
+}
+
+vec3 below(vec2 p){
+  float dn = p.y - uTrack, x = p.x + uCam, v = min(abs(uVel), 90.);
+  vec3 g = uLand * .34;
+  if (p.x > uTun.x && p.x < uTun.y) g = vec3(.018, .018, .023) + tunnel(vec2(p.x, uTrack - dn * 1.5)) * .2 * exp(-dn / 46.);
+  else if (p.x > uVia.x && p.x < uVia.y) {
+    /* the ground falls away and stone arches carry the line */
+    float W = 210. * uS, m = abs(mod(x, W) - .5 * W), r = W * .39, top = 26. * uS + r;
+    float open = dn > top ? smoothstep(r + 1., r - 1., m) : smoothstep(r + 1., r - 1., length(vec2(m, dn - top)));
+    float deck = step(dn, 13. * uS);
+    vec3 valley = mix(uHaze, uLow, .35) * .62; valley = mix(valley, uLand * 1.1, smoothstep(24., 170. * uS, dn + 34. * n1((p.x + uCam * .2) / 60., 4)));
+    vec3 stone = mix(uLand * 1.5, uHaze * .6, .22) * (.72 + .28 * n2(vec2(x * .09, dn * .16), 8)); stone += uSunC * .1 * smoothstep(r + 7., r + 1., m) * step(top, dn);
+    float course = smoothstep(.9, .5, abs(fract(dn / (11. * uS)) - .5) * 2.); stone *= .86 + .14 * course;
+    g = mix(stone, valley, open * (1. - deck)); if (deck > .5) g = stone * 1.22;
+  } else { vec3 r = scene(vec2(p.x + sin(dn * .42 + uT * .8) * (1. + dn * .02), uTrack - dn * 1.3)); g += r * .3 * exp(-dn / (66. * uS)); }
+  /* sleepers and the rail itself */
+  float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.));
+  g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
+  g = mix(g, mix(uHaze, uLow, .5) * .9 + .06, smoothstep(2.6, 1.6, dn));
+  return g;
+}
+
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y * uPx - gl_FragCoord.y) / uPx;
+  vec3 col;
+  if (p.y > uTrack) col = below(p);
+  else {
+    bool inside = p.x > uTun.x && p.x < uTun.y;
+    col = inside ? tunnel(p) : scene(p);
+    if (uTun.y > -200. && uTun.x < uRes.x + 200. && !inside) {
+      /* the hillside and the stone mouth */
+      float dl = uTun.x - p.x, dr = p.x - uTun.y, dd = max(dl, dr), up = uTrack - p.y;
+      float hill = smoothstep(-2., 2., (uTrack * 1.12 - dd * 1.35 - 30. * n1((p.x + uCam) / 46., 6)) - up); col = mix(col, uLand * .7, hill);
+      if (dd > 0. && dd < 34.) { float block = step(.08, fract((up + 9. * step(17., dd)) / 38.)); col = mix(uLand * 1.5, uHaze * .5, .3) * (.72 + .28 * block) * (.8 + .2 * n2(p * .1, 2)); }
+    }
+  }
+  /* darker behind the words */
+  vec2 uv = p / uRes; col *= mix(1., .46, uScrim * mix(smoothstep(.7, .16, uv.x), .82, uWide) * smoothstep(mix(1.02, .86, uWide), mix(.5, .4, uWide), p.y / uTrack));
+  col *= 1. - .2 * pow(length((uv - vec2(.5, .46)) * vec2(1.05, .9)) * 1.18, 3.);
+  /* a gentle shoulder, so bright skies roll off instead of clipping to yellow */
+  col = max(col, 0.); float peak = max(col.r, max(col.g, col.b)); float soft = peak < .7 ? peak : .7 + .3 * (1. - exp(-(peak - .7) / .42)); col *= soft / max(peak, 1e-4); col = mix(col, vec3(soft), .22 * smoothstep(.95, 2.2, peak));
+  col += (h2(ivec2(gl_FragCoord.xy), int(uT * 24.) & 63) - .5) * (2.4 / 255.);
+  outColor = vec4(col, 1.);
+}`;
+
+  const compile = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  };
+  let U = {};
+  let program;
+  let regions = [];
+  let regionSpan = [0, 1];
+  function build() {
+    program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(program, "p");
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    U = {};
+    const n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i += 1) {
+      const { name } = gl.getActiveUniform(program, i);
+      U[name] = gl.getUniformLocation(program, name);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.uniform1i(U.uReg, 0);
+    if (regions.length) paintRegions();
+  }
+
+  /* the country the line runs through, as a strip the shader can look up */
+  const N = 1024;
+  function paintRegions() {
+    const [from, to] = regionSpan;
+    const data = new Uint8Array(N * 4);
+    let k = 0;
+    for (let i = 0; i < N; i += 1) {
+      const at = from + ((to - from) * i) / (N - 1);
+      while (k < regions.length - 2 && at > regions[k + 1].at) k += 1;
+      const a = regions[k];
+      const b = regions[Math.min(k + 1, regions.length - 1)];
+      let t = b.at > a.at ? Math.max(0, Math.min(1, (at - a.at) / (b.at - a.at))) : 0;
+      t = t * t * (3 - 2 * t);
+      for (let c = 0; c < 4; c += 1) data[i * 4 + c] = Math.round(255 * (a.land[c] + (b.land[c] - a.land[c]) * t));
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  }
+
+  build();
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); lost = true; });
+  canvas.addEventListener("webglcontextrestored", () => { lost = false; build(); });
+
+  let W = 0;
+  let H = 0;
+  let px = 1;
+  return {
+    setRegions(list, span) {
+      regions = list;
+      regionSpan = span;
+      if (!lost) paintRegions();
+    },
+    resize(width, height, density) {
+      W = width;
+      H = height;
+      px = density;
+      canvas.width = Math.round(width * density);
+      canvas.height = Math.round(height * density);
+    },
+    draw(s) {
+      if (lost || !W) return;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(U.uRes, W, H);
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
+      for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor })) gl.uniform3fv(U[name], value);
+      gl.uniform4fv(U.uSun, s.sun);
+      gl.uniform4fv(U.uMoon, s.moon);
+      gl.uniform2fv(U.uTun, s.tunnel);
+      gl.uniform2fv(U.uVia, s.viaduct);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+};

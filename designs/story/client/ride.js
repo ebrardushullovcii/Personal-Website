@@ -1,0 +1,489 @@
+/* The ride. Scroll position becomes a place on the line; the train, the light and the words all follow from that place. */
+(() => {
+  const story = document.querySelector("[data-story]");
+  if (!story || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const $ = (s, el = story) => el.querySelector(s);
+  const $$ = (s, el = story) => [...el.querySelectorAll(s)];
+  const root = document.documentElement;
+  const stage = $(".stage");
+  const stops = $$(".stop");
+  const talks = $$("[data-between]").map((el) => ({ el, words: $$("span", el), len: Number(el.dataset.len), far: Number(el.dataset.far), via: el.dataset.via, tunnel: el.dataset.tunnel?.split(",").map(Number), dark: $(`[data-dark="${el.dataset.between}"]`) }));
+  const passes = $$("[data-pass]");
+  const upper = $("[data-upper]");
+  const upperTrain = $(".upper-train");
+  const train = $("[data-train]");
+  const wheels = $$(".wheels i");
+  const sweep = $(".sweep i");
+  const platforms = stops.map((stop) => $(".platform", stop));
+  const seat = $("[data-seat] i");
+  const sayEl = $("[data-say]");
+  const ledEl = document.querySelector("[data-led]");
+  const route = $$(".route a");
+  const routeFill = $("[data-route]");
+  const hint = $("[data-hint]");
+  const last = stops.length - 1;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
+
+  /* ---------- the light. at: where the sun is (x, height), its size and strength ---------- */
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const sky = (top, mid, low, haze, land, sun, at, moon, stars, night, cloud, snow, scrim, country) => ({ top: rgb(top), mid: rgb(mid), low: rgb(low), haze: rgb(haze), land: rgb(land), sun: rgb(sun), at, moon, stars, night, cloud, snow, scrim, country });
+  const SKIES = {
+    predawn: sky("#070a16", "#141a35", "#5a3a4e", "#3a2f4a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.34], [0.47, 0.17, 15, 0.9], 0.95, 0.95, 0.7, 0, 0.35, [0.5, 0.75, 0, 0]),
+    sunrise: sky("#131530", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.467, 0.15, 23, 0.8], [0.3, 0.1, 14, 0], 0.14, 0.5, 1, 0, 0.75, [0.75, 0.55, 0, 0]),
+    desert: sky("#15172b", "#573739", "#eca262", "#a56b4c", "#21141a", "#ffd08a", [0.74, 0.4, 28, 0.95], [0.3, 0.1, 14, 0], 0, 0.25, 0.5, 0, 0.85, [0.25, 0.8, 1, 0]),
+    golden: sky("#10152a", "#3b3959", "#df9259", "#855d69", "#14121e", "#ffbe78", [0.467, 0.13, 22, 0.62], [0.3, 0.1, 14, 0], 0.1, 0.66, 0.9, 0, 0.72, [0.4, 1, 0, 0]),
+    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, 0, 22, 0.46], [0.3, 0.1, 14, 0], 0.5, 0.9, 0.8, 0, 0.6, [0.35, 1, 0, 0]),
+    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.3, 0.1, 14, 0], 0.7, 0.95, 0.7, 0, 0.5, [0.45, 1, 0, 0]),
+    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0, 0.45, [0.55, 0.95, 0, 0]),
+    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.5, 0.8, 0, 0]),
+    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0, 0.3, [0.8, 0.5, 0, 0.25]),
+    alpsnight: sky("#060c20", "#16305c", "#8d86b4", "#4d6696", "#0b1424", "#c9b8ff", [0.4, 0.02, 20, 0.35], [0.7, 0.2, 16, 0.5], 0.85, 0.9, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
+    alps: sky("#0a1430", "#284672", "#dfa3a0", "#7688b2", "#0f192b", "#ffb2a0", [0.467, 0.14, 20, 0.55], [0.3, 0.1, 14, 0], 0.3, 0.72, 0.7, 0.75, 0.66, [0.8, 0.14, 0, 1]),
+    finale: sky("#151936", "#5f3a5f", "#fba566", "#b9686a", "#1b1322", "#ffc27c", [0.5, 0.14, 32, 1], [0.3, 0.1, 14, 0], 0.12, 0.55, 1, 0, 0.72, [0.55, 0.8, 0, 0]),
+  };
+  const blend = (a, b, t) => {
+    if (t <= 0 || a === b) return a;
+    if (t >= 1) return b;
+    const out = {};
+    for (const key of Object.keys(a)) out[key] = Array.isArray(a[key]) ? a[key].map((v, i) => mix(v, b[key][i], t)) : mix(a[key], b[key], t);
+    return out;
+  };
+  const skies = stops.map((stop) => SKIES[stop.dataset.sky]);
+
+  /* ---------- him, at the window ---------- */
+  const POSES = ["rest", "crouch", "launch", "tuck", "land", "wave", "sit-dangle", "look-left", "look-right", "look-down", "grab", "compress", "push", "recover", "recoil", "dodge", "swat", "kick", "ouch", "surprise", "release", "typing-a", "typing-b", "inspect", "blaster-aim", "blaster-fire", "popcorn-watch", "popcorn-munch", "sleep", "yuna-pet", "wings", "balloon", "balloon-pull", "balloon-arrive"];
+  let pose = "";
+  const strike = (name) => {
+    if (name === pose) return;
+    pose = name;
+    const i = POSES.indexOf(name);
+    seat.style.backgroundPosition = `${((i % 7) / 6) * 100}% ${(Math.floor(i / 7) / 4) * 100}%`;
+    seat.parentElement.dataset.pose = name;
+  };
+  // He works through the journey, with the pauses people have.
+  const working = (now) => { const beat = now % 7400; return beat < 4300 ? (Math.floor(now / 260) % 2 ? "typing-a" : "typing-b") : beat < 5600 ? "typing-a" : Math.floor(now / 300) % 2 ? "typing-a" : "typing-b"; };
+  function acting(now, i, t, stay) {
+    if (now < greetUntil) return "wave";
+    if (!t && stops[i].id === "showtracker") return now % 4600 > 3300 ? "popcorn-munch" : "popcorn-watch";
+    if (t > 0.3 && t < 0.62 && (talks[i].via === "desert" || talks[i].via === "alpsnight")) return "look-right";
+    return working(now);
+  }
+
+  /* ---------- the line ---------- */
+  let W = 0, H = 0, S = 1, T = 0, size = 1, phone = false, turns = false, density = 1;
+  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE;
+  const probe = document.createElement("i");
+  probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
+  document.body.append(probe);
+  // Pull away, cruise, brake: distance covered after a share t of the way.
+  const RAMP = 0.24;
+  const travelled = (t) => { const v = 1 / (1 - RAMP); return t < RAMP ? (v * t * t) / (2 * RAMP) : t > 1 - RAMP ? 1 - (v * (1 - t) ** 2) / (2 * RAMP) : v * (t - RAMP / 2); };
+  const whenTravelled = (d) => { let lo = 0; let hi = 1; for (let k = 0; k < 18; k += 1) { const m = (lo + hi) / 2; if (travelled(m) < d) lo = m; else hi = m; } return lo; };
+
+  function measure() {
+    const rides = probe.offsetHeight >= 480;
+    root.classList.toggle("riding", rides);
+    if (!rides) {
+      W = H = 0;
+      story.style.height = "";
+      [...stops, ...passes].forEach((el) => { el.style.transform = ""; el.style.visibility = ""; });
+      $$(".stats").forEach((el) => el.classList.add("in"));
+      return;
+    }
+    W = stage.clientWidth;
+    H = stage.clientHeight;
+    phone = W < 861;
+    turns = phone && H < 880;
+    root.classList.toggle("on-phone", phone);
+    root.classList.toggle("in-turns", turns);
+    root.classList.toggle("low", !phone && H < 730);
+    S = clamp(H / 900, 0.66, 1.5);
+    const tiny = phone && H < 610;
+    root.classList.toggle("tiny", tiny);
+    size = phone ? (tiny ? 0.5 : clamp(W / 600, 0.62, 1)) : clamp(H / 900, 0.68, 1.3);
+    const floor = Math.round(phone ? (tiny ? 76 : 92) : clamp(H * 0.165, 104, 190));
+    T = H - floor;
+    NOSE = phone ? W + 26 * size : W * 0.472;
+    CRUISE = phone ? W + 70 * size : W * 0.7;
+    stage.style.setProperty("--floor", `${floor}px`);
+    stage.style.setProperty("--s", S.toFixed(3));
+    stage.style.setProperty("--size", size.toFixed(3));
+    const unit = Math.max(W, 620);
+    spans = talks.map((talk) => ({ len: talk.len * H, far: talk.far * unit }));
+    dwell = stops.map((_, i) => H * (i === 0 ? 0.3 : i === last ? 0.45 : turns ? 1.5 : 0.8));
+    cams = [0];
+    starts = [0];
+    spans.forEach((span, i) => {
+      cams.push(cams[i] + span.far);
+      starts.push(starts[i] + dwell[i] + span.len);
+    });
+    total = starts[last] + dwell[last];
+    story.style.height = `${total + H}px`;
+    // When a stop's words have left and the next stop's have not arrived: that is when the line between them is read.
+    windows = spans.map((span, i) => {
+      const clear = phone ? 0.96 : 0.6;
+      return [whenTravelled(Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), talks[i].tunnel ? 0.5 : whenTravelled(1 - Math.min(0.42, (W * clear) / span.far))];
+    });
+    const k = talks.findIndex((talk) => talk.tunnel);
+    tunnel = talks[k].tunnel.map((at) => cams[k] + travelled(at) * spans[k].far + CRUISE);
+    if (upper) {
+      const from = cams[k] + travelled(0.06) * spans[k].far;
+      upper.style.width = `${(travelled(0.5) - travelled(0.06)) * spans[k].far + W}px`;
+      upper.at = from;
+      upper.k = k;
+    }
+    passes.forEach((el) => { el.at = cams[el.dataset.pass] + travelled(Number(el.dataset.at)) * spans[el.dataset.pass].far + W * 0.62; });
+    // Taking turns on a phone: a miniature gets exactly the space between the line above it and the train below.
+    $$(".exhibit:not(.ex-screen, .ex-bench)").forEach((el) => {
+      el.style.transform = "";
+      const copy = $(".copy", el.closest(".stop"));
+      const kicker = $(".copy-kicker", copy);
+      const box = el.parentElement;
+      // Elsewhere it only has to stay clear of the header.
+      const space = turns ? T - 176 * size - 12 - (copy.offsetTop + kicker.offsetTop + kicker.offsetHeight + 8) : box.offsetTop + box.offsetHeight - 84;
+      const fit = clamp(space / el.offsetHeight, 0.62, 1);
+      if (fit < 1) el.style.transform = `scale(${fit.toFixed(3)})`;
+    });
+    plant();
+    if (world) {
+      const land = [];
+      stops.forEach((_, i) => {
+        land.push({ at: cams[i], land: skies[i].country });
+        if (i < last && talks[i].via) { land.push({ at: cams[i] + spans[i].far * 0.36, land: SKIES[talks[i].via].country }, { at: cams[i] + spans[i].far * 0.62, land: SKIES[talks[i].via].country }); }
+      });
+      world.setRegions(land, [-3 * W, cams[last] + 3 * W]);
+      sharpen();
+    }
+    stale = true;
+  }
+  const sharpen = () => world.resize(W, H, Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.5) * density);
+
+  function locate(s) {
+    for (let i = last; i >= 0; i -= 1) {
+      if (s < starts[i]) continue;
+      const into = s - starts[i];
+      if (into <= dwell[i] || i === last) return { i, stay: clamp(into / dwell[i], 0, 1), t: 0 };
+      return { i, stay: 1, t: clamp((into - dwell[i]) / spans[i].len, 0, 1) };
+    }
+    return { i: 0, stay: 0, t: 0 };
+  }
+  function lightAt({ i, t }) {
+    if (!t) return skies[i];
+    const via = talks[i].via && SKIES[talks[i].via];
+    if (!via) return blend(skies[i], skies[i + 1], smooth((t - 0.12) / 0.76));
+    return t < 0.5 ? blend(skies[i], via, smooth((t - 0.06) / 0.36)) : blend(via, skies[i + 1], smooth((t - 0.6) / 0.34));
+  }
+
+  /* ---------- small voices ---------- */
+  let sayTimer = 0;
+  const say = (text, ms) => {
+    clearTimeout(sayTimer);
+    sayEl.textContent = text;
+    sayEl.classList.add("on");
+    sayTimer = setTimeout(() => sayEl.classList.remove("on"), ms);
+  };
+  let announced = "";
+  const announce = (text) => {
+    if (text === announced || !ledEl) return;
+    announced = text;
+    ledEl.classList.remove("flip");
+    void ledEl.offsetWidth;
+    ledEl.textContent = text;
+    ledEl.classList.add("flip");
+  };
+
+  /* ---------- things between us and the train: out of focus, and gone at once ---------- */
+  let fore = [];
+  const plant = () => {
+    fore.forEach(({ el }) => el.remove());
+    fore = [[2.1, 3.1, "post"], [1.75, 4.3, "bush"], [2.4, 5.7, "post thin"]].map(([depth, screens, kind], i) => {
+      const el = document.createElement("span");
+      el.className = `fore ${kind}`;
+      el.setAttribute("aria-hidden", "true");
+      stage.append(el);
+      return { el, depth, every: Math.max(W, 620) * screens, at: 700 * i };
+    });
+  };
+
+  /* ---------- exhibits ---------- */
+  const exhibits = stops.map((stop) => { const el = $("[data-exhibit]", stop); return el ? Exhibits(el) : null; });
+  let playing = -1;
+  const play = (i) => {
+    if (i === playing) return;
+    exhibits[playing]?.stop();
+    playing = i;
+    exhibits[i]?.start();
+  };
+
+  /* ---------- one frame ---------- */
+  const top = () => story.offsetTop;
+  let world = null;
+  let stale = true;
+  let shown = 0;
+  let cam = 0;
+  let before = 0;
+  let speed = 0;
+  let clock = performance.now();
+  let painted = 0;
+  let active = -1;
+  let greetUntil = 0;
+  let arriving = 0;
+  let slow = 0;
+  let tinted = 0;
+
+  function enter(i) {
+    active = i;
+    stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
+    route.forEach((a, k) => {
+      a.classList.toggle("on", k === i);
+      a.classList.toggle("past", k < i);
+      if (k === i) a.setAttribute("aria-current", "step");
+      else a.removeAttribute("aria-current");
+    });
+    const stats = $(".stats", stops[i]);
+    if (stats && !stats.classList.contains("in")) setTimeout(() => {
+      stats.classList.add("in");
+      dispatchEvent(new CustomEvent("portfolio:count", { detail: { box: stats } }));
+    }, 380);
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!W) return;
+    const dt = clamp(now - clock, 1, 60);
+    clock = now;
+    const goal = clamp(scrollY - top(), 0, total);
+    if (scrollY > top() + total + H * 0.9 || document.hidden) return;
+    shown += (goal - shown) * (1 - Math.exp(-dt / 125));
+    if (Math.abs(goal - shown) < 0.3) shown = goal;
+    const at = locate(shown);
+    const { i, t } = at;
+    const next = Math.min(i + 1, last);
+    cam = t ? cams[i] + travelled(t) * spans[i].far : cams[i];
+    const intro = arriving ? clamp((now - arriving) / 2600, 0, 1) : 1;
+    const glide = (1 - (1 - (1 - intro) ** 3)) * (W * 0.5 + 900 * size);
+    const v = ((cam - before) / dt) * 16.67;
+    before = cam;
+    speed += (v - speed) * 0.25;
+    if (Math.abs(speed) < 0.02) speed = 0;
+    const moved = speed !== 0 || stale || intro < 1;
+
+    const here = t > 0.5 ? next : i;
+    if (here !== active) enter(here);
+    const resting = !t && at.stay >= 0;
+    const turned = turns && resting && i > 0 && at.stay > 0.46;
+    stops.forEach((el, k) => {
+      const is = turned && k === i;
+      if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); }
+    });
+    play((resting || t < 0.08 || t > 0.94) && (!turns || turned) ? here : -1);
+
+    if (moved) {
+      stops.forEach((el, k) => {
+        const x = cams[k] - cam;
+        const near = Math.abs(x) < W * 1.35;
+        el.style.visibility = near ? "visible" : "hidden";
+        if (near) el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+      });
+      passes.forEach((el) => {
+        const x = el.at - cam;
+        const near = x > -W * 0.7 && x < W * 1.5;
+        el.style.visibility = near ? "visible" : "hidden";
+        if (near) el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+      });
+      if (upper) {
+        const on = i === upper.k && t > 0.01 && t < 0.6;
+        upper.style.visibility = on ? "visible" : "hidden";
+        if (on) {
+          const shift = upper.at - cam;
+          upper.style.transform = `translate3d(${shift.toFixed(2)}px,0,0)`;
+          const wide = upperTrain.offsetWidth;
+          upperTrain.style.transform = `translate3d(${(mix(W * 1.02, -wide - 40, clamp((t - 0.11) / 0.4, 0, 1)) - shift).toFixed(2)}px,0,0)`;
+        }
+      }
+    }
+
+    /* the words between two stops */
+    talks.forEach((talk, k) => {
+      const on = k === i && t > 0;
+      const [from, to] = windows[k];
+      const q = on ? (t - from) / (to - from) : -1;
+      const seen = on ? smooth((q + 0.08) / 0.12) * smooth((1.06 - q) / 0.1) : 0;
+      show(talk, seen, q);
+      if (talk.dark) {
+        const [a, b] = talk.tunnel;
+        const d = on ? (t - a - 0.012) / (b - a - 0.02) : -1;
+        show(talk.darkTalk ||= { el: talk.dark, words: $$("span", talk.dark) }, on ? smooth(d / 0.1) * smooth((1 - d) / 0.1) : 0, d);
+      }
+    });
+
+    /* the train */
+    const pull = smooth(t / 0.3) * smooth((1 - t) / 0.3);
+    // On a phone the train fills the screen, except at the end: there it leaves room for the platform.
+    const halt = phone ? mix(i === last ? W * 0.47 : NOSE, next === last ? W * 0.47 : NOSE, smooth((t - 0.5) / 0.5)) : NOSE;
+    const nose = mix(halt, CRUISE, pull) - glide;
+    const sway = Math.min(1, Math.abs(speed) / 26);
+    train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
+    if (moved) {
+      const roll = `rotate(${((((cam - glide) / (15 * size)) * 57.3) % 360).toFixed(1)}deg)`;
+      wheels.forEach((wheel) => { wheel.style.transform = roll; });
+    }
+    strike(acting(now, i, t, at.stay));
+    seat.style.opacity = here === last && t === 0 ? "0" : "1";
+    const inside = tunnel[0] - cam < nose && tunnel[1] - cam > nose - 700 * size;
+    if (train.inside !== inside) { train.inside = inside; stage.classList.toggle("underground", inside); }
+    if (inside) sweep.style.transform = `translate3d(${(-cam % 420).toFixed(1)}px,0,0)`;
+
+    /* landscape: every frame while moving, half of them while standing */
+    fore.forEach(({ el, every, at: offset, depth }) => {
+      const near = clamp((Math.abs(speed) - 5) / 26, 0, 1) * (inside ? 0 : 1);
+      if (el.near !== near) { el.near = near; el.style.opacity = (near * 0.9).toFixed(2); el.style.visibility = near ? "visible" : "hidden"; }
+      if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.abs(speed) / 22).toFixed(2)})`;
+    });
+    if (world && (moved || now - painted > 30)) {
+      painted = now;
+      const light = lightAt(at);
+      world.draw({ t: now / 1000, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      // If the graphics card cannot keep up, soften the landscape rather than the ride.
+      slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
+      if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
+    }
+    // The platforms take on the colour of the sky, a few times a second is plenty.
+    if (now - tinted > 160 && (moved || light !== skies[i])) { tinted = now; tint(lightAt(at), i, next); }
+
+    /* the map and the announcements */
+    routeFill.style.transform = `scaleX(${((i + (t ? travelled(t) : 0)) / last).toFixed(4)})`;
+    hint.classList.toggle("gone", shown > H * 0.1);
+    if (t > 0.04 && greetUntil) { greetUntil = 0; sayEl.classList.remove("on"); }
+    const name = (k) => route[k].getAttribute("aria-label");
+    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === 0 && t < 0.8 ? "Not stopping before 2019" : `Next stop: ${name(next)}`);
+    stale = intro < 1;
+  }
+  let light = null;
+  const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
+  function tint(now, ...near) {
+    light = now;
+    near.forEach((k) => {
+      platforms[k].style.setProperty("--land", css(now.land));
+      platforms[k].style.setProperty("--low", css(now.low));
+    });
+    if (!world) stage.style.background = `linear-gradient(${css(now.top)}, ${css(now.mid)} 45%, ${css(now.low)} 83%, ${css(now.land)} 83.2%)`;
+  }
+  function show(talk, seen, q) {
+    if (talk.seen !== seen) {
+      talk.seen = seen;
+      talk.el.style.opacity = seen.toFixed(3);
+      talk.el.style.visibility = seen > 0.002 ? "visible" : "hidden";
+    }
+    if (seen <= 0) return;
+    talk.el.style.transform = `translate3d(${((0.5 - q) * 34).toFixed(1)}px,0,0)`;
+    const n = talk.words.length;
+    talk.words.forEach((word, k) => {
+      const o = clamp(q * 1.5 * (n + 2) - k, 0, 1);
+      if (word.o === o) return;
+      word.o = o;
+      word.style.opacity = (0.2 + 0.8 * o).toFixed(3);
+    });
+  }
+
+  /* ---------- getting around ---------- */
+  const spotOf = (i) => (W ? top() + starts[i] + dwell[i] * (i === 0 ? 0 : turns ? 0.14 : 0.3) : stops[i].getBoundingClientRect().top + scrollY - 64);
+  const go = (i, smoothly = true) => scrollTo({ top: spotOf(clamp(i, 0, last)), behavior: smoothly ? "smooth" : "instant" });
+  const nearest = () => stops.findLastIndex((el) => el.getBoundingClientRect().top < innerHeight / 2);
+  const indexOf = (hash) => stops.findIndex((el) => `#${el.id}` === hash);
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    const hash = link.getAttribute("href");
+    const i = hash === "#top" ? 0 : indexOf(hash);
+    if (i < 0) return;
+    event.preventDefault();
+    // Far away stops are not scrolled past one by one.
+    if (W && Math.abs(i - active) > 2) hop(i);
+    else go(i);
+    history.replaceState(null, "", i ? hash : location.pathname);
+  });
+  function hop(i) {
+    stage.classList.add("hopping");
+    setTimeout(() => {
+      go(i, false);
+      shown = clamp(scrollY - top(), 0, total);
+      before = locate(shown).i === i ? cams[i] : before;
+      speed = 0;
+      stale = true;
+      requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("hopping")));
+    }, 260);
+  }
+  addEventListener("keydown", (event) => {
+    if (event.target.closest("input,textarea,dialog") || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      go((W ? active : nearest()) + (event.key === "ArrowRight" ? 1 : -1));
+    }
+  });
+  stage.addEventListener("focusin", (event) => {
+    const i = stops.indexOf(event.target.closest(".stop"));
+    if (W && i >= 0 && i !== active) go(i);
+    else if (W && turns && i > 0) {
+      const inShow = Boolean(event.target.closest(".show"));
+      if (inShow !== Boolean(stops[i].turned)) scrollTo({ top: top() + starts[i] + dwell[i] * (inShow ? 0.7 : 0.14), behavior: "smooth" });
+    }
+  });
+  stage.addEventListener("scroll", () => W && stage.scrollTo(0, 0));
+
+  document.querySelectorAll("[data-case]").forEach((button) => {
+    const dialog = document.getElementById(`case-${button.dataset.case}`);
+    button.addEventListener("click", () => {
+      dialog.showModal();
+      root.classList.add("film-open");
+      setTimeout(() => dialog.querySelector(".outcomes")?.classList.add("in"), 300);
+    });
+    dialog.addEventListener("click", (event) => { if (event.target === dialog || event.target.closest(".case-close")) dialog.close(); });
+    dialog.addEventListener("close", () => root.classList.remove("film-open"));
+  });
+
+  let resizeTimer = 0;
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      // Phone browsers fire this whenever their address bar slides away.
+      if (W && stage.clientWidth === W && stage.clientHeight === H) return;
+      const rode = W > 0;
+      const here = rode ? locate(clamp(scrollY - top(), 0, total)) : { i: Math.max(0, nearest()), stay: 0, t: 0 };
+      measure();
+      if (W) scrollTo({ top: top() + starts[here.i] + dwell[here.i] * here.stay + spans[Math.min(here.i, last - 1)].len * here.t, behavior: "instant" });
+      else if (rode) stops[here.i].scrollIntoView({ behavior: "instant" });
+    }, 120);
+  });
+
+  /* ---------- departure ---------- */
+  measure();
+  const first = indexOf(location.hash);
+  if (first > 0) go(first, false);
+  shown = W ? clamp(scrollY - top(), 0, total) : 0;
+  if (W) {
+    before = cam = cams[locate(shown).i];
+    tint(lightAt(locate(shown)), locate(shown).i);
+    if (shown < H * 0.1) {
+      arriving = performance.now();
+      setTimeout(() => {
+        if (shown > H * 0.2) return;
+        greetUntil = performance.now() + 2700;
+        say("Hi, I’m Ebrar.", 2500);
+      }, 2300);
+    }
+  }
+  root.classList.add("boarded");
+  requestAnimationFrame(frame);
+  // The landscape is compiled after the page has been painted, then fades in over a sky of the same colour.
+  setTimeout(() => {
+    try { world = createWorld($("[data-world]")); } catch (error) { console.warn("The landscape could not be drawn.", error); }
+    root.classList.toggle("plain", !world);
+    if (!world) return;
+    measure();
+    if (W) requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add("lit")));
+  }, 60);
+  window.__ride = { go: (i) => { go(i, false); shown = clamp(scrollY - top(), 0, total); }, to: (i, t, stay = 0) => { scrollTo({ top: top() + (t ? starts[i] + dwell[i] + spans[i].len * t : starts[i] + dwell[i] * stay), behavior: "instant" }); shown = clamp(scrollY - top(), 0, total); }, count: stops.length, at: () => ({ ...locate(shown), active, pose, speed: Number(speed.toFixed(1)), density, playing }) };
+})();

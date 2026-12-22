@@ -1,108 +1,151 @@
-// "The ride": the career as one continuous scroll. He skates from 2016 to today and stops where it mattered.
-// Without JavaScript or with reduced motion the same chapters are simply stacked down the page.
-import { arrow, arrowUpRight, companionSheet, diagram, escapeHtml, framing, head, icon, list, loopVideo, outcomeValue, stackLine, words } from "../../lib/html.js";
+// "The ride": the career as one night train. Scrolling moves it along the line; standing still lets each stop play.
+// Stops are the engineering work. Everything before it is a station the train passes without stopping.
+// Without JavaScript or with reduced motion, the same stops are simply stacked down the page.
+import { accent, arrow, arrowUpRight, companionSheet, diagram, escapeHtml, head, icon, list, outcomeValue, stackLine } from "../../lib/html.js";
 import { mediaCdn, personalProjects, profile, workProjects } from "../../data.js";
-import * as sets from "./sets.js";
+import * as ex from "./exhibits.js";
+import { frontCar, gangway, midCar, wheels } from "./train.js";
 
 const project = (id) => personalProjects.find((item) => item.id === id);
 const work = (id) => workProjects.find((item) => item.id === id);
-const outcomes = (id) => work(id).outcomes;
-
-const mail = `<a class="btn btn-solid" href="mailto:${profile.email}">Get in touch${arrowUpRight}</a>`;
-const resume = `<a class="btn" href="${profile.resume}" target="_blank" rel="noreferrer">${icon("file-text")}Resume</a>`;
-
-const screen = (id) => {
+const btn = (href, label, className = "btn", mark = arrowUpRight) => `<a class="${className}" href="${href}"${/^(https?:|\/assets)/.test(href) ? ' target="_blank" rel="noreferrer"' : ""}>${label}${mark}</a>`;
+const resume = btn(profile.resume, `${icon("file-text")}Resume`, "btn", "");
+const notes = (id) => `<button type="button" class="btn btn-sm" data-case="${id}">How it works${arrow}</button>`;
+const stats = (id) => `<dl class="stats">${work(id).outcomes.map((o) => `<div><dt class="display-num">${outcomeValue(o.value)}</dt><dd>${escapeHtml(o.label)}</dd></div>`).join("")}</dl>`;
+const made = (stack) => `<p class="mono stack">${stackLine(stack)}</p>`;
+const product = (id) => {
   const item = project(id);
-  return `<div class="cinema" data-product="${id}"><a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><i></i><i></i></div>`;
+  return `${made(item.stack)}<div class="actions">${btn(item.primary.href, escapeHtml(item.primary.label), "btn btn-solid btn-sm")}<a class="btn btn-sm" href="${item.film.src}" target="_blank" rel="noreferrer" data-film data-poster="${item.film.poster}" data-title="${escapeHtml(item.name)} in ${item.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${item.film.seconds} s</span></a>${btn(item.repo, "GitHub", "textlink")}</div>`;
 };
-const productCopy = (id, title, body) => {
-  const item = project(id);
-  return `<p class="ch-app"><img class="app-mark" src="${item.mark}" alt="" width="40" height="40" /><span><strong>${escapeHtml(item.name)}</strong><span class="mono">${escapeHtml(item.status)}</span></span></p>
-      <h2>${words(title)}</h2>
-      <p>${escapeHtml(body)}</p>
-      <p class="mono stack">${stackLine(item.stack)}</p>
-      <div class="actions"><a class="btn btn-solid btn-sm" href="${item.primary.href}" target="_blank" rel="noreferrer">${escapeHtml(item.primary.label)}${arrowUpRight}</a><a class="btn btn-sm" href="${item.film.src}" target="_blank" rel="noreferrer" data-film data-poster="${item.film.poster}" data-title="${escapeHtml(item.name)} in ${item.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${item.film.seconds} s</span></a></div>`;
-};
-// Only the stacked version shows these; on stage he is there himself.
-const still = (pose) => `<img class="ch-still" src="/assets/companion/${pose}.webp" alt="" width="232" height="200" loading="lazy" decoding="async" />`;
-const stats = (items) => `<dl class="ch-stats">${items.map(([value, label]) => `<div><dt class="display-num">${outcomeValue(value)}</dt><dd>${escapeHtml(label)}</dd></div>`).join("")}</dl>`;
 
-/* year: the numeral he rides past. x: where he stops on screen, 0 to 1. pose: what he does there.
-   road: the ground between this stop and the next one. Every fact below also appears in data.js. */
-export const chapters = [
+/* The line. `sky` names the light at that stop, `sign` is the name on the platform. Facts come from data.js. */
+export const stops = [
   {
-    id: "start", label: "Start", x: 0.6, pose: "wave", road: "dip", sky: 0,
-    copy: `<p class="kicker">${escapeHtml(profile.role)}<br />${escapeHtml(profile.location)} · Remote</p>
-      <h1>${words(profile.tagline)}</h1>
-      <p class="lead">It took a call centre, a help desk, around a thousand businesses and some restaurant kitchens in Dubai to get here. Scroll, and I’ll take you the way I came.</p>
-      <div class="actions">${mail}${resume}<a class="textlink" href="/facts/">Just the facts${arrow}</a></div>`,
-    set: still("wave"),
+    id: "start", label: "Start", sign: "Prishtina", sky: "predawn",
+    kicker: `${escapeHtml(profile.role)} <br /><i class="dot">· </i>${escapeHtml(profile.location)} · Remote`,
+    title: profile.tagline,
+    body: "Kitchen screens, repair-shop counters, test runs, payouts. This line goes through all of it, from my first code in production to what I’m building now.",
+    more: `<div class="actions">${btn(`mailto:${profile.email}`, "Get in touch", "btn btn-solid")}${resume}<a class="textlink" href="/facts/">Just the facts${arrow}</a></div>`,
   },
   {
-    id: "y2016", year: "2016", label: "2016", x: 0.52, pose: "listen", road: "hill", sky: 1,
-    copy: `<h2>${words("It started on the *phone*.")}</h2>
-      <p>My first job was in a call centre, doing sales at Tregi Kosovo. It taught me to listen for the real problem.</p>`,
-    set: sets.callCentre(),
+    id: "dotnet", label: "2019", board: ".NET and SQL Server", remark: "2019", sign: "Infotech", sky: "sunrise",
+    kicker: "2019 to 2022 · CREA-KO, then Infotech",
+    title: "First stop, *.NET*.",
+    body: "I started in January 2019, helping move an ERP from .NET Framework to ASP.NET Core. Then came C# desktop software for around 1,000 businesses: tills, stock, invoicing, repair shops, even fuel pumps.",
+    more: made("C# · WPF · SQL Server · ASP.NET MVC"),
+    show: ex.lookup(),
   },
   {
-    id: "y2017", year: "2017", label: "2017", x: 0.5, pose: "type", road: "jump", sky: 2,
-    copy: `<h2>${words("Then the help *desk*.")}</h2>
-      <p>Technical support at Bit by Bit, then project management and digital marketing at Beautyque. Those years are why I care about the people who operate the software.</p>`,
-    set: sets.helpDesk(),
+    id: "orderific", label: "Orderific", board: "Orderific", remark: "Live in restaurants", sign: "Orderific", sky: "golden",
+    kicker: "Since July 2023 · AutomatedPros",
+    title: "So I came back to *build* it.",
+    body: "I lead engineers on Orderific, a platform that serves thousands of restaurants. We replaced polling with a WebSocket per venue, queued the order writes and rebuilt the kitchen screens for the people in front of them.",
+    more: `${stats("orderific")}<div class="actions">${notes("orderific")}${btn(work("orderific").url, "orderific.com", "textlink")}</div>`,
+    show: ex.orders(),
   },
   {
-    id: "y2019", year: "2019", label: "2019", x: 0.44, pose: "code", road: "dip", sky: 3,
-    copy: `<h2>${words("So I learned to build the *fix*.")}</h2>
-      <p>I became a developer in 2019. First an ERP migration at CREA-KO, then C# desktop software at Infotech, for a suite used by around 1,000 businesses: tills, stock, invoices, repair shops, even fuel pumps.</p>
-      ${stats([["15 s → 2 s", "to look up a part in a car-repair shop"]])}`,
-    set: sets.street(),
+    id: "testingmill", label: "TestingMill", board: "TestingMill", remark: "Days to hours", sign: "TestingMill", sky: "dusk",
+    kicker: "Internal platform · AutomatedPros",
+    title: "Days of testing, done in *hours*.",
+    body: "I proposed and led TestingMill, our own end-to-end testing platform. QA defines the templates, developers run them in batches, and every failure opens its own ticket.",
+    more: `${stats("testingmill")}<div class="actions">${notes("testingmill")}</div>`,
+    show: ex.tests(),
   },
   {
-    id: "y2021", year: "2021", label: "2021", x: 0.46, pose: "inspect", road: "jump", sky: 4,
-    copy: `<h2>${words("Then I went to *watch* it being used.")}</h2>
-      <p>As Chief Experience Officer I led customer experience and QA for Orderific, and grew QA from two people to five. In Dubai I watched chefs use our kitchen screens. The touch controls were too small, and there was information they did not need.</p>`,
-    set: sets.kitchen(),
+    id: "figma-to-next", label: "Figma", board: "Figma to React", remark: "Half the time", sign: "Figma to React", sky: "evening",
+    kicker: "Developer tooling · AutomatedPros",
+    title: "Figma in, *React* out.",
+    body: "With a small team, I built the stage that turns nested Figma structures into React and Next.js component trees. Design-heavy pages now take roughly half as long to deliver.",
+    more: `${made("React · Next.js · TypeScript · Figma · Laravel")}<div class="actions">${notes("figma-to-next")}</div>`,
+    show: ex.figma(),
   },
   {
-    id: "y2023", year: "2023", label: "2023", x: 0.4, pose: "cheer", road: "hill", sky: 5,
-    copy: `<h2>${words("And came back to *build* it.")}</h2>
-      <p>I chose to return to hands-on engineering. Today I lead teams of 3–5 on the same platform, which serves thousands of restaurants, and on the internal tools around it.</p>
-      ${stats(outcomes("orderific").map((item) => [item.value, item.label]))}
-      <div class="actions cases">${workProjects.map((item) => `<button type="button" class="btn btn-sm" data-case="${item.id}">${escapeHtml({ orderific: "Orderific", testingmill: "TestingMill", "figma-to-next": "Figma to React", "ai-infrastructure": "Model serving" }[item.id])}</button>`).join("")}</div>`,
-    set: sets.platform(),
+    id: "ai-infrastructure", label: "Models", board: "Model serving", remark: "vLLM, llama.cpp", sign: "Model serving", sky: "bluehour",
+    kicker: "Infrastructure · AutomatedPros",
+    title: "Keeping our own *models* up.",
+    body: "The team runs its own vLLM and llama.cpp servers behind LiteLLM and NGINX, with a hosted API to fall back on. I tracked down the timeouts and API failures, evaluated GPU capacity and wrote the guidelines for agents and tool calls.",
+    more: `${made(work("ai-infrastructure").stack)}<div class="actions">${notes("ai-infrastructure")}</div>`,
+    show: ex.models(),
   },
   {
-    id: "clipvault", year: "After hours", label: "After hours", x: 0.45, pose: "blaster", road: "jump", sky: 6, product: true,
-    copy: productCopy("clipvault", "After hours, I build my *own*.", "A Windows game-clipping app I built for my own use. A replay buffer saves a clip on a hotkey, ready to trim and export. Friends and I have used it daily for months."),
-    set: screen("clipvault"),
+    id: "clipvault", label: "ClipVault", board: "ClipVault", remark: "Released", sign: "ClipVault", sky: "night",
+    kicker: "ClipVault · Released Windows application", mark: "clipvault",
+    title: "Press a key, *keep* the moment.",
+    body: "A clipping app for PC games, with a C++ capture engine and an Electron editor. My friends and I have used it daily for months.",
+    more: product("clipvault"), show: ex.screen("clipvault"),
   },
   {
-    id: "showtracker", label: "ShowTracker", minor: true, x: 0.45, pose: "popcorn", road: "dip", sky: 6, product: true,
-    copy: productCopy("showtracker", "One more *episode*.", "A TV, anime and movie tracker for web and mobile, with shared watchlists. Reworking how it reads data cut the volume by about 84% in a 203-title replay test."),
-    set: screen("showtracker"),
+    id: "showtracker", label: "ShowTracker", board: "ShowTracker", remark: "Live on the web", sign: "ShowTracker", sky: "night",
+    kicker: "ShowTracker · Live on the web", mark: "showtracker",
+    title: "What are we *watching* tonight?",
+    body: "A TV, anime and movie tracker with shared watchlists. Reworking how it reads data cut the volume by about 84% in a 203-title replay test.",
+    more: product("showtracker"), show: ex.screen("showtracker"),
   },
   {
-    id: "nestor", label: "Nestor", minor: true, x: 0.45, pose: "inspect", road: "hill", sky: 7, product: true,
-    copy: productCopy("nestor", "And one still *cooking*.", "A local-first desktop workspace for finding, scoring and tracking job applications. In active development."),
-    set: screen("nestor"),
+    id: "nestor", label: "Nestor", board: "Nestor", remark: "In development", sign: "Nestor", sky: "latenight",
+    kicker: "Nestor · In development", mark: "nestor",
+    title: "A job hunt that stays on *your* machine.",
+    body: "A local-first desktop workspace for finding, scoring and tracking job applications, with browser runs that can stop and pick up where they left off.",
+    more: product("nestor"), show: ex.screen("nestor"),
   },
   {
-    id: "today", year: "Today", label: "Today", x: 0.765, pose: "yuna", road: "jump", sky: 8,
-    copy: `<h2>${words("These *days*.")}</h2>
-      <p>Full-time at AutomatedPros, and part-time Technical Lead at Nordri, where I am the only engineer on a Swiss services marketplace.</p>
-      <p>Off the clock: building my own tools, cooking over charcoal, games, and walks with Yuna.</p>
-      <div class="actions"><a class="btn btn-sm" href="/facts/#experience">Every role, in detail${arrow}</a></div>`,
-    set: sets.home() + still("yuna-pet"),
+    id: "nordri", label: "Nordri", board: "Nordri", remark: "Invite-only testing", sign: "Nordri", sky: "alps",
+    kicker: "Since August 2026 · Part-time technical lead",
+    title: "Every payout, *once*.",
+    body: "Nordri is a Swiss services marketplace, now in invite-only user testing. I’m its only engineer: web, mobile, admin, and the payments underneath. When Stripe and our records disagree, it’s built to recover.",
+    more: made("TypeScript · Next.js · Expo · Convex · Stripe Connect"),
+    show: ex.ledger(),
   },
   {
-    id: "contact", year: "You", label: "Contact", x: 0.62, pose: "send", road: "", sky: 9,
-    copy: `<h2>${words("Now tell me what *you’re* building.")}</h2>
-      <p>Open to senior full-stack and product engineering roles, working remotely from Prishtina.</p>
-      <button class="big-email" type="button" data-copy="${profile.email}" aria-label="Copy email address ${profile.email}"><span class="big-email-text">${escapeHtml(profile.email.split("@")[0])}<span class="email-at" data-email-at>@</span>${escapeHtml(profile.email.split("@")[1])}</span><span class="big-email-hint mono" aria-live="polite">${icon("copy")}<span data-copy-label>Copy email address</span></span></button>
-      <div class="actions"><a class="btn btn-solid" href="mailto:${profile.email}">Send an email${arrowUpRight}</a><a class="btn" href="${profile.linkedin}" target="_blank" rel="noreferrer">${icon("linkedin")}LinkedIn</a><a class="btn" href="${profile.github}" target="_blank" rel="noreferrer">${icon("github")}GitHub</a>${resume}</div>`,
-    set: sets.mailbox() + still("release"),
+    id: "contact", label: "You", board: "Your product", remark: "Boarding", sign: "Your stop", sky: "finale",
+    kicker: "End of the line, for now",
+    title: "Next stop: what *you’re* building.",
+    body: "Open to senior full-stack and product engineering roles, working remotely from Prishtina. Tell me about the product, the team and what you need.",
+    more: `<button class="big-email" type="button" data-copy="${profile.email}" aria-label="Copy email address ${profile.email}"><span class="big-email-text">${escapeHtml(profile.email.split("@")[0])}<span class="email-at" data-email-at>@</span>${escapeHtml(profile.email.split("@")[1])}</span><span class="big-email-hint mono" aria-live="polite">${icon("copy")}<span data-copy-label>Copy email address</span></span></button>
+        <div class="actions">${btn(`mailto:${profile.email}`, "Send an email", "btn btn-solid")}${btn(profile.linkedin, `${icon("linkedin")}LinkedIn`, "btn btn-icon", "")}${btn(profile.github, `${icon("github")}GitHub`, "btn btn-icon", "")}${resume}</div>`,
+    show: ex.bench(),
   },
 ];
+
+/* What is said between two stops. len: how much scrolling it takes, far: how much country goes by (both in screens). */
+export const between = [
+  { len: 1.9, far: 3.6, text: "2016 to 2018: a sales desk, a help desk, project plans. Good years for learning how people work. *We’re not stopping there.*", passing: [["Sales desk", "2016"], ["Help desk", "2017"], ["Marketing", "2018"]] },
+  { len: 1.8, far: 3.5, via: "desert", text: "In 2021 I crossed to the other side of the screen and ran customer experience and QA for Orderific. In Dubai I watched chefs use our kitchen displays. *The buttons were too small.*" },
+  { len: 1.05, far: 2.1, text: "Shipping that often needs a better way to *test*." },
+  { len: 1.05, far: 2.1, text: "And a shorter road from design to *code*." },
+  { len: 1.05, far: 2.1, text: "And models we run *ourselves*." },
+  { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "All that time, a second train on the upper line: *more than four years of .NET consulting for Infotech.*", dark: "After hours, I build things *I want to use*." },
+  { len: 1, far: 2, text: "And something to *watch together*." },
+  { len: 1, far: 2, text: "One more, still on the *workbench*." },
+  { len: 1.7, far: 3.3, via: "alpsnight", text: "In August 2026 a new line opened. *This one runs to Switzerland.*" },
+  { len: 1.6, far: 3.1, text: "That’s the line so far. *The next station hasn’t been built yet.*" },
+];
+const upperFacts = [["2022 to 2026", ".NET consultant"], ["End-of-day reports", "minutes to seconds"], ["Onboarding juniors", "four weeks to ten days"], ["AWS", "right-sized, off when idle"]];
+
+const words = (text) => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
+  const em = part.startsWith("<em>");
+  return part.replace(/<\/?em>/g, "").split(/(\s+)/).filter(Boolean).map((token) => (/^\s+$/.test(token) ? " " : `<span${em ? ' class="em"' : ""}>${token}</span>`)).join("");
+}).join("");
+
+const board = () => `<nav class="board" aria-label="Stops on this line"><p class="board-top"><strong>Departures</strong><span>Prishtina <b data-local-time>${escapeHtml(profile.timezone)}</b></span></p><ol>${stops.slice(1).map((stop, i) => `<li style="--n:${i}"><a href="#${stop.id}"><b>${i + 1}</b><span>${escapeHtml(stop.board)}</span><em>${escapeHtml(stop.remark)}</em></a></li>`).join("")}</ol></nav>`;
+
+const stopHtml = (stop, i) => `
+        <section class="stop${i === 0 ? " stop-start" : ""}${stop.mark ? " stop-product" : ""}" id="${stop.id}" data-sky="${stop.sky}" data-sign="${escapeHtml(stop.sign)}" aria-labelledby="${stop.id}-t">
+          <div class="platform" aria-hidden="true"><b class="sign">${escapeHtml(stop.sign)}</b><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><b class="sign">${escapeHtml(stop.sign)}</b></div>
+          <div class="copy">
+            <p class="copy-kicker mono">${stop.mark ? `<img src="${project(stop.mark).mark}" alt="" width="30" height="30" loading="lazy" decoding="async" />` : ""}<span>${stop.kicker}</span></p>
+            <${i ? "h2" : "h1"} id="${stop.id}-t">${accent(stop.title)}</${i ? "h2" : "h1"}>
+            <div class="more"><p class="copy-body">${escapeHtml(stop.body)}</p>${stop.more}</div>
+          </div>
+          <div class="show">${i === 0 ? board() : stop.show}</div>
+        </section>`;
+const betweenHtml = (item, i) => `
+        <p class="between" data-between="${i}" data-len="${item.len}" data-far="${item.far}"${item.via ? ` data-via="${item.via}"` : ""}${item.tunnel ? ` data-tunnel="${item.tunnel.join()}"` : ""}>${words(item.text)}</p>
+        ${item.dark ? `<p class="between in-tunnel" data-dark="${i}">${words(item.dark)}</p>` : ""}
+        ${(item.passing || []).map(([name, year], k) => `<p class="passing" data-pass="${i}" data-at="${(0.2 + k * 0.245).toFixed(3)}"><b>${year}</b><span>${name}</span></p>`).join("")}
+        ${item.upper ? `<div class="upper" data-upper="${i}"><ul class="upper-train">${upperFacts.map(([a, b]) => `<li><span>${a}</span><strong>${b}</strong></li>`).join("")}</ul></div>` : ""}`;
+
+const train = () => `<div class="train" data-train aria-hidden="true"><div class="cars">${midCar(3)}${gangway}${midCar(2, true)}${gangway}${frontCar()}</div>${wheels()}<span class="sweep"><i></i></span><span class="seat" data-seat><i></i></span><span class="beam"></span><span class="mirror"></span><span class="seat-say" data-say></span></div>`;
 
 const caseDialog = (item) => `
     <dialog class="case" id="case-${item.id}" aria-labelledby="case-${item.id}-title">
@@ -122,50 +165,36 @@ const caseDialog = (item) => `
     </dialog>`;
 
 export function render({ version }) {
-  const description = `${profile.name} is a senior full-stack software engineer. From a call centre to restaurant kitchens to the software that runs them: scroll along.`;
+  const description = `${profile.name} is a senior full-stack software engineer. Ride along: .NET, restaurant kitchens, test platforms, self-hosted models and a Swiss marketplace, stop by stop.`;
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta name="color-scheme" content="dark" />
     ${head({
-      profile, description, version, cssHref: "/styles.css", themeColor: "#08080c",
+      profile, description, version, cssHref: "/styles.css", themeColor: "#070a16",
       extraHead: `<link rel="stylesheet" href="/story.css?v=${version}" />\n    ${mediaCdn ? `<link rel="preconnect" href="${mediaCdn}" crossorigin />` : ""}`,
     })}
   </head>
   <body class="story-page">
     <div id="top" class="top-anchor" aria-hidden="true"></div>
-    <div class="grain" aria-hidden="true"></div>
     <nav aria-label="Shortcut"><a class="skip-link" href="/facts/">Skip to the plain version</a></nav>
     <header class="site-header story-header">
       <div class="wrap header-inner">
         <a class="brand" href="#top" aria-label="${escapeHtml(profile.name)}, back to the start"><span class="brand-first">${escapeHtml(profile.firstName)}</span> <span class="brand-last">${escapeHtml(profile.lastName)}</span></a>
+        <p class="led" aria-hidden="true"><span data-led>Departs when you scroll</span></p>
         <div class="header-actions">
-          <span class="avail"><span class="avail-dot" aria-hidden="true"></span>${escapeHtml(profile.availability)}</span>
           <a class="story-facts" href="/facts/"><span>Just the </span>facts</a>
           <a class="btn btn-solid btn-sm" href="mailto:${profile.email}">Email me${arrowUpRight}</a>
         </div>
       </div>
     </header>
-    <main id="main" class="story" data-story data-sheet="${companionSheet()}">
+    <main id="main" class="story" data-story style="--sheet:url('${companionSheet()}')">
       <div class="stage">
-        <div class="sky" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="sky-${i}"></i>`).join("")}<b class="stars"></b><b class="sun"></b><b class="moon"></b></div>
-        <div class="far" aria-hidden="true"></div>
-        <div class="ride-track">
-          ${chapters
-            .map(
-              (ch, index) => `
-          <section class="ch${ch.product ? " ch-product" : ""}${index === 0 ? " ch-start" : ""}" id="${ch.id}" data-x="${ch.x}" data-pose="${ch.pose}" data-road="${ch.road}" data-sky="${ch.sky}" aria-label="${escapeHtml(ch.year || ch.label)}">
-            ${ch.year ? `<p class="ch-year${/^\d/.test(ch.year) ? "" : " word"}${ch.year.length > 5 ? " long" : ""}" aria-hidden="${index > 0 && !/^\d/.test(ch.year)}">${escapeHtml(ch.year)}</p>` : ""}
-            <div class="ch-copy">${ch.copy}</div>
-            <div class="ch-set"${ch.product ? "" : ' aria-hidden="true"'}>${ch.set}</div>
-          </section>`,
-            )
-            .join("")}
-        </div>
-        <svg class="ground" aria-hidden="true"><path class="soil" /><path class="road-ahead" /><path class="road-done" /></svg>
-        <div class="rider" aria-hidden="true"><span class="rider-shadow"></span><svg class="rider-board" viewBox="0 0 56 17"><rect x="3" y="4" width="50" height="5" rx="2.500" fill="#463222" stroke="#ffb454" stroke-width="1.300"/><path d="M12 6.500H44" stroke="#ffcd85" opacity=".7"/><circle cx="14" cy="12.600" r="3.200" fill="#f2efe9" stroke="#221e1a"/><circle cx="42" cy="12.600" r="3.200" fill="#f2efe9" stroke="#221e1a"/></svg><span class="rider-body"><i></i></span><span class="rider-fx"></span><span class="rider-say"></span></div>
-        <nav class="miles" aria-label="Chapters"><span class="miles-line" aria-hidden="true"><i></i></span>${chapters.map((ch) => `<a href="#${ch.id}"${ch.minor ? ' class="minor"' : ""} aria-label="${escapeHtml(ch.label)}"><span class="miles-dot" aria-hidden="true"></span><span class="miles-label" aria-hidden="true">${escapeHtml(ch.label)}</span></a>`).join("")}</nav>
-        <p class="hint mono" aria-hidden="true"><i></i>Scroll to ride along</p>
+        <canvas class="world" data-world aria-hidden="true"></canvas>
+        ${stops.map((stop, i) => stopHtml(stop, i) + (between[i] ? betweenHtml(between[i], i) : "")).join("")}
+        ${train()}
+        <nav class="route" aria-label="Stops"><span class="route-line" aria-hidden="true"><i data-route></i></span><span class="route-side" aria-hidden="true"></span>${stops.map((stop) => `<a href="#${stop.id}" aria-label="${escapeHtml(stop.board || stop.label)}"><i aria-hidden="true"></i><span aria-hidden="true">${escapeHtml(stop.label)}</span></a>`).join("")}</nav>
+        <p class="hint mono" data-hint aria-hidden="true"><i></i>Scroll to depart</p>
       </div>
     </main>
     <footer class="site-footer">
