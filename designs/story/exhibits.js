@@ -83,13 +83,16 @@ export const models = () =>
     "When one server stops answering, requests move to the next one.",
   );
 
-/* a payout that survives a bad connection */
-export const ledger = () =>
+/* one job on the marketplace, from post to paid. Visitors can pick the offer */
+const offer = ([name, away, price], i) => `<li><button type="button" data-offer="${i}" aria-label="Pick ${name}, ${price}"><b>${name}</b><span>${away}</span><em>${price}</em></button></li>`;
+export const job = () =>
   frame(
-    "ledger", "Payments log", "illustration",
-    `<div class="l-grid"><div class="l-col"><p class="l-head">Webhook events</p><ol data-events>${[["charge.succeeded", "saved", "processed"], ["transfer.created", "saved, retried", "processed"], ["payout.paid", "saved", "processed"]].map(([name, a, z]) => `<li class="ok"><code>${name}</code><span>${a}</span><b>${z}</b></li>`).join("")}</ol></div>
-        <div class="l-col"><p class="l-head">One payout</p><ol class="l-steps" data-payout><li class="ok">Reserve operation <code>op_71</code></li><li class="ok">Ask Stripe to pay</li><li class="bad">Connection lost, answer unknown</li><li class="ok">Retry with the same <code>op_71</code></li><li class="ok done">Paid once</li></ol></div></div>${run("Drop the connection")}`,
-    "Events are saved before they’re processed. A retry reuses the reserved payout instead of starting a new one.",
+    "job", "One job on Nordri", "sample data",
+    `<div class="j-post" data-post><span>Job</span><strong data-title>Hang three shelves and a mirror</strong><small data-when>Saturday morning</small></div>
+      <ul class="j-offers" data-offers>${[["Marc", "0.8 km away", "CHF 90"], ["Sofia", "1.4 km away", "CHF 75"], ["Luan", "2.1 km away", "CHF 110"]].map(offer).join("")}</ul>
+      <ol class="j-steps" data-steps><li class="on">Posted</li><li class="on">Offers</li><li class="on">Booked</li><li class="on">Done</li><li class="on">Paid</li></ol>
+      <p class="j-note" data-note aria-live="polite">Sofia has been paid.</p>${run("Post another job")}`,
+    "People post a job, workers nearby send a price, and Nordri holds the payment until it’s done.",
   );
 
 /* my own products, on a trackside screen */

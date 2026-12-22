@@ -275,30 +275,58 @@ const Exhibits = (() => {
     return { start() { t.clear(); restore(); request(); type(); t.after(4200, outage); }, stop() { t.clear(); restore(); beads.replaceChildren(); out.textContent = text; } };
   }
 
-  /* saved first, paid once */
-  function ledger(el) {
+  /* one job, from post to paid. The visitor picks the offer; after a while it picks itself */
+  function job(el) {
     const t = timers();
-    const events = $$("[data-events] li", el);
-    const steps = $$("[data-payout] li", el);
-    const plan = [["saved", "processed"], ["saved", "failed", "saved, retried", "processed"], ["saved", "processed"]];
-    const finish = () => {
-      events.forEach((li, i) => { li.className = "ok"; $("span", li).textContent = i === 1 ? "saved, retried" : "saved"; $("b", li).textContent = "processed"; });
-      steps.forEach((li) => li.classList.remove("wait"));
+    const post = $("[data-post]", el);
+    const offers = $$("[data-offer]", el);
+    const steps = $$("[data-steps] li", el);
+    const note = $("[data-note]", el);
+    const JOBS = [
+      ["Hang three shelves and a mirror", "Saturday morning", [90, 75, 110]],
+      ["Build a wardrobe and a bed frame", "Friday evening", [140, 160, 125]],
+      ["Pick up a sofa and bring it home", "Today", [85, 70, 95]],
+    ];
+    let which = 0;
+    const reach = (n) => steps.forEach((li, i) => li.classList.toggle("on", i <= n));
+    const name = (button) => $("b", button).textContent;
+    const fill = () => {
+      const [title, when, prices] = JOBS[which];
+      $("[data-title]", el).textContent = title;
+      $("[data-when]", el).textContent = when;
+      offers.forEach((button, i) => {
+        $("em", button).textContent = `CHF ${prices[i]}`;
+        button.setAttribute("aria-label", `Pick ${name(button)}, CHF ${prices[i]}`);
+      });
+    };
+    const settle = (picked, state) => {
+      el.dataset.state = state;
+      offers.forEach((button, i) => { button.classList.toggle("picked", i === picked); button.disabled = state !== "choosing"; });
+    };
+    const pick = (i) => {
+      t.clear();
+      settle(i, "booked");
+      reach(2);
+      note.textContent = `Nordri holds ${$("em", offers[i]).textContent} until the job is done.`;
+      t.after(2300, () => { reach(3); note.textContent = "The job is done."; });
+      t.after(3900, () => { reach(4); note.textContent = `${name(offers[i])} has been paid.`; });
     };
     const run = () => {
       t.clear();
-      events.forEach((li) => { li.className = "wait"; $("span", li).textContent = ""; $("b", li).textContent = ""; });
-      steps.forEach((li) => li.classList.add("wait"));
-      events.forEach((li, i) => plan[i].forEach((word, k) => t.after(350 + i * 700 + k * 620, () => {
-        const end = word === "processed" || word === "failed";
-        li.className = word === "failed" ? "no" : end ? "ok" : "on";
-        if (end) $("b", li).textContent = word;
-        else { $("span", li).textContent = word; $("b", li).textContent = ""; }
-      })));
-      steps.forEach((li, i) => t.after(500 + i * 860 + (i > 2 ? 500 : 0), () => li.classList.remove("wait")));
+      fill();
+      settle(-1, "posting");
+      post.classList.remove("in");
+      offers.forEach((button) => button.classList.remove("in"));
+      reach(-1);
+      note.textContent = "";
+      t.after(120, () => { post.classList.add("in"); reach(0); });
+      offers.forEach((button, i) => t.after(1000 + i * 620, () => { button.classList.add("in"); reach(1); }));
+      t.after(2500, () => { settle(-1, "choosing"); note.textContent = "Pick an offer."; });
+      t.after(8200, () => pick(1));
     };
-    $("[data-run]", el).addEventListener("click", run);
-    return { start: run, stop() { t.clear(); finish(); } };
+    offers.forEach((button, i) => button.addEventListener("click", () => { if (el.dataset.state === "choosing") pick(i); }));
+    $("[data-run]", el).addEventListener("click", () => { which = (which + 1) % JOBS.length; run(); });
+    return { start: run, stop() { t.clear(); which = 0; fill(); post.classList.add("in"); offers.forEach((button) => button.classList.add("in")); settle(1, "paid"); reach(4); note.textContent = `${name(offers[1])} has been paid.`; } };
   }
 
   /* the grill at the end of the line: two turns and dinner is ready */
@@ -338,6 +366,6 @@ const Exhibits = (() => {
     return { start() { t.clear(); rest(); t.after(1500, () => el.classList.add("hinting")); t.after(6200, () => el.classList.remove("hinting")); }, stop() { t.clear(); rest(); } };
   }
 
-  const kinds = { lookup, orders, tests, figma, models, ledger, grill };
+  const kinds = { lookup, orders, tests, figma, models, job, grill };
   return (el) => kinds[el.dataset.exhibit]?.(el) || null;
 })();

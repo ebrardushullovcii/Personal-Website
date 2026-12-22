@@ -97,7 +97,7 @@ export const stops = [
     title: "Every payout, *once*.",
     body: "Nordri is a Swiss services marketplace, now in invite-only user testing. I’m its only engineer: web, mobile, admin, and the payments underneath. When Stripe and our records disagree, it’s built to recover.",
     more: made("TypeScript · Next.js · Expo · Convex · Stripe Connect"),
-    show: ex.ledger(),
+    show: ex.job(),
   },
   {
     id: "contact", label: "You", board: "Your product", remark: "Boarding", sign: "Your stop", sky: "finale",
