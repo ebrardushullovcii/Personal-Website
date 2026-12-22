@@ -58,7 +58,7 @@ function header({ fromNotFound = false } = {}) {
         </nav>
         <div class="header-actions">
           <span class="avail"><span class="avail-dot" aria-hidden="true"></span>${escapeHtml(profile.availability)}</span>
-          <a class="canvas-link" href="/canvas/" title="Explore the same content as a spatial canvas">${icon("panels-top-left")}<span>Canvas</span></a>
+          <a class="canvas-link" href="/" title="The same career, told as a ride">${icon("gamepad-2")}<span>The ride</span></a>
           <a class="btn btn-solid btn-sm" href="mailto:${profile.email}">Email me${arrowUpRight}</a>
           <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span><span></span></button>
         </div>

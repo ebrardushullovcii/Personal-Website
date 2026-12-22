@@ -91,7 +91,7 @@ for (const cssRel of ["styles.css", join("canvas", "styles.css")]) {
     failures.push(`Missing @media (prefers-reduced-motion: reduce) in dist/${cssRel}`);
   }
 }
-const indexHtmlPath = join(dist, "index.html");
+const indexHtmlPath = join(dist, "facts", "index.html");
 if (!existsSync(indexHtmlPath)) {
   failures.push("Missing dist/index.html");
 } else {

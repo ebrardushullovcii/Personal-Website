@@ -1,0 +1,1303 @@
+/* "The ride". styles.css provides the type, buttons, diagrams and dialogs; this file is the road.
+   Base styles below are the stacked version (no JavaScript, reduced motion). .riding turns it into a stage. */
+.story-page {
+  background: #08080c;
+}
+
+.story-header .header-actions {
+  gap: 14px;
+}
+
+/* the header hangs on the same two edges as the chapters */
+.story-header .wrap {
+  width: auto;
+  margin-left: max(6vw, calc((100vw - 1320px) / 2));
+  margin-right: max(5vw, calc((100vw - 1360px) / 2));
+}
+
+@media (max-width: 860px) {
+  .story-header .wrap {
+    margin-inline: 20px;
+  }
+}
+
+.story-facts {
+  white-space: nowrap;
+  padding: 8px 4px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 5px;
+  transition: color 160ms var(--ease), text-decoration-color 160ms var(--ease);
+}
+
+.story-facts:hover {
+  color: var(--ink);
+  text-decoration-color: var(--amber);
+}
+
+.ch {
+  position: relative;
+  padding: 72px max(24px, calc((100vw - 1080px) / 2));
+  border-bottom: 1px solid var(--line);
+}
+
+.ch h1,
+.ch h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.ch h1 {
+  font-size: clamp(40px, 6.2vw, 104px);
+}
+
+.ch h2 {
+  font-size: clamp(33px, 4.3vw, 70px);
+}
+
+.ch .wi {
+  transform: none;
+}
+
+.ch-copy > p:not(.kicker, .stack, .ch-app) {
+  max-width: 50ch;
+  margin-top: 20px;
+  font-size: clamp(16px, 1.25vw, 19px);
+  line-height: 1.62;
+  color: #cfc9bf;
+}
+
+.ch-copy > p + p:not(.stack) {
+  margin-top: 14px;
+}
+
+.ch-copy .kicker {
+  display: block;
+  margin-bottom: 22px;
+  line-height: 1.9;
+}
+
+.ch-copy .lead {
+  font-size: clamp(17px, 1.4vw, 21px) !important;
+}
+
+.ch-copy .stack {
+  margin-top: 18px;
+}
+
+.ch-copy .actions {
+  margin-top: 26px;
+}
+
+.ch-year {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 88px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  color: var(--amber);
+}
+
+.ch-set {
+  margin-top: 40px;
+}
+
+.set {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.ch-app {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 18px;
+}
+
+.ch-app .app-mark {
+  width: 40px;
+  height: 40px;
+}
+
+.ch-app strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.ch-app .mono {
+  color: var(--amber-2);
+}
+
+.ch-stats {
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 14px clamp(20px, 2.4vw, 36px);
+  margin-top: 26px;
+}
+
+.ch-stats dt {
+  white-space: nowrap;
+}
+
+.ch-stats dt {
+  font-size: clamp(24px, 2.3vw, 36px);
+}
+
+.ch-stats dd {
+  max-width: 21ch;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.cinema {
+  position: relative;
+  width: min(100%, 640px);
+}
+
+.cinema > i {
+  display: none;
+}
+
+.sky,
+.far,
+.ground,
+.rider,
+.miles,
+.hint {
+  display: none;
+}
+
+/* ---------- drawn sets ---------- */
+.bub {
+  fill: #1b1b22;
+  stroke: #4a4741;
+  stroke-width: 2;
+}
+
+.scribble {
+  stroke: #6b675f;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.real .bub {
+  fill: #2a1f0e;
+  stroke: var(--amber);
+}
+
+.hand {
+  fill: var(--amber-2);
+  font: italic 400 23px var(--serif);
+}
+
+.kds {
+  fill: #e8e2d6;
+  font: 700 12px var(--mono);
+}
+
+.sign {
+  fill: #8d877d;
+  font: 700 10.5px var(--mono);
+  letter-spacing: 0.1em;
+}
+
+.awning {
+  fill: #2a2830;
+  stroke: #6b675f;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.window {
+  fill: #0e0e13;
+  stroke: #4a4741;
+  stroke-width: 2;
+}
+
+.goods {
+  fill: none;
+  stroke: #57534c;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ticket .line {
+  stroke: #8d877d;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.tick-ring {
+  fill: none;
+  stroke: #57534c;
+  stroke-width: 2;
+}
+
+.tick {
+  fill: none;
+  stroke: #0c2018;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.state {
+  fill: #4a3218;
+}
+
+.led {
+  fill: var(--mint);
+}
+
+.bump rect {
+  fill: var(--mint);
+}
+
+.bump path {
+  fill: none;
+  stroke: #0c2018;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slip {
+  fill: var(--mint);
+}
+
+.wire {
+  fill: none;
+  stroke: rgba(255, 180, 84, 0.65);
+  stroke-width: 2.4;
+  stroke-dasharray: 5 7;
+}
+
+.bead {
+  display: none;
+}
+
+.bead rect {
+  fill: var(--amber);
+}
+
+.bulb {
+  fill: #ffd98a;
+  filter: drop-shadow(0 0 7px rgba(255, 200, 110, 0.9));
+}
+
+.coals {
+  fill: #ff7438;
+}
+
+/* ==========================================================================
+   On stage
+   ========================================================================== */
+.riding .story {
+  position: relative;
+}
+
+.riding .stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  margin-top: calc(var(--header) * -1);
+  overflow: hidden;
+  background: #08080c;
+}
+
+.riding .story-header {
+  background: linear-gradient(rgba(8, 8, 12, 0.72), transparent);
+  border-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.riding .site-footer {
+  z-index: 2;
+}
+
+.riding .sky,
+.riding .far,
+.riding .ground,
+.riding .rider,
+.riding .miles,
+.riding .hint {
+  display: block;
+}
+
+.riding .sky,
+.riding .sky > i,
+.riding .stars {
+  position: absolute;
+  inset: 0;
+}
+
+.sky > i {
+  opacity: 0;
+  background: linear-gradient(180deg, var(--a) 0%, var(--b1) 58%, var(--c) 100%);
+}
+
+.sky-0 { --a: #07070b; --b1: #0d0c14; --c: #1d1620; }
+.sky-1 { --a: #060810; --b1: #0c1322; --c: #1b2942; }
+.sky-2 { --a: #080812; --b1: #15122a; --c: #35284e; }
+.sky-3 { --a: #0b0912; --b1: #221629; --c: #64374a; }
+.sky-4 { --a: #0f0a0c; --b1: #2c180f; --c: #8a4a1d; }
+.sky-5 { --a: #0d0b0b; --b1: #271c0f; --c: #8b6222; }
+.sky-6 { --a: #070610; --b1: #130d26; --c: #3c1f58; }
+.sky-7 { --a: #07080f; --b1: #0f1427; --c: #243a5e; }
+.sky-8 { --a: #080a0c; --b1: #101a1b; --c: #21403a; }
+.sky-9 { --a: #0c0a0b; --b1: #2b1b10; --c: #a0621f; }
+
+.stars {
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 42%, #cfd8ff, transparent),
+    radial-gradient(1.4px 1.4px at 41% 11%, #fff, transparent), radial-gradient(1px 1px at 57% 33%, #ffe9c9, transparent),
+    radial-gradient(1.2px 1.2px at 68% 16%, #fff, transparent), radial-gradient(1px 1px at 79% 38%, #dfe6ff, transparent),
+    radial-gradient(1.3px 1.3px at 88% 9%, #fff, transparent), radial-gradient(1px 1px at 95% 29%, #fff, transparent),
+    radial-gradient(1px 1px at 6% 47%, #fff, transparent), radial-gradient(1px 1px at 49% 52%, #cfd8ff, transparent);
+  background-size: 620px 520px;
+}
+
+.sun {
+  position: absolute;
+  left: -260px;
+  top: -260px;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.9) 0 10%, rgba(255, 180, 84, 0.42) 12%, rgba(255, 150, 70, 0.14) 45%, transparent);
+}
+
+.moon {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: inset 11px -7px 0 0 #f6ecd4;
+  filter: drop-shadow(0 0 16px rgba(246, 236, 212, 0.5));
+}
+
+.far {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--floor) - 4px);
+  will-change: transform;
+}
+
+.far svg {
+  display: block;
+}
+
+.city {
+  fill: rgba(6, 6, 10, 0.62);
+}
+
+.windows {
+  fill: rgba(255, 208, 130, 0.4);
+}
+
+.ride-track {
+  will-change: transform;
+}
+
+.riding .ride-track {
+  position: absolute;
+  inset: 0;
+}
+
+.riding .ch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+}
+
+.riding .ch-copy {
+  position: absolute;
+  z-index: 2;
+  left: max(6vw, calc((100vw - 1320px) / 2));
+  top: clamp(104px, 17vh, 190px);
+  width: min(41vw, 590px);
+}
+
+.riding .ch-start .ch-copy {
+  width: min(62vw, 960px);
+}
+
+@media (min-width: 861px) {
+  .riding #y2023 .ch-copy {
+    width: min(39vw, 560px);
+  }
+
+  .riding #y2023 .ch-set {
+    right: max(3vw, calc((100vw - 1420px) / 2));
+  }
+}
+
+.riding .ch-start .ch-copy > .lead {
+  max-width: 46ch;
+}
+
+.riding .ch-set {
+  position: absolute;
+  right: max(5vw, calc((100vw - 1360px) / 2));
+  bottom: calc(var(--floor) - 1px);
+  margin: 0;
+}
+
+.riding .set {
+  width: auto;
+  max-width: none;
+  height: min(58vh, 500px);
+  max-height: calc(100svh - var(--floor) - 110px);
+}
+
+.riding .set-street { height: min(46vh, 410px); }
+.riding .set-platform { height: min(47vh, 410px); }
+
+/* dithers the big dark gradients */
+.riding .grain {
+  z-index: 45;
+  opacity: 0.045;
+}
+
+.riding .set-mail { height: min(34vh, 300px); }
+.riding .set-home { height: min(48vh, 420px); }
+
+.riding .ch-year {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: calc(var(--floor) + 6px);
+  font-size: min(34vh, 21vw, 340px);
+  line-height: 0.76;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+  color: transparent;
+  /* the year fills with colour as he rides past it */
+  background: linear-gradient(90deg, #ffb454 calc(var(--fill, 0) * 1%), transparent calc(var(--fill, 0) * 1% + 0.1%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 1.5px rgba(255, 180, 84, 0.42);
+  transform: translateX(-50%);
+}
+
+.riding .ch-year.long {
+  font-size: min(20vh, 13vw, 200px);
+}
+
+/* copy arrives with him */
+.riding .ch .wi {
+  transform: translateY(118%);
+  transition: transform 820ms var(--ease-out);
+  transition-delay: calc(var(--w, 0) * 34ms);
+}
+
+.riding .ch-copy > :not(h1, h2) {
+  opacity: 0;
+  translate: 0 16px;
+  transition: opacity 620ms var(--ease-out) 180ms, translate 760ms var(--ease-out) 180ms;
+}
+
+.riding .ch-copy > :nth-child(n + 3):not(h1, h2) { transition-delay: 270ms; }
+.riding .ch-copy > :nth-child(n + 4):not(h1, h2) { transition-delay: 350ms; }
+
+.riding .ch.is-on .wi {
+  transform: none;
+}
+
+.riding .ch.is-on .ch-copy > * {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.riding .ch:not(.is-on) .ch-copy {
+  pointer-events: none;
+}
+
+/* ---------- things that move with the scene, --b goes 0 to 1 ---------- */
+.riding .pop {
+  --k: clamp(0, (var(--b, 0) - var(--at)) * 9, 1);
+  opacity: var(--k);
+  transform: translateY(calc((1 - var(--k)) * 16px));
+}
+
+.riding .noise {
+  --fade: clamp(0, (var(--b, 0) - 0.44) * 6, 0.72);
+  opacity: calc(var(--k) - var(--fade));
+}
+
+.riding .ring {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ring 1.5s linear infinite;
+}
+
+@keyframes ring {
+  0%, 36%, 100% { transform: none; }
+  6%, 18%, 30% { transform: rotate(-3.5deg) translateY(-3px); }
+  12%, 24% { transform: rotate(3.5deg) translateY(-3px); }
+}
+
+.riding .ticket {
+  --k: clamp(0, (var(--b, 0) - var(--at)) * 12, 1);
+}
+
+.riding .tick-ring {
+  fill: color-mix(in srgb, var(--mint) calc(var(--k) * 100%), transparent);
+  stroke: color-mix(in srgb, var(--mint) calc(var(--k) * 100%), #57534c);
+}
+
+.riding .tick {
+  opacity: var(--k);
+}
+
+.riding .ticket .line {
+  opacity: calc(1 - var(--k) * 0.6);
+}
+
+.riding .state {
+  fill: color-mix(in srgb, #24533f calc(var(--k) * 100%), #6b4517);
+}
+
+.riding .led {
+  animation: blink 900ms steps(2, jump-none) infinite alternate;
+}
+
+.riding .steam {
+  stroke-dasharray: 26 40;
+  animation: steam 3s linear infinite;
+}
+
+@keyframes steam {
+  to { stroke-dashoffset: -66; }
+}
+
+.riding .shop {
+  --k: clamp(0, (var(--b, 0) - var(--at)) * 12, 1);
+}
+
+.riding .shop .window {
+  fill: color-mix(in srgb, #5a3d14 calc(var(--k) * 100%), #0e0e13);
+  stroke: color-mix(in srgb, var(--amber) calc(var(--k) * 100%), #4a4741);
+}
+
+.riding .shop .goods {
+  stroke: color-mix(in srgb, #ffe2ae calc(var(--k) * 100%), #57534c);
+}
+
+.riding .shop .sign {
+  fill: color-mix(in srgb, var(--amber-2) calc(var(--k) * 100%), #8d877d);
+}
+
+.riding .shop .awning {
+  fill: color-mix(in srgb, #7a4d1a calc(var(--k) * 100%), #2a2830);
+}
+
+/* the lesson from the kitchen: bigger targets, less noise */
+.riding .bump {
+  transform: scale(calc(0.3 + 0.7 * clamp(0, (var(--b, 0) - 0.4) * 3, 1)));
+}
+
+.riding .clutter {
+  opacity: calc(1 - clamp(0, (var(--b, 0) - 0.4) * 3, 1));
+}
+
+.riding .heat {
+  animation: heat 4s ease-in-out infinite alternate;
+}
+
+@keyframes heat {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+.riding .is-on .wire {
+  animation: wire 900ms linear infinite;
+}
+
+@keyframes wire {
+  to { stroke-dashoffset: -12; }
+}
+
+.riding .bead {
+  display: block;
+  offset-path: path("M106 270C170 270 170 180 250 180");
+  offset-rotate: 0deg;
+  opacity: 0;
+}
+
+.riding .is-on .bead {
+  animation: bead-run 1.5s ease-in-out infinite;
+}
+
+.riding .bead.two {
+  offset-path: path("M390 180C450 180 440 150 500 150");
+  animation-delay: 1.5s !important;
+}
+
+.riding .bead.three {
+  offset-path: path("M390 200C450 200 440 290 500 290");
+  animation-delay: 1.5s !important;
+}
+
+@keyframes bead-run {
+  0% { offset-distance: 0%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+.riding .bulb {
+  opacity: calc(0.25 + 0.75 * clamp(0, (var(--b, 0) - var(--at)) * 14, 1));
+}
+
+.riding .coals {
+  animation: heat 1.3s ease-in-out infinite alternate;
+}
+
+.riding .flag {
+  transform-origin: 214px 150px;
+  transform: rotate(90deg);
+  transition: transform 700ms var(--spring) 900ms;
+}
+
+.riding .mail-sent .flag {
+  transform: none;
+}
+
+.riding .letter {
+  opacity: 0;
+  transform: translateX(-60px);
+  transition: opacity 260ms var(--ease) 860ms, transform 420ms var(--ease-out) 860ms;
+}
+
+.riding .mail-sent .letter {
+  opacity: 1;
+  transform: none;
+}
+
+/* drive-in cinema for the products */
+.riding .cinema {
+  width: min(47vw, 690px, calc((100svh - var(--floor) - 250px) * 1.6));
+  padding-bottom: 74px;
+}
+
+.riding .cinema > i {
+  position: absolute;
+  bottom: 0;
+  display: block;
+  width: 10px;
+  height: 78px;
+  border: 2px solid #6b675f;
+  border-bottom: 0;
+  background: #15151b;
+}
+
+.riding .cinema > i:nth-of-type(1) { left: 16%; }
+.riding .cinema > i:nth-of-type(2) { right: 16%; }
+
+.cinema .shelf-media {
+  border-width: 2px;
+  border-color: #8d877d;
+}
+
+[data-product="clipvault"] { --glow: rgba(72, 214, 174, 0.5); }
+[data-product="showtracker"] { --glow: rgba(255, 123, 114, 0.45); }
+[data-product="nestor"] { --glow: rgba(155, 180, 220, 0.5); }
+
+/* ---------- road, lamps, rider ---------- */
+.riding .ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.soil {
+  fill: #08080b;
+}
+
+.road-done,
+.road-ahead {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.road-done {
+  stroke: var(--amber);
+}
+
+.road-ahead {
+  stroke: #3b3834;
+}
+
+.riding .ch {
+  z-index: 1;
+}
+
+.lamp {
+  position: absolute;
+  z-index: 0;
+  left: -1.5px;
+  top: 0;
+  width: 3px;
+  height: 0;
+}
+
+.lamp::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  height: min(17vh, 150px);
+  background: linear-gradient(#6b675f, #35322e);
+}
+
+.lamp::after {
+  content: "";
+  position: absolute;
+  bottom: min(17vh, 150px);
+  left: -6px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #35322e;
+  transition: background 400ms var(--ease), box-shadow 400ms var(--ease);
+}
+
+.lamp.lit::after {
+  background: #ffe2ae;
+  box-shadow: 0 0 0 6px rgba(255, 200, 110, 0.16), 0 0 44px 14px rgba(255, 180, 84, 0.34);
+}
+
+.riding .rider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.rider.ready {
+  opacity: 1;
+  transition: opacity 500ms var(--ease);
+}
+
+.rider > * {
+  position: absolute;
+}
+
+.rider-body {
+  left: -58px;
+  bottom: -2px;
+  width: 116px;
+  height: 100px;
+  transform-origin: 50% calc(100% - 2px);
+}
+
+.rider-body i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 700% 500%;
+}
+
+.rider-board {
+  left: -28px;
+  top: -16px;
+  width: 56px;
+  height: 17px;
+  transform-origin: 50% 40%;
+}
+
+.rider-shadow {
+  left: -26px;
+  top: -4px;
+  width: 52px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent);
+}
+
+.rider-say {
+  bottom: 80px;
+  left: 14px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px 12px 12px 3px;
+  background: #1b1b20;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  scale: 0.86;
+  transform-origin: 0 100%;
+  transition: opacity 200ms var(--ease), scale 420ms var(--spring);
+}
+
+.rider-say.on {
+  opacity: 1;
+  scale: 1;
+}
+
+.rider-fx > * {
+  position: absolute;
+}
+
+.dust {
+  width: 9px;
+  height: 9px;
+  margin: -5px;
+  border-radius: 50%;
+  background: rgba(194, 189, 180, 0.6);
+}
+
+.bit {
+  width: 7px;
+  height: 4px;
+  border-radius: 1.5px;
+}
+
+.glyph {
+  color: var(--amber-2);
+  font-size: 13px;
+}
+
+.glyph.coral {
+  color: var(--coral);
+}
+
+.flash {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf0, #ffd26a 38%, transparent 72%);
+}
+
+.paper {
+  position: fixed;
+  z-index: 60;
+  width: 70px;
+  pointer-events: none;
+}
+
+/* ---------- the road map ---------- */
+.riding .miles {
+  position: absolute;
+  z-index: 5;
+  left: max(6vw, calc((100vw - 1320px) / 2));
+  right: max(5vw, calc((100vw - 1360px) / 2));
+  bottom: 26px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.miles-line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 5px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.miles-line i {
+  position: absolute;
+  inset: 0;
+  background: var(--amber);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.miles a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px;
+  justify-items: center;
+  gap: 9px;
+  width: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.miles a::before {
+  content: "";
+  position: absolute;
+  inset: -14px -16px -12px;
+}
+
+.miles-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #57534c;
+  border-radius: 50%;
+  background: #0b0b0f;
+  transition: background 240ms var(--ease), border-color 240ms var(--ease), scale 420ms var(--spring);
+}
+
+.miles-label {
+  white-space: nowrap;
+  transition: color 200ms var(--ease);
+}
+
+.miles .minor .miles-label {
+  display: none;
+}
+
+.miles .minor .miles-dot {
+  scale: 0.66;
+}
+
+.miles .past .miles-dot,
+.miles .on .miles-dot {
+  border-color: var(--amber);
+  background: var(--amber);
+}
+
+.miles .on .miles-dot {
+  scale: 1.35;
+  box-shadow: 0 0 18px rgba(255, 180, 84, 0.6);
+}
+
+.miles .on .miles-label,
+.miles a:hover .miles-label {
+  color: var(--ink);
+}
+
+.riding .hint {
+  position: absolute;
+  z-index: 5;
+  right: max(5vw, calc((100vw - 1360px) / 2));
+  top: calc(100% - var(--floor) - 210px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+  transition: opacity 400ms var(--ease);
+}
+
+.hint i {
+  width: 20px;
+  height: 32px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 12px;
+  background: radial-gradient(circle 2.5px, var(--amber) 90%, transparent) 50% 7px / 100% 8px no-repeat;
+  animation: wheel 1.8s var(--ease) infinite;
+}
+
+@keyframes wheel {
+  0% { background-position: 50% 6px; }
+  70%, 100% { background-position: 50% 19px; }
+}
+
+.hint.gone {
+  opacity: 0;
+}
+
+/* contact, on stage */
+.story-page .big-email {
+  margin-top: 26px;
+  padding: 0;
+  border: 0;
+}
+
+.story-page .big-email-text {
+  font-size: clamp(20px, 2.75vw, 42px);
+}
+
+/* ---------- case files ---------- */
+.case {
+  width: min(880px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100svh - 40px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: #0e0e12;
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.case::backdrop {
+  background: rgba(6, 6, 8, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.case[open] {
+  animation: film-in 420ms var(--ease-out);
+}
+
+.case-frame {
+  padding: clamp(22px, 4vw, 40px);
+}
+
+.case-close {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  float: right;
+  background: #17171c;
+}
+
+.case .spread-title {
+  margin-top: 16px;
+}
+
+.case .spread-summary {
+  max-width: 66ch;
+  margin-top: 14px;
+}
+
+.case .diagram-frame {
+  margin-top: 26px;
+}
+
+.case .list,
+.case .stack {
+  margin-top: 26px;
+}
+
+/* ==========================================================================
+   Phones: words on top, the set below, he rides at the bottom
+   ========================================================================== */
+@media (max-width: 860px) {
+  .story-header .avail,
+  .story-facts span {
+    display: none;
+  }
+
+  .story-facts {
+    text-transform: capitalize;
+  }
+
+  .riding .ch-copy,
+  .riding .ch-start .ch-copy {
+    left: 20px;
+    right: 20px;
+    top: calc(var(--header) + 14px);
+    width: auto;
+  }
+
+  .riding .ch h1 {
+    font-size: clamp(38px, 11.4vw, 60px);
+  }
+
+  .riding .ch h2 {
+    font-size: clamp(28px, 8.3vw, 46px);
+  }
+
+  .riding .ch-copy > p:not(.kicker, .stack, .ch-app) {
+    margin-top: 12px;
+    font-size: 15.5px;
+    line-height: 1.52;
+  }
+
+  .riding .ch-copy > .lead {
+    font-size: 16.5px !important;
+  }
+
+  .riding .ch-copy .kicker {
+    margin-bottom: 14px;
+  }
+
+  .riding .ch-copy .actions {
+    gap: 8px 10px;
+    margin-top: 18px;
+  }
+
+  .riding .ch-copy .cases {
+    flex-wrap: nowrap;
+    margin-inline: -20px;
+    padding-inline: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .riding .ch-product .stack {
+    display: none;
+  }
+
+  .ch-app {
+    margin-bottom: 12px;
+  }
+
+  .ch-stats {
+    grid-template-columns: 0.8fr 1.3fr 1fr;
+    justify-content: stretch;
+    gap: 14px;
+    margin-top: 18px;
+  }
+
+  .ch-stats dt {
+    font-size: clamp(18px, 5.2vw, 26px);
+  }
+
+  .ch-stats dd {
+    font-size: 11.5px;
+  }
+
+  #y2019 .ch-stats {
+    display: block;
+  }
+
+  .riding .ch-set {
+    right: 14px;
+    left: auto;
+  }
+
+  .riding .set {
+    width: auto;
+    height: auto;
+    max-width: 82vw;
+    max-height: min(40svh, 340px);
+  }
+
+  .riding .set-street {
+    max-width: 88vw;
+    max-height: 21svh;
+  }
+
+  .riding .set-platform {
+    max-height: 22svh;
+  }
+
+  .riding .set-mail {
+    max-height: 20svh;
+  }
+
+  .riding .set-kitchen {
+    max-height: 30svh;
+  }
+
+  .riding .cinema {
+    width: min(74vw, calc(30svh * 1.6));
+    padding-bottom: 40px;
+  }
+
+  .riding .cinema > i {
+    height: 44px;
+  }
+
+  .riding .miles {
+    left: 22px;
+    right: 22px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .miles-label {
+    display: none;
+  }
+
+  .miles .on .miles-label {
+    display: block;
+  }
+
+  .miles a:first-of-type .miles-label {
+    justify-self: start;
+  }
+
+  .miles a:last-of-type .miles-label {
+    justify-self: end;
+  }
+
+  .riding .hint {
+    right: auto;
+    left: 50%;
+    top: calc(100% - var(--floor) + 14px);
+    translate: -50% 0;
+  }
+
+  .hint i {
+    display: none;
+  }
+
+  .hint:not(.gone) ~ .miles,
+  .stage:has(.hint:not(.gone)) .miles {
+    opacity: 0;
+  }
+
+  .riding .miles {
+    transition: opacity 400ms var(--ease);
+  }
+
+  .story-page .big-email-text {
+    font-size: clamp(17px, 5.9vw, 34px);
+  }
+
+  #contact .actions .btn {
+    padding: 11px 14px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 640px) {
+  .riding .ch-set {
+    opacity: 0.35;
+  }
+}
+
+/* short laptop windows */
+@media (min-width: 861px) and (max-height: 760px) {
+  .riding .ch-copy {
+    top: 92px;
+  }
+
+  .riding .ch h1 {
+    font-size: clamp(40px, 5.2vw, 76px);
+  }
+
+  .riding .ch h2 {
+    font-size: clamp(32px, 3.7vw, 52px);
+  }
+
+  .riding .ch-copy > p:not(.kicker, .stack, .ch-app) {
+    margin-top: 14px;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  .riding .ch-copy .actions {
+    margin-top: 18px;
+  }
+
+  .ch-stats {
+    margin-top: 18px;
+  }
+}
