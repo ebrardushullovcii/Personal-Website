@@ -135,7 +135,7 @@ export function render({ version }) {
   <body class="story-page">
     <div id="top" class="top-anchor" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
-    <a class="skip-link" href="/facts/">Skip to the plain version</a>
+    <nav aria-label="Shortcut"><a class="skip-link" href="/facts/">Skip to the plain version</a></nav>
     <header class="site-header story-header">
       <div class="wrap header-inner">
         <a class="brand" href="#top" aria-label="${escapeHtml(profile.name)}, back to the start"><span class="brand-first">${escapeHtml(profile.firstName)}</span> <span class="brand-last">${escapeHtml(profile.lastName)}</span></a>
@@ -164,7 +164,7 @@ export function render({ version }) {
         </div>
         <svg class="ground" aria-hidden="true"><path class="soil" /><path class="road-ahead" /><path class="road-done" /></svg>
         <div class="rider" aria-hidden="true"><span class="rider-shadow"></span><svg class="rider-board" viewBox="0 0 56 17"><rect x="3" y="4" width="50" height="5" rx="2.500" fill="#463222" stroke="#ffb454" stroke-width="1.300"/><path d="M12 6.500H44" stroke="#ffcd85" opacity=".7"/><circle cx="14" cy="12.600" r="3.200" fill="#f2efe9" stroke="#221e1a"/><circle cx="42" cy="12.600" r="3.200" fill="#f2efe9" stroke="#221e1a"/></svg><span class="rider-body"><i></i></span><span class="rider-fx"></span><span class="rider-say"></span></div>
-        <nav class="miles" aria-label="Chapters"><span class="miles-line" aria-hidden="true"><i></i></span>${chapters.map((ch) => `<a href="#${ch.id}"${ch.minor ? ' class="minor"' : ""}><span class="miles-dot" aria-hidden="true"></span><span class="miles-label">${escapeHtml(ch.label)}</span></a>`).join("")}</nav>
+        <nav class="miles" aria-label="Chapters"><span class="miles-line" aria-hidden="true"><i></i></span>${chapters.map((ch) => `<a href="#${ch.id}"${ch.minor ? ' class="minor"' : ""} aria-label="${escapeHtml(ch.label)}"><span class="miles-dot" aria-hidden="true"></span><span class="miles-label" aria-hidden="true">${escapeHtml(ch.label)}</span></a>`).join("")}</nav>
         <p class="hint mono" aria-hidden="true"><i></i>Scroll to ride along</p>
       </div>
     </main>

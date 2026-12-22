@@ -9,16 +9,25 @@
 }
 
 /* the header hangs on the same two edges as the chapters */
-.story-header .wrap {
+.story-page .wrap {
   width: auto;
-  margin-left: max(6vw, calc((100vw - 1320px) / 2));
-  margin-right: max(5vw, calc((100vw - 1360px) / 2));
+  max-width: none;
+  margin-inline: max(20px, calc((100vw - 1080px) / 2));
 }
 
-@media (max-width: 860px) {
-  .story-header .wrap {
-    margin-inline: 20px;
+@media (min-width: 861px) {
+  .riding .story-page .wrap {
+    margin-left: max(6vw, calc((100vw - 1320px) / 2));
+    margin-right: max(5vw, calc((100vw - 1360px) / 2));
   }
+}
+
+.story-page .footer-inner .textlink .icon-arrow {
+  transform: none;
+}
+
+.story-page .footer-inner .textlink:hover .icon-arrow {
+  transform: translateX(3px);
 }
 
 @media (max-width: 350px) {
@@ -51,7 +60,7 @@
 
 .ch {
   position: relative;
-  padding: 72px max(24px, calc((100vw - 1080px) / 2));
+  padding: 72px max(20px, calc((100vw - 1080px) / 2));
   border-bottom: 1px solid var(--line);
 }
 
@@ -145,7 +154,7 @@
   right: 0;
 }
 
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 640px) and (orientation: landscape) {
   .ch {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -161,10 +170,17 @@
   }
 
   .ch-year {
-    grid-column: 1 / -1;
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+
+  .ch-copy {
+    grid-area: 2 / 1;
+    align-self: start;
   }
 
   .ch-set {
+    grid-area: 1 / 2 / 3 / 3;
     margin-top: 0;
   }
 
@@ -1408,7 +1424,7 @@
 }
 
 /* Tablets held upright */
-.tablet .story-header .wrap {
+.tablet .story-page .wrap {
   margin-inline: 44px;
 }
 
