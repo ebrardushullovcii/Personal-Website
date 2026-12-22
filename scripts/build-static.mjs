@@ -36,7 +36,7 @@ const pages = [];
 const indexHtml = keepTogether(renderStory({ version }));
 write("facts/index.html", keepTogether(renderIndex({ version, cssHref: "/styles.css" })));
 write("story.css", readFileSync(join(root, "designs/story/story.css"), "utf8"));
-write("story.js", ["world", "exhibits", "ride"].map((part) => readFileSync(join(root, `designs/story/client/${part}.js`), "utf8")).join("\n"));
+write("story.js", ["world", "exhibits", "ace", "ride"].map((part) => readFileSync(join(root, `designs/story/client/${part}.js`), "utf8")).join("\n"));
 writeFileSync(join(root, "index.html"), indexHtml.replaceAll("\r\n", "\n").replace(/^[ \t]+$/gm, ""));
 write("index.html", indexHtml);
 write("styles.css", readFileSync(join(root, "styles.css"), "utf8"));

@@ -213,7 +213,7 @@ export function render({ version }) {
         </div>
       </div>
     </header>
-    <main id="main" class="story" data-story style="--sheet:url('${companionPicture("ride-sheet")}');${masks}">
+    <main id="main" class="story" data-story style="--sheet:url('${companionPicture("ride-sheet")}');--acts:url('${companionPicture("ride-acts")}');${masks}">
       <div class="stage">
         <div class="dawn" aria-hidden="true"></div>
         <canvas class="world" data-world aria-hidden="true"></canvas>

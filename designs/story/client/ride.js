@@ -121,12 +121,15 @@
   });
 
   /* ---------- him: at the window, on the scooter, at the wheel ---------- */
-  const SHEET = ["typing-a", "typing-b", "wave", "look-right", "popcorn-watch", "popcorn-munch", "inspect", "scoot-a", "scoot-b", "drive-a"];
+  // Two sheets of pictures: what the journey needs, and what he does when he gets off. The second is only fetched on the way there.
+  const SHEETS = [["typing-a", "typing-b", "wave", "look-right", "scoot-a", "scoot-b", "drive-a"], ["popcorn-watch", "popcorn-munch", "inspect", "blaster-aim", "blaster-fire", "launch", "land", "recover"]];
   const dress = (el, name) => {
     if (el.pose === name) return;
     el.pose = name;
-    const i = SHEET.indexOf(name);
-    el.style.backgroundPosition = `${((i % 5) / 4) * 100}% ${Math.floor(i / 5) * 100}%`;
+    const second = SHEETS[1].includes(name);
+    const i = SHEETS[second ? 1 : 0].indexOf(name);
+    el.classList.toggle("acting", second);
+    el.style.backgroundPosition = `${((i % 4) / 3) * 100}% ${Math.floor(i / 4) * 100}%`;
     el.dataset.pose = name;
   };
   dress($(".rider"), "scoot-a");
@@ -136,8 +139,10 @@
   const working = (now) => { const beat = now % 7400; return beat < 4300 ? (Math.floor(now / 260) % 2 ? "typing-a" : "typing-b") : beat < 5600 ? "typing-a" : Math.floor(now / 300) % 2 ? "typing-a" : "typing-b"; };
   const acting = (now, i, t) => (now < greetUntil ? "wave" : t > 0.3 && t < 0.62 && talks[i].via === "desert" ? "look-right" : working(now));
   // At the stops for his own things he gets off, or out, and does what the stop is about.
+  // On a phone the screen is not there yet while his words are, so until then he works.
+  const ace = createAce({ act, him: acts, view: $("#clipvault .shelf-view"), clip: $("#clipvault .shelf-loop"), scale: () => size });
   const ACTS = {
-    clipvault: working,
+    clipvault: (now) => (turns && !stops[active].turned ? working(now) : ace.play(now)),
     showtracker: (now) => (now % 4600 > 3300 ? "popcorn-munch" : "popcorn-watch"),
     nestor: () => "inspect",
   };
@@ -254,7 +259,7 @@
     HOME = phone ? W * 0.1 : Math.max(W * 0.36, 478 * size - 70);
     // Middle of the scooter: riding, at a stop, and where he leaves it. Front of the car: waiting, and on the road.
     ROLL = W * (phone ? 0.52 : 0.4);
-    KERB = W * (phone ? 0.27 : 0.235);
+    KERB = W * (phone ? 0.56 : 0.235);
     HALT = phone ? 34 : W * 0.15;
     WAITS = HALT + (phone ? 552 : 600) * size;
     DRIVE = phone ? W * 0.5 + 248 * size : W * 0.6;
@@ -404,8 +409,10 @@
 
   // The film at Nordri tells a story, so it begins when somebody is there to see it.
   const rewind = (stop) => { const film = $(".n-screen video", stop); if (film && film.currentTime > 0.6) film.currentTime = 0; };
+  let fetched = false;
   function enter(i) {
     active = i;
+    if (i >= LEAVES - 1 && !fetched) { fetched = true; new Image().src = getComputedStyle(story).getPropertyValue("--acts").replace(/^\s*url\(["']?|["']?\)\s*$/g, ""); }
     if (!turns) rewind(stops[i]);
     stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
     route.forEach((a, k) => {
@@ -539,7 +546,8 @@
         : t < stopsAt ? mix(mix(KERB, ROLL, smooth(t / (stopsAt * 0.4))), HALT, smooth((t - stopsAt * 0.45) / (stopsAt * 0.55)))
         : HALT - passed;
       front = x;
-      beside = x + 128 * size;
+      // On a phone the screen is above them, so he gets off on the side from where he can see it.
+      beside = phone ? W * 0.21 : x + 128 * size;
       const left = i === SWAPS && swap > 0.22;
       scoot.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.abs(Math.sin(cam * 0.013)) * -0.9 * sway).toFixed(2)}px,0) scale(${size})`;
       if (moved && !left) scootWheels.forEach((wheel) => { wheel.style.transform = `rotate(${((((cam + x) / (14.4 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
@@ -572,7 +580,7 @@
     if (act.bonnet !== bonnet) { act.bonnet = bonnet; act.classList.toggle("up", bonnet); }
     if (bonnet && stops[i].parked !== off) { stops[i].parked = off; stops[i].classList.toggle("parked", off); }
     if (off) dress(acts, ACTS[stops[i].id](now));
-    if (act.on !== off) { act.on = off; act.classList.toggle("on", off); }
+    if (act.on !== off) { act.on = off; act.classList.toggle("on", off); if (!off) setTimeout(() => { if (!act.on) ace.leave(); }, 200); }
     const inside = tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
     const sweeps = inside && aboard;
     if (stage.sweeps !== sweeps) { stage.sweeps = sweeps; stage.classList.toggle("underground", sweeps); }
