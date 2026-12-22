@@ -1509,6 +1509,10 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   padding-block: 22px;
 }
 
+.between:empty {
+  display: none;
+}
+
 .passing {
   display: inline-flex;
   gap: 9px;

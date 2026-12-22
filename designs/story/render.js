@@ -110,16 +110,17 @@ export const stops = [
   },
 ];
 
-/* What is said between two stops. len: how much scrolling it takes, far: how much country goes by (both in screens). */
+/* The way to the next stop. len: how much scrolling it takes, far: how much country goes by (both in screens),
+   text: what is said on the way. Most of the time, nothing. */
 export const between = [
   { len: 1.9, far: 3.6, text: "2016 to 2018: a sales desk, a help desk, project plans. Good years for learning how people work. *We’re not stopping there.*", passing: [["Sales desk", "2016"], ["Help desk", "2017"], ["Marketing", "2018"]] },
   { len: 1.8, far: 3.5, via: "desert", text: "In 2021 I crossed to the other side of the screen and ran customer experience and QA for Orderific. In Dubai I watched chefs use our kitchen displays. *The buttons were too small.*" },
-  { len: 1.05, far: 2.1, text: "Shipping that often needs a better way to *test*." },
-  { len: 1.05, far: 2.1, text: "And a shorter road from design to *code*." },
-  { len: 1.05, far: 2.1, text: "And models we run *ourselves*." },
+  { len: 1, far: 2 },
+  { len: 1, far: 2 },
+  { len: 1, far: 2 },
   { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "All that time, a second train on the upper line: *more than four years of .NET consulting for Infotech.*", dark: "After hours, I build things *I want to use*." },
-  { len: 2.5, far: 3, change: [0.36, 0.7, 0.45], text: "And something to *watch together*." },
-  { len: 1, far: 2, text: "One more, still on the *workbench*." },
+  { len: 2.5, far: 3, change: [0.36, 0.7, 0.45] },
+  { len: 1, far: 2 },
   { len: 1.7, far: 3.3, via: "alpsnight", text: "In August 2026 a new road opened. *This one runs to Switzerland.*" },
   { len: 1.6, far: 3.1, text: "That’s the trip so far. *The next stop hasn’t been built yet.*" },
 ];
@@ -131,7 +132,7 @@ const upperFacts = [["2022 to 2026", ".NET consultant"], ["End-of-day reports", 
 const still = (name) => `\n        <div class="still still-${name}" aria-hidden="true"></div>`;
 const STILLS = { 0: still("train"), 5: still("scooter"), 8: still("car") };
 
-const words = (text) => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
+const words = (text = "") => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
   const em = part.startsWith("<em>");
   return part.replace(/<\/?em>/g, "").split(/(\s+)/).filter(Boolean).map((token) => (/^\s+$/.test(token) ? " " : `<span${em ? ' class="em"' : ""}>${token}</span>`)).join("");
 }).join("");
