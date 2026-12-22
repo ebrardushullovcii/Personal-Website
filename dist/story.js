@@ -10,7 +10,7 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 
   const FRAG = `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast;
+uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast, uRoad, uRope;
 uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
 uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
@@ -152,7 +152,7 @@ vec3 scene(vec2 p){
       float white = smoothstep(.34, .9, g.a); if (white > 0.) { float patchy = fbm(vec2(x * .034, up * .06), 23); m = mix(m, mix(uLand, uHaze, .4), white * .8); m = mix(m, mix(uShade, uLit, .12) * .96, white * smoothstep(.4, .54, up / max(h, 1.) + (patchy - .5) * .8)); }
       col = mix(col, m, c); } }
   /* cable car */
-  { float d = .13, x = p.x + uCam * d, there = smoothstep(.8, .94, region(p.x, d).a);
+  { float d = .13, x = p.x + uRope, there = smoothstep(.8, .94, region(p.x, d).a);
     if (there > 0. && up < 300. * uS) {
       float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
       float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
@@ -177,11 +177,21 @@ vec3 scene(vec2 p){
   if (up < 46. * uS) { float d = .8, x = p.x + uCam * d, lies = frost(region(p.x, d)); float h = lies * uS * (9. + 24. * n1(x / (190. * uS), 84) + 5. * n1(x / (43. * uS), 85)); float c = smoothstep(-a, a, h - up) * step(.02, lies);
     col = mix(col, mix(uShade, uLit, .16 + .5 * smoothstep(13. * uS, 0., h - up)) * .9, c); }
 
-  /* mast and wires over the line */
-  { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
+  /* mast and wires, as long as there is a line to go with them */
+  if (p.x < uRoad) { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
     float arm = smoothstep(1.6, .6, abs(up - 184. * uS - (m) * .12)) * step(0., m) * step(m, 44.) * step(b, 14.);
     float u = m / w * 2.; float wire = smoothstep(1.15, .35, abs(up - 170. * uS)) * .75 + smoothstep(1.1, .3, abs(up - (182. + 16. * u * u) * uS)) * .6;
     col = mix(col, uLand * .5, max(pole, max(arm, wire * .8))); }
+  else {
+    /* reflector posts beside the road, and a rail where it crosses the valley */
+    float w = 250. * uS, m = mod(p.x + uCam, w) - .5 * w, b = v * .5, hw = 2.2 * uS;
+    float post = smoothstep(hw + b + a, hw + b * .2 - a, abs(m)) * smoothstep(29. * uS + a, 29. * uS - a, up + m * .5) * (hw / (hw + b * .8));
+    col = mix(col, mix(mix(uShade, uLit, .62), vec3(.045), step(17. * uS, up) * step(up, 24. * uS)), post);
+    col += vec3(1., .56, .2) * post * smoothstep(2. * uS, 1. * uS, abs(up - 20.5 * uS)) * smoothstep(1.4 * uS, .8 * uS, abs(m)) * (.35 + .7 * uNight);
+    if (p.x > uVia.x && p.x < uVia.y) {
+      float gp = smoothstep(1.4 * uS + b + a, 1.4 * uS + b * .2 - a, abs(mod(p.x + uCam, 52. * uS) - 26. * uS)) * step(up, 17. * uS) / (1. + b * .7), rail = smoothstep(3. * uS + a, 3. * uS - a, abs(up - 16. * uS));
+      col = mix(col, mix(uLand, uHaze, .55) * mix(.7, 1.25, smoothstep(13. * uS, 19. * uS, up)), max(gp * .9, rail)); col = mix(col, mix(uShade, uLit, .6), rail * smoothstep(17.4 * uS, 18.4 * uS, up)); }
+  }
 
   /* snow, only where it is alpine */
   if (uSnow > .01) { float f = 0.; for (int i = 0; i < 4; i++) { float z = i == 0 ? .56 : .3 + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
@@ -204,6 +214,7 @@ vec3 tunnel(vec2 p){
 
 /* seen: what the wet ground mirrors at this point */
 vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
+  bool road = p.x > uRoad;
   float dn = p.y - uTrack, x = p.x + uCam, v = min(abs(uVel), 90.);
   vec3 g;
   float lies = inside ? 0. : frost(region(p.x, 1.));
@@ -213,6 +224,14 @@ vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
   else {
     g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
     if (lies > 0.) { float soft = .6 * n2(vec2(x / (150. * uS), dn / (15. * uS)), 21) + .4 * n2(vec2(x / (46. * uS), dn / (7. * uS)), 22); g = mix(g, mix(uShade, uLit, .1 + .42 * soft + .5 * smoothstep(-13. * uS, 0., drop)) * mix(.7, .2, smoothstep(0., 92. * uS, dn - 16. * soft)), lies * .94); }
+    if (road) {
+      /* tarmac: a line along the edge, a broken one down the middle, snow where no wheel has been */
+      vec3 tar = mix(uLand * .8, uHaze * .44, .34 + .24 * n2(vec2(x / (210. * uS), dn / (8. * uS)), 40)) + seen * .1 * exp(-dn / (40. * uS));
+      float edge = smoothstep(1.4 * uS, .5 * uS, abs(dn - 8. * uS)), dash = smoothstep(1.7 * uS, .7 * uS, abs(dn - 35. * uS)) * mix(step(abs(fract(x / (124. * uS)) - .5), .27), .5, sat(v / 22.));
+      tar = mix(tar, mix(uHaze, vec3(.92, .92, .94), .55) * .82, max(edge * .5, dash * .62));
+      if (lies > 0.) { float heap = smoothstep(4.6 * uS, 1.4 * uS, dn - 2.6 * uS * n1(x / (21. * uS), 23)), packed = .55 * smoothstep(.5, .84, n2(vec2(x / (170. * uS), dn / (10. * uS)), 21)), verge = .85 * smoothstep(46. * uS, 70. * uS, dn + 15. * uS * n1(x / (70. * uS), 24)); tar = mix(tar, mix(uShade, uLit, .34) * .86, lies * max(heap, max(packed, verge))); }
+      g = tar * mix(1., .34, smoothstep(12. * uS, 112. * uS, dn));
+    }
   }
   if (drop > -1.) {
     /* there stone arches carry the line */
@@ -227,8 +246,9 @@ vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
     g = mix(g, arch, smoothstep(-1., 1., drop));
   }
   /* sleepers and the rail itself */
+  if (road) return g;
   float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.)) * (1. - .72 * lies);
-  g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
+  if (!inside) g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
   g = mix(g, mix(uHaze, uLow, .5) * .9 + .06, smoothstep(2.6, 1.6, dn));
   return g;
 }
@@ -360,7 +380,7 @@ void main(){
       if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
-      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uMast: s.mast, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
       for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);
@@ -725,7 +745,7 @@ const Exhibits = (() => {
   const root = document.documentElement;
   const stage = $(".stage");
   const stops = $$(".stop");
-  const talks = $$("[data-between]").map((el) => ({ el, words: $$("span", el), len: Number(el.dataset.len), far: Number(el.dataset.far), via: el.dataset.via, tunnel: el.dataset.tunnel?.split(",").map(Number), dark: $(`[data-dark="${el.dataset.between}"]`) }));
+  const talks = $$("[data-between]").map((el) => ({ el, words: $$("span", el), len: Number(el.dataset.len), far: Number(el.dataset.far), via: el.dataset.via, tunnel: el.dataset.tunnel?.split(",").map(Number), change: el.dataset.change?.split(",").map(Number), dark: $(`[data-dark="${el.dataset.between}"]`) }));
   const passes = $$("[data-pass]");
   const upper = $("[data-upper]");
   const upperTrain = $(".upper-train");
@@ -737,6 +757,15 @@ const Exhibits = (() => {
   const scene = $(".ex-bench");
   const seat = $("[data-seat] i");
   const sayEl = $("[data-say]");
+  const scoot = $("[data-scoot]");
+  const scootWheels = $$("[data-scoot] .roll");
+  const act = $("[data-act]");
+  const acts = act.firstElementChild;
+  const walker = $("[data-walker]");
+  const seal = $("[data-seal]");
+  const discs = $$("[data-seal] .disc");
+  const sealSnow = $(".seal-snow");
+  const charger = $("[data-charger]");
   const ledEl = document.querySelector("[data-led]");
   const route = $$(".route a");
   const routeFill = $("[data-route]");
@@ -791,37 +820,49 @@ const Exhibits = (() => {
     stop.style.setProperty("--shade", css(snow.shade));
   });
 
-  /* ---------- him, at the window ---------- */
-  const POSES = ["rest", "crouch", "launch", "tuck", "land", "wave", "sit-dangle", "look-left", "look-right", "look-down", "grab", "compress", "push", "recover", "recoil", "dodge", "swat", "kick", "ouch", "surprise", "release", "typing-a", "typing-b", "inspect", "blaster-aim", "blaster-fire", "popcorn-watch", "popcorn-munch", "sleep", "yuna-pet", "wings", "balloon", "balloon-pull", "balloon-arrive"];
-  let pose = "";
-  const strike = (name) => {
-    if (name === pose) return;
-    pose = name;
-    const i = POSES.indexOf(name);
-    seat.style.backgroundPosition = `${((i % 7) / 6) * 100}% ${(Math.floor(i / 7) / 4) * 100}%`;
-    seat.parentElement.dataset.pose = name;
+  /* ---------- him: at the window, on the scooter, at the wheel ---------- */
+  const SHEET = ["typing-a", "typing-b", "wave", "look-right", "popcorn-watch", "popcorn-munch", "inspect", "scoot-a", "scoot-b", "drive-a"];
+  const dress = (el, name) => {
+    if (el.pose === name) return;
+    el.pose = name;
+    const i = SHEET.indexOf(name);
+    el.style.backgroundPosition = `${((i % 5) / 4) * 100}% ${Math.floor(i / 5) * 100}%`;
+    el.dataset.pose = name;
   };
+  dress($(".rider"), "scoot-a");
+  dress($(".driver"), "drive-a");
+  dress(walker.firstElementChild, "look-right");
   // He works through the journey, with the pauses people have.
   const working = (now) => { const beat = now % 7400; return beat < 4300 ? (Math.floor(now / 260) % 2 ? "typing-a" : "typing-b") : beat < 5600 ? "typing-a" : Math.floor(now / 300) % 2 ? "typing-a" : "typing-b"; };
-  function acting(now, i, t, stay) {
-    if (now < greetUntil) return "wave";
-    if (!t && stops[i].id === "showtracker") return now % 4600 > 3300 ? "popcorn-munch" : "popcorn-watch";
-    if (t > 0.3 && t < 0.62 && (talks[i].via === "desert" || talks[i].via === "alpsnight")) return "look-right";
-    return working(now);
-  }
+  const acting = (now, i, t) => (now < greetUntil ? "wave" : t > 0.3 && t < 0.62 && talks[i].via === "desert" ? "look-right" : working(now));
+  // On the scooter he gets off at every stop, for the thing the stop is about.
+  const ACTS = {
+    clipvault: working,
+    showtracker: (now) => (now % 4600 > 3300 ? "popcorn-munch" : "popcorn-watch"),
+    nestor: () => "inspect",
+  };
 
   /* ---------- the line ---------- */
   const OPENING = 19680;
   const ENDING = 2780;
   let W = 0, H = 0, S = 1, T = 0, size = 1, phone = false, turns = false, density = 1;
-  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, REST;
+  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, REST, ROLL, KERB, HALT, WAITS, DRIVE, TOWER;
+  // He leaves the train in the tunnel, and the scooter where the car is waiting.
+  const LEAVES = talks.findIndex((talk) => talk.tunnel);
+  const SWAPS = talks.findIndex((talk) => talk.change);
   const probe = document.createElement("i");
   probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
   document.body.append(probe);
   // Pull away, cruise, brake: distance covered after a share t of the way.
   const RAMP = 0.24;
   const travelled = (t) => { const v = 1 / (1 - RAMP); return t < RAMP ? (v * t * t) / (2 * RAMP) : t > 1 - RAMP ? 1 - (v * (1 - t) ** 2) / (2 * RAMP) : v * (t - RAMP / 2); };
-  const whenTravelled = (d) => { let lo = 0; let hi = 1; for (let k = 0; k < 18; k += 1) { const m = (lo + hi) / 2; if (travelled(m) < d) lo = m; else hi = m; } return lo; };
+  // Between two stops, by share t of the scrolling. Where he changes vehicles there is a halt on the way: from, to, and how far along.
+  const way = (k, t) => {
+    if (!talks[k].change) return travelled(t);
+    const [from, to, at] = talks[k].change;
+    return t < from ? travelled(t / from) * at : t < to ? at : at + travelled((t - to) / (1 - to)) * (1 - at);
+  };
+  const when = (k, d) => { let lo = 0; let hi = 1; for (let n = 0; n < 18; n += 1) { const m = (lo + hi) / 2; if (way(k, m) < d) lo = m; else hi = m; } return lo; };
 
   function measure() {
     const rides = probe.offsetHeight >= 480;
@@ -865,17 +906,17 @@ const Exhibits = (() => {
     // When a stop's words have left and the next stop's have not arrived: that is when the line between them is read.
     windows = spans.map((span, i) => {
       const clear = phone ? 0.96 : 0.6;
-      return [whenTravelled(Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), talks[i].tunnel ? 0.5 : whenTravelled(1 - Math.min(0.42, (W * clear) / span.far))];
+      return [when(i, Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), talks[i].tunnel ? 0.5 : when(i, 1 - Math.min(0.42, (W * clear) / span.far))];
     });
-    const k = talks.findIndex((talk) => talk.tunnel);
-    tunnel = talks[k].tunnel.map((at) => cams[k] + travelled(at) * spans[k].far + CRUISE);
+    const k = LEAVES;
+    tunnel = talks[k].tunnel.map((at) => cams[k] + way(k, at) * spans[k].far + CRUISE);
     if (upper) {
-      const from = cams[k] + travelled(0.06) * spans[k].far;
-      upper.style.width = `${(travelled(0.5) - travelled(0.06)) * spans[k].far + W}px`;
+      const from = cams[k] + way(k, 0.06) * spans[k].far;
+      upper.style.width = `${(way(k, 0.5) - way(k, 0.06)) * spans[k].far + W}px`;
       upper.at = from;
       upper.k = k;
     }
-    passes.forEach((el) => { el.at = cams[el.dataset.pass] + travelled(Number(el.dataset.at)) * spans[el.dataset.pass].far + W * 0.62; });
+    passes.forEach((el) => { el.at = cams[el.dataset.pass] + way(el.dataset.pass, Number(el.dataset.at)) * spans[el.dataset.pass].far + W * 0.62; });
     // Taking turns on a phone: a miniature gets exactly the space between the line above it and the train below.
     $$(".exhibit:not(.ex-screen, .ex-bench)").forEach((el) => {
       el.style.transform = "";
@@ -890,10 +931,18 @@ const Exhibits = (() => {
     shows.forEach((el) => { el.style.opacity = ""; el.seen = 1; });
     // The scene at the end is as large as the platform beside the train allows.
     REST = W * 0.27;
+    // Middle of the scooter: riding, at a stop, and where he leaves it. Front of the car: waiting, and on the road.
+    ROLL = W * (phone ? 0.52 : 0.4);
+    KERB = W * (phone ? 0.27 : 0.235);
+    HALT = phone ? 34 : W * 0.15;
+    WAITS = HALT + (phone ? 552 : 600) * size;
+    DRIVE = phone ? W * 0.5 + 248 * size : W * 0.6;
     const room = phone ? W - REST - 26 : W - NOSE - 24 - parseFloat(getComputedStyle(shows[last]).right);
     const words = $(".copy", stops[last]);
-    const fits = phone ? Math.min(room / 318, (T - 27 * S - 18 - words.offsetTop - words.offsetHeight) / 166) : room > 540 ? room / 540 : (room - 198) / 342;
+    const fits = phone ? Math.min(room / 318, (T - 27 * S - 6 - words.offsetTop - words.offsetHeight) / 192) : room > 528 ? room / 528 : (room - 198) / 330;
     scene.style.setProperty("--u", clamp(Math.min(fits, phone ? 0.92 : S), 0.5, 1.5).toFixed(3));
+    // The towers of the cable car stand where the string of lights is tied, not behind the grill.
+    TOWER = phone ? -20 : W - parseFloat(getComputedStyle(shows[last]).right) - scene.offsetWidth - 12;
     plant();
     scatter();
     if (world) {
@@ -958,7 +1007,7 @@ const Exhibits = (() => {
 
   /* ---------- snowflakes between us and the train, and powder behind it ---------- */
   const rime = $(".rime");
-  const powder = $(".powder");
+  const powders = $$(".powder");
   let flakes = [];
   let roof = 0;
   const scatter = () => {
@@ -991,8 +1040,11 @@ const Exhibits = (() => {
       el.style.transform = `translate3d(${((((x % wide) + wide) % wide) - 40).toFixed(1)}px,${(T + 16 - tall + fallen).toFixed(1)}px,0) scaleX(${(1 + Math.min(60, Math.abs(speed)) / 13).toFixed(2)})`;
     });
     const thrown = inside ? 0 : clamp((Math.abs(speed) - 6) / 22, 0, 1) * roof;
-    if (thrown !== powder.thrown) { powder.thrown = thrown; powder.style.opacity = thrown.toFixed(2); powder.style.visibility = thrown ? "visible" : "hidden"; }
-    if (thrown) powder.firstChild.style.transform = `translate3d(${(-(((cam * 0.42) % 460) + 460) % 460).toFixed(1)}px,0,0)`;
+    powders.forEach((powder) => {
+      const amount = powder.parentElement.shown ? thrown : 0;
+      if (amount !== powder.amount) { powder.amount = amount; powder.style.opacity = amount.toFixed(2); powder.style.visibility = amount ? "visible" : "hidden"; }
+      if (amount) powder.firstChild.style.transform = `translate3d(${(-(((cam * 0.42) % 460) + 460) % 460).toFixed(1)}px,0,0)`;
+    });
   }
 
   /* ---------- exhibits ---------- */
@@ -1050,7 +1102,7 @@ const Exhibits = (() => {
     const at = locate(shown);
     const { i, t } = at;
     const next = Math.min(i + 1, last);
-    cam = t ? cams[i] + travelled(t) * spans[i].far : cams[i];
+    cam = t ? cams[i] + way(i, t) * spans[i].far : cams[i];
     const intro = arriving ? clamp((now - arriving) / 2600, 0, 1) : 1;
     const glide = (1 - (1 - (1 - intro) ** 3)) * (W * 0.5 + 900 * size);
     // Jumping to another stop is not travelling: no blur, no spinning wheels.
@@ -1113,23 +1165,79 @@ const Exhibits = (() => {
       }
     });
 
-    /* the train */
     const pull = smooth(t / 0.3) * smooth((1 - t) / 0.3);
-    // On a phone the train fills the screen, except at the end: there it leaves room for the platform.
-    const halt = phone ? mix(i === last ? REST : NOSE, next === last ? REST : NOSE, smooth((t - 0.5) / 0.5)) : NOSE;
-    const nose = mix(halt, CRUISE, pull) - glide;
     const sway = Math.min(1, Math.abs(speed) / 26);
-    train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
-    if (moved) {
-      const roll = `rotate(${((((cam - glide) / (15 * size)) * 57.3) % 360).toFixed(1)}deg)`;
-      wheels.forEach((wheel) => { wheel.style.transform = roll; });
+    const aboard = i < LEAVES || (i === LEAVES && t < 0.745);
+    const riding = i === LEAVES ? t > 0.63 : i > LEAVES && i <= SWAPS;
+    const driving = i >= SWAPS && (i > SWAPS || t > 0.1);
+    // The change of vehicle, as a share of the halt: he walks round the car and gets in on the far side.
+    const [stopsAt, goesAt, halfway] = talks[SWAPS].change;
+    const swap = i < SWAPS ? 0 : i > SWAPS ? 1 : clamp((t - stopsAt) / (goesAt - stopsAt), 0, 1);
+    const passed = cam - (cams[SWAPS] + halfway * spans[SWAPS].far);
+    seen(train, aboard);
+    seen(scoot, riding);
+    seen(seal, driving);
+    seen(charger, driving && i === SWAPS);
+    let front = NOSE;
+
+    /* the train */
+    if (aboard) {
+      // In the tunnel he gets up, and the train goes on without him.
+      const gone = i === LEAVES ? clamp((t - 0.6) / 0.14, 0, 1) : 0;
+      front = mix(NOSE, CRUISE, pull) - glide;
+      const nose = front + gone * gone * (W - CRUISE + 2076 * size + 160);
+      train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
+      if (moved) {
+        const roll = `rotate(${((((cam - glide + gone * gone * 3000) / (15 * size)) * 57.3) % 360).toFixed(1)}deg)`;
+        wheels.forEach((wheel) => { wheel.style.transform = roll; });
+      }
+      dress(seat, acting(now, i, t));
+      const up = i === LEAVES ? smooth((t - 0.572) / 0.026) : 0;
+      if (seat.up !== up) { seat.up = up; seat.style.transform = up ? `translate(${(-190 * up).toFixed(1)}px,${(-9 * Math.sin(up * 9.4) ** 2).toFixed(1)}px)` : ""; }
     }
-    strike(acting(now, i, t, at.stay));
-    const home = here === last && t === 0;
-    if (train.home !== home) { train.home = home; train.classList.toggle("home", home); seat.style.opacity = home ? "0" : "1"; }
-    const inside = tunnel[0] - cam < nose && tunnel[1] - cam > nose - 700 * size;
-    if (train.inside !== inside) { train.inside = inside; stage.classList.toggle("underground", inside); }
-    if (inside) sweep.style.transform = `translate3d(${(-cam % 420).toFixed(1)}px,0,0)`;
+
+    /* the scooter */
+    let off = false;
+    if (riding) {
+      const arrive = clamp((t - 0.63) / 0.11, 0, 1);
+      const x = i === LEAVES ? mix(mix(-170 * size, ROLL, 1 - (1 - arrive) ** 3), KERB, smooth((t - 0.86) / 0.14))
+        : i < SWAPS ? mix(KERB, ROLL, pull)
+        : t < stopsAt ? mix(mix(KERB, ROLL, smooth(t / (stopsAt * 0.4))), HALT, smooth((t - stopsAt * 0.45) / (stopsAt * 0.55)))
+        : HALT - passed;
+      front = x;
+      stood = t || i === LEAVES ? 0 : stood || now;
+      off = Boolean(stood && now - stood > 260 && ACTS[stops[i].id]);
+      const left = i === SWAPS && swap > 0.22;
+      scoot.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.abs(Math.sin(cam * 0.013)) * -0.9 * sway).toFixed(2)}px,0) scale(${size})`;
+      if (moved && !left) scootWheels.forEach((wheel) => { wheel.style.transform = `rotate(${((((cam + x) / (14.4 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
+      if (scoot.empty !== (off || left)) { scoot.empty = off || left; scoot.classList.toggle("empty", off || left); }
+      if (off || act.on) act.style.transform = `translate3d(${(x + (stops[i].id === "showtracker" ? 158 : 128) * size).toFixed(1)}px,${(T - 25 * S).toFixed(1)}px,0) scale(${size})`;
+      if (off) dress(acts, ACTS[stops[i].id](now));
+      const walk = i === SWAPS ? clamp((swap - 0.22) / 0.36, 0, 1) : 0;
+      const walks = walk > 0 && walk < 1;
+      seen(walker, walks);
+      if (walks) walker.style.transform = `translate3d(${(x + (14 + 215 * walk) * size).toFixed(1)}px,${(T - Math.abs(Math.sin(walk * 15.7)) * 4 * size).toFixed(1)}px,0) scale(${size})`;
+    } else seen(walker, false);
+    if (act.on !== off) { act.on = off; act.classList.toggle("on", off); }
+
+    /* the car */
+    if (driving) {
+      const parks = (k) => (phone ? (k === last ? REST : W * 0.5 + 238 * size) : NOSE);
+      const x = i === SWAPS
+        ? t < goesAt ? WAITS - passed : mix(mix(WAITS, DRIVE, smooth((t - goesAt) / ((1 - goesAt) * 0.45))), parks(next), smooth((t - 0.86) / 0.14))
+        : mix(mix(parks(i), parks(next), smooth((t - 0.5) / 0.5)), DRIVE, pull);
+      if (i > SWAPS || swap >= 1) front = x;
+      seal.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.sin(cam * 0.017) * 0.8 * sway).toFixed(2)}px,0) scale(${size})`;
+      if (moved && swap >= 1) discs.forEach((disc) => { disc.style.transform = `rotate(${((((cam + x) / (39.2 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
+      if (i === SWAPS) charger.style.transform = `translate3d(${(WAITS - passed).toFixed(2)}px,${(T - 24 * S).toFixed(1)}px,0) scale(${size})`;
+      const home = i === last;
+      const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home ? " driven" : ""}${swap > 0.72 ? " lit" : ""}${home ? " home" : t ? "" : " still"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
+      if (seal.state !== state) { seal.state = state; seal.className = state; charger.classList.toggle("free", swap > 0.3); }
+    }
+    const inside = tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
+    const sweeps = inside && aboard;
+    if (stage.sweeps !== sweeps) { stage.sweeps = sweeps; stage.classList.toggle("underground", sweeps); }
+    if (sweeps) sweep.style.transform = `translate3d(${(-cam % 420).toFixed(1)}px,0,0)`;
 
     /* landscape: every frame while moving, half of them while standing */
     fore.forEach(({ el, every, at: offset, depth }) => {
@@ -1142,11 +1250,10 @@ const Exhibits = (() => {
       painted = now;
       const light = lightAt(at);
       const white = snowOf(light);
-      // Which mountains, and where the masts stand: one view to open with, one to end on. They change places in the dark of the tunnel.
-      const early = cam < (tunnel[0] + tunnel[1] - W) / 2;
-      const far = early ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
-      const mast = (early ? (phone ? W * 0.72 : NOSE - 74 * size) : (phone ? -50 : NOSE - 96 * size) + cams[last]) - cam - (320 * S + 60);
-      world.draw({ t: now / 1000, far, mast, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      // Which mountains: one view to open with, one to end on. They change places in the dark of the tunnel, where the rails end too.
+      const far = cam < (tunnel[0] + tunnel[1] - W) / 2 ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
+      const mast = (phone ? W * 0.72 : NOSE - 74 * size) - cam - (320 * S + 60);
+      world.draw({ t: now / 1000, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
       // If the graphics card cannot keep up, soften the landscape rather than the ride.
       slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
       if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
@@ -1155,14 +1262,20 @@ const Exhibits = (() => {
     if (now - tinted > 160 && (moved || light !== skies[i])) { tinted = now; tint(lightAt(at), i, next); }
 
     /* the map and the announcements */
-    routeFill.style.transform = `scaleX(${((i + (t ? travelled(t) : 0)) / last).toFixed(4)})`;
+    routeFill.style.transform = `scaleX(${((i + (t ? way(i, t) : 0)) / last).toFixed(4)})`;
     hint.classList.toggle("gone", shown > H * 0.1);
     if (t > 0.04 && greetUntil) { greetUntil = 0; sayEl.classList.remove("on"); }
     const name = (k) => route[k].getAttribute("aria-label");
-    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === 0 && t < 0.8 ? "Not stopping before 2019" : `Next stop: ${name(next)}`);
+    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "Not stopping before 2019" : `Next stop: ${name(next)}`);
     stale = intro < 1;
   }
   let light = null;
+  let stood = 0;
+  function seen(el, yes) {
+    if (el.shown === yes) return;
+    el.shown = yes;
+    el.style.visibility = yes ? "visible" : "hidden";
+  }
   function tint(now, ...near) {
     light = now;
     roof = lying(now);
@@ -1171,6 +1284,8 @@ const Exhibits = (() => {
       const snow = snowOf(now);
       rime.style.color = css(snow.lit.map((v) => mix(v, 1, 0.3)));
       rime.style.setProperty("--shade", css(snow.shade.map((v) => mix(v, 1, 0.16))));
+      sealSnow.style.color = rime.style.color;
+      sealSnow.style.setProperty("--shade", css(snow.shade.map((v) => mix(v, 1, 0.16))));
     }
     near.forEach((k) => {
       platforms[k].style.setProperty("--land", css(now.land));
@@ -1293,5 +1408,5 @@ const Exhibits = (() => {
     measure();
     requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add("lit")));
   }, 60);
-  window.__ride = { go: (i) => { go(i, false); shown = clamp(scrollY - top(), 0, total); }, to: (i, t, stay = 0) => { scrollTo({ top: top() + (t ? starts[i] + dwell[i] + spans[i].len * t : starts[i] + dwell[i] * stay), behavior: "instant" }); shown = clamp(scrollY - top(), 0, total); }, count: stops.length, at: () => ({ ...locate(shown), active, pose, speed: Number(speed.toFixed(1)), density, playing }) };
+  window.__ride = { go: (i) => { go(i, false); shown = clamp(scrollY - top(), 0, total); }, to: (i, t, stay = 0) => { scrollTo({ top: top() + (t ? starts[i] + dwell[i] + spans[i].len * t : starts[i] + dwell[i] * stay), behavior: "instant" }); shown = clamp(scrollY - top(), 0, total); }, count: stops.length, at: () => ({ ...locate(shown), active, pose: seat.pose, speed: Number(speed.toFixed(1)), density, playing }) };
 })();

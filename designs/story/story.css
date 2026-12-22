@@ -1008,7 +1008,7 @@ html:not(.js) .seek canvas {
   left: 50%;
   bottom: 0;
   width: calc(100% + 40px * var(--u));
-  height: calc(300px * var(--u));
+  height: calc(328px * var(--u));
   overflow: visible;
   translate: -50% 0;
   pointer-events: none;
@@ -1062,10 +1062,16 @@ html:not(.js) .seek canvas {
   color: #e9e5dc;
 }
 
+.bag {
+  width: calc(40px * var(--u));
+  height: calc(53px * var(--u));
+  margin-right: calc(-8px * var(--u));
+}
+
 .grill {
-  width: calc(190px * var(--u));
-  height: calc(214px * var(--u));
-  margin-inline: calc(-6px * var(--u)) calc(-2px * var(--u));
+  width: calc(118px * var(--u));
+  height: calc(205px * var(--u));
+  margin-right: calc(4px * var(--u));
   padding: 0;
   border: 0;
   border-radius: 20px;
@@ -1088,11 +1094,11 @@ html:not(.js) .seek canvas {
   position: absolute;
   left: 50%;
   bottom: calc(-16px * var(--u));
-  width: calc(330px * var(--u));
-  height: calc(250px * var(--u));
+  width: calc(300px * var(--u));
+  height: calc(236px * var(--u));
   background:
     radial-gradient(closest-side, rgba(255, 150, 66, 0.62), transparent) 50% 100% / 100% 26% no-repeat,
-    radial-gradient(closest-side, rgba(255, 140, 54, 0.55), transparent) 50% 20% / 72% 64% no-repeat;
+    radial-gradient(closest-side, rgba(255, 140, 54, 0.5), transparent) 56% 14% / 66% 58% no-repeat;
   translate: -50% 0;
   animation: glow 3.4s ease-in-out infinite;
   pointer-events: none;
@@ -1150,8 +1156,8 @@ html:not(.js) .seek canvas {
 /* smoke leans away from him, towards the sunrise */
 .smoke i {
   position: absolute;
-  left: 50%;
-  bottom: 62%;
+  left: 54%;
+  bottom: 67%;
   width: calc(76px * var(--u));
   height: calc(76px * var(--u));
   margin-left: calc(-38px * var(--u));
@@ -1177,8 +1183,8 @@ html:not(.js) .seek canvas {
 
 .sparks {
   position: absolute;
-  left: 50%;
-  top: 33%;
+  left: 54%;
+  top: 29%;
   pointer-events: none;
 }
 
@@ -1218,7 +1224,7 @@ html:not(.js) .seek canvas {
 .tip {
   position: absolute;
   left: 50%;
-  bottom: calc(79% + 6px);
+  bottom: calc(100% + 9px);
   padding: 7px 13px;
   border: 1px solid rgba(255, 180, 84, 0.5);
   border-radius: 999px;
@@ -1267,7 +1273,7 @@ html:not(.js) .seek canvas {
   position: absolute;
   left: calc(-50px * var(--u));
   bottom: calc(-4px * var(--u));
-  width: calc(232px * var(--u));
+  width: calc(228px * var(--u));
   max-width: none;
   height: auto;
   filter: drop-shadow(calc(-1.5px * var(--u)) 0 0 rgba(255, 176, 100, 0.55));
@@ -1349,6 +1355,11 @@ html:not(.js) .seek canvas {
 .world,
 .platform,
 .train,
+.scoot,
+.act,
+.walks,
+.seal,
+.charger,
 .route,
 .hint,
 .led {
@@ -1680,6 +1691,13 @@ html:not(.js) .seek canvas {
   opacity: 0.55;
 }
 
+/* beside the road it is a pavement */
+.by-road .platform::before {
+  inset: 3px 0 0;
+  height: auto;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0 1.5px, transparent 1.5px calc(86px * var(--s)));
+}
+
 .lamp {
   position: absolute;
   bottom: 100%;
@@ -1830,9 +1848,9 @@ html:not(.js) .seek canvas {
   display: none;
 }
 
-.riding .ex-screen::before {
-  left: 0;
-  right: 4px;
+.riding .exhibit.ex-screen::before {
+  left: 2px;
+  right: 6px;
   bottom: calc(100% + 5px);
 }
 
@@ -2046,24 +2064,26 @@ html:not(.js) .seek canvas {
   overflow: hidden;
 }
 
-.seat i {
+.seat i,
+.him {
   position: absolute;
-  left: 4px;
-  bottom: -46px;
-  width: 176px;
-  height: 151.7px;
+  display: block;
+  width: 224px;
+  height: 192px;
   background-image: var(--sheet);
-  background-size: 700% 500%;
-  transition: opacity 500ms var(--ease);
+  background-size: 500% 200%;
+  background-repeat: no-repeat;
 }
 
-.seat:not([data-pose^="typing"]):not([data-pose^="popcorn"]) i {
-  bottom: -52px;
+.seat i {
+  left: 7px;
+  bottom: -43px;
+  width: 170px;
+  height: 145.7px;
 }
 
-.seat[data-pose^="popcorn"] i {
-  left: 10px;
-  bottom: -40px;
+.seat i:not([data-pose^="typing"]) {
+  bottom: -49px;
 }
 
 /* glass, and what slides across it */
@@ -2108,6 +2128,298 @@ html:not(.js) .seek canvas {
   height: 190px;
   background: radial-gradient(100% 50% at 0 50%, rgba(255, 238, 202, 0.52), rgba(255, 222, 166, 0.13) 38%, transparent 72%);
   clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 55%);
+}
+
+/* ---------- the scooter ---------- */
+.riding :is(.scoot, .act, .walks, .seal, .charger) {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  visibility: hidden;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.scoot-art {
+  position: absolute;
+  left: -106px;
+  top: -201px;
+  width: 224px;
+  height: 204px;
+  transform: scale(1.18);
+  transform-origin: 106px 201px;
+}
+
+.scoot-art > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+.roll {
+  position: absolute;
+  width: 25.08px;
+  height: 25.08px;
+  will-change: transform;
+}
+
+.roll svg,
+.disc svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rider {
+  left: 0;
+  top: -8.6px;
+  transition: opacity 160ms var(--ease);
+}
+
+.empty .rider {
+  opacity: 0;
+}
+
+.shade {
+  position: absolute;
+  left: 40px;
+  top: 196px;
+  width: 132px;
+  height: 11px;
+  background: radial-gradient(closest-side, rgba(4, 5, 12, 0.62), transparent);
+}
+
+.scoot-beam {
+  position: absolute;
+  left: 142px;
+  top: 96px;
+  width: 340px;
+  height: 92px;
+  background: radial-gradient(100% 50% at 0 50%, rgba(255, 240, 208, 0.5), rgba(255, 226, 174, 0.12) 42%, transparent 74%);
+  clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 53%);
+  transition: opacity 400ms var(--ease);
+}
+
+.empty .scoot-beam {
+  opacity: 0;
+}
+
+/* off the scooter: at his desk, in his chair, looking closely */
+.riding .act {
+  visibility: visible;
+}
+
+.act .him,
+.walks .him {
+  left: -112px;
+  top: -190px;
+  transform: scale(1.18);
+  transform-origin: 112px 190px;
+}
+
+.act .him {
+  opacity: 0;
+  translate: -26px 10px;
+  transition: opacity 180ms var(--ease), translate 320ms var(--ease-out);
+}
+
+.act.on .him {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 260ms var(--ease), translate 520ms var(--ease-out);
+}
+
+/* these two were drawn looking the other way */
+.act .him:is([data-pose^="popcorn"], [data-pose="inspect"]) {
+  transform: scale(-1.18, 1.18);
+}
+
+/* ---------- the car. Cloud grey, like his ---------- */
+.seal {
+  --p0: #f3f2f1;
+  --p1: #d5d4d3;
+  --p2: #b8b6b6;
+  --p3: #969498;
+  --p4: #67666c;
+}
+
+.seal-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1780px;
+  height: 650px;
+  transform: matrix(-0.272, 0, 0, 0.272, 4.35, -175.44);
+  transform-origin: 0 0;
+}
+
+.seal-art svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+.seal-snow {
+  color: #e8ebf5;
+}
+
+.driver {
+  left: -287px;
+  top: -198px;
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 0 0;
+  translate: -14px 6px;
+  transition: opacity 260ms var(--ease), translate 420ms var(--ease-out);
+}
+
+.driven .driver {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.disc {
+  position: absolute;
+  left: -133.8px;
+  top: -80px;
+  width: 81.6px;
+  height: 81.6px;
+  will-change: transform;
+}
+
+.disc + .disc {
+  left: -420.4px;
+}
+
+.seal .shade {
+  left: -492px;
+  top: -11px;
+  width: 508px;
+  height: 24px;
+}
+
+.seal .beam {
+  left: -22px;
+  top: -188px;
+  width: 780px;
+  height: 184px;
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+
+.lit .beam {
+  opacity: 1;
+}
+
+/* standing: dipped. At the end: off, the morning does the rest */
+.still .beam {
+  opacity: 0.26;
+}
+
+.home :is(.beam, .glow) {
+  opacity: 0;
+}
+
+.home :is(.drl, .tail) {
+  opacity: 0.5;
+}
+
+.drl,
+.tail {
+  opacity: 0.4;
+  transition: opacity 300ms var(--ease);
+}
+
+.awake :is(.drl, .tail) {
+  opacity: 1;
+}
+
+.glow {
+  position: absolute;
+  left: -512px;
+  top: -158px;
+  width: 120px;
+  height: 92px;
+  background: radial-gradient(closest-side, rgba(255, 44, 60, 0.42), transparent);
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+
+.awake .glow {
+  opacity: 1;
+}
+
+.blink {
+  position: absolute;
+  left: -44px;
+  top: -122px;
+  width: 56px;
+  height: 56px;
+  background: radial-gradient(closest-side, #ffd59a, rgba(255, 150, 40, 0.65) 26%, transparent);
+  opacity: 0;
+}
+
+.blink + .blink {
+  left: -494px;
+  top: -138px;
+}
+
+.blinks .blink {
+  animation: blink 420ms steps(2, jump-none) 2;
+}
+
+@keyframes blink {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.seal .seat-say {
+  left: -262px;
+  top: -232px;
+}
+
+.proud .seat-say {
+  opacity: 1;
+  scale: 1;
+}
+
+.seal .powder {
+  right: 330px;
+  width: 860px;
+}
+
+.charger svg {
+  position: absolute;
+  left: -560px;
+  top: -170px;
+  overflow: visible;
+}
+
+.charge-light {
+  animation: charging 2.4s ease-in-out infinite;
+}
+
+@keyframes charging {
+  50% { opacity: 0.3; }
+}
+
+.cable {
+  transition: opacity 320ms var(--ease);
+}
+
+.free .cable {
+  opacity: 0;
+}
+
+.free .charge-light {
+  animation: none;
 }
 
 /* snow on its roofs, and thrown up behind it */
@@ -2191,15 +2503,6 @@ html:not(.js) .seek canvas {
   inset: 0 -420px 0 0;
   background: repeating-linear-gradient(90deg, transparent 0 140px, rgba(255, 220, 164, 0.22) 210px, transparent 280px 420px);
   will-change: transform;
-}
-
-/* arrived: the lamps go down, the morning does the rest */
-.beam {
-  transition: opacity 900ms var(--ease);
-}
-
-.home .beam {
-  opacity: 0.22;
 }
 
 .underground .sweep {
@@ -2654,9 +2957,17 @@ html:not(.js) .seek canvas {
     display: none;
   }
 
-  /* over the bowl: above it is where the buttons are */
+  /* beside the grill: above it is where the buttons are */
   .riding .tip {
-    bottom: 40%;
+    left: auto;
+    right: 84%;
+    bottom: 60%;
+    translate: 0 6px;
+  }
+
+  .riding .hinting .tip,
+  .riding .grill:focus-visible .tip {
+    translate: 0 0;
   }
 
   .riding .platform {

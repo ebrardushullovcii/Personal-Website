@@ -2,7 +2,7 @@
 // The markup below is the finished state, so it also reads correctly without JavaScript.
 import { escapeHtml, framing, loopVideo } from "../../lib/html.js";
 import { personalProjects } from "../../data.js";
-import { bulbs, grill } from "./grill.js";
+import { bag, bulbs, grill } from "./grill.js";
 
 const frame = (id, title, note, body, caption) => `<figure class="exhibit ex-${id}" data-exhibit="${id}">
       <div class="ex-bar"><i aria-hidden="true"></i><strong>${escapeHtml(title)}</strong><span>${escapeHtml(note)}</span></div>
@@ -101,5 +101,6 @@ export const screen = (id) => {
 /* the last platform: off the clock, with the grill on */
 export const bench = () => `<div class="exhibit ex-bench" data-exhibit="grill">${bulbs()}
       <div class="today"><p>Off the clock</p><ul><li>My own tools</li><li>Cooking over charcoal</li><li>Games</li><li>Walks with Yuna</li></ul></div>
+      ${bag()}
       <button type="button" class="grill" data-run><span class="smoke" aria-hidden="true">${"<i></i>".repeat(6)}</span><span class="heat" aria-hidden="true"></span>${grill()}<span class="sparks" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="tip" data-tip>Turn the skewers</span></button>
-      <div class="us"><img src="/assets/companion/yuna-pet.webp" alt="Me next to the grill with Yuna, my Pomeranian" width="232" height="200" loading="lazy" decoding="async" /></div></div>`;
+      <div class="us"><img src="/assets/companion/ride-yuna.webp" alt="Me next to the grill with Yuna, my Pomeranian" width="224" height="192" loading="lazy" decoding="async" /></div></div>`;

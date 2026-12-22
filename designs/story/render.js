@@ -1,11 +1,13 @@
 // "The ride": the career as one night train. Scrolling moves it along the line; standing still lets each stop play.
 // Stops are the engineering work. Everything before it is a station the train passes without stopping.
 // Without JavaScript or with reduced motion, the same stops are simply stacked down the page.
-import { accent, arrow, arrowUpRight, companionSheet, diagram, escapeHtml, head, icon, list, outcomeValue, stackLine } from "../../lib/html.js";
+import { accent, arrow, arrowUpRight, companionPicture, diagram, escapeHtml, head, icon, list, outcomeValue, stackLine } from "../../lib/html.js";
 import { mediaCdn, personalProjects, profile, workProjects } from "../../data.js";
 import * as ex from "./exhibits.js";
 import { masks } from "./snow.js";
 import { frontCar, gangway, midCar, rime, wheels } from "./train.js";
+import * as scoot from "./scooter.js";
+import * as seal from "./seal.js";
 
 const project = (id) => personalProjects.find((item) => item.id === id);
 const work = (id) => workProjects.find((item) => item.id === id);
@@ -118,9 +120,11 @@ export const between = [
   { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "All that time, a second train on the upper line: *more than four years of .NET consulting for Infotech.*", dark: "After hours, I build things *I want to use*." },
   { len: 1, far: 2, text: "And something to *watch together*." },
   { len: 1, far: 2, text: "One more, still on the *workbench*." },
-  { len: 1.7, far: 3.3, via: "alpsnight", text: "In August 2026 a new line opened. *This one runs to Switzerland.*" },
-  { len: 1.6, far: 3.1, text: "That’s the line so far. *The next station hasn’t been built yet.*" },
+  { len: 2.8, far: 3.9, via: "alpsnight", change: [0.33, 0.62, 0.4], text: "In August 2026 a new road opened. *This one runs to Switzerland.*" },
+  { len: 1.6, far: 3.1, text: "That’s the trip so far. *The next stop hasn’t been built yet.*" },
 ];
+// After the tunnel there are no rails any more.
+const ROAD = between.findIndex((item) => item.tunnel);
 const upperFacts = [["2022 to 2026", ".NET consultant"], ["End-of-day reports", "minutes to seconds"], ["Onboarding juniors", "four weeks to ten days"], ["AWS", "right-sized, off when idle"]];
 
 const words = (text) => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
@@ -131,7 +135,7 @@ const words = (text) => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
 const board = () => `<nav class="board" aria-label="Stops on this line"><p class="board-top"><strong>Departures</strong><span>Prishtina <b data-local-time>${escapeHtml(profile.timezone)}</b></span></p><ol>${stops.slice(1).map((stop, i) => `<li style="--n:${i}"><a href="#${stop.id}"><b>${i + 1}</b><span>${escapeHtml(stop.board)}</span><em>${escapeHtml(stop.remark)}</em></a></li>`).join("")}</ol></nav>`;
 
 const stopHtml = (stop, i) => `
-        <section class="stop${i === 0 ? " stop-start" : ""}${stop.mark ? " stop-product" : ""}" id="${stop.id}" data-sky="${stop.sky}" data-sign="${escapeHtml(stop.sign)}" aria-labelledby="${stop.id}-t">
+        <section class="stop${i === 0 ? " stop-start" : ""}${stop.mark ? " stop-product" : ""}${i > ROAD ? " by-road" : ""}" id="${stop.id}" data-sky="${stop.sky}" data-sign="${escapeHtml(stop.sign)}" aria-labelledby="${stop.id}-t">
           <div class="platform" aria-hidden="true"><b class="sign"><i></i>${escapeHtml(stop.sign)}</b><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><b class="sign"><i></i>${escapeHtml(stop.sign)}</b></div>
           <div class="copy">
             <p class="copy-kicker mono">${stop.mark ? `<img src="${project(stop.mark).mark}" alt="" width="30" height="30" loading="lazy" decoding="async" />` : ""}<span>${stop.kicker}</span></p>
@@ -141,12 +145,22 @@ const stopHtml = (stop, i) => `
           <div class="show">${i === 0 ? board() : stop.show}</div>
         </section>`;
 const betweenHtml = (item, i) => `
-        <p class="between" data-between="${i}" data-len="${item.len}" data-far="${item.far}"${item.via ? ` data-via="${item.via}"` : ""}${item.tunnel ? ` data-tunnel="${item.tunnel.join()}"` : ""}>${words(item.text)}</p>
+        <p class="between" data-between="${i}" data-len="${item.len}" data-far="${item.far}"${item.via ? ` data-via="${item.via}"` : ""}${item.tunnel ? ` data-tunnel="${item.tunnel.join()}"` : ""}${item.change ? ` data-change="${item.change.join()}"` : ""}>${words(item.text)}</p>
         ${item.dark ? `<p class="between in-tunnel" data-dark="${i}">${words(item.dark)}</p>` : ""}
         ${(item.passing || []).map(([name, year], k) => `<p class="passing" data-pass="${i}" data-at="${(0.2 + k * 0.245).toFixed(3)}"><b>${year}</b><span>${name}</span></p>`).join("")}
         ${item.upper ? `<div class="upper" data-upper="${i}"><ul class="upper-train">${upperFacts.map(([a, b]) => `<li><span>${a}</span><strong>${b}</strong></li>`).join("")}</ul></div>` : ""}`;
 
 const train = () => `<div class="train" data-train aria-hidden="true"><span class="powder"><i></i></span><div class="cars">${midCar(3)}${gangway}${midCar(2, true)}${gangway}${frontCar()}${rime()}</div>${wheels()}<span class="sweep"><i></i></span><span class="seat" data-seat><i></i></span><span class="beam"></span><span class="mirror"></span><span class="seat-say" data-say></span></div>`;
+
+// He is a picture cut from one sheet; the page chooses which.
+const him = (role) => `<b class="him ${role}"></b>`;
+const HALF = (152 * 0.165) / 2;
+const roll = (at, art) => `<i class="roll" style="left:${(at.x - HALF).toFixed(2)}px;top:${(at.y - HALF).toFixed(2)}px">${art}</i>`;
+const scooter = () => `<div class="act" data-act aria-hidden="true">${him("acts")}</div>
+        <div class="scoot" data-scoot aria-hidden="true"><div class="scoot-art"><span class="shade"></span><span class="scoot-beam"></span>${roll(scoot.BACK, scoot.wheelBack())}${roll(scoot.FRONT, scoot.wheelFront())}${scoot.scooterBack()}${him("rider")}${scoot.scooterFront()}</div></div>
+        <div class="walks" data-walker aria-hidden="true">${him("")}</div>`;
+const car = () => `<div class="charger" data-charger aria-hidden="true">${seal.charger()}</div>
+        <div class="seal" data-seal aria-hidden="true"><span class="powder"><i></i></span><span class="shade"></span><span class="seal-art">${seal.inside()}</span>${him("driver")}<span class="seal-art">${seal.helm()}${seal.shell()}${seal.snow()}</span>${[0, 1].map(() => `<i class="disc">${seal.wheel()}</i>`).join("")}<span class="beam"></span><span class="glow"></span><i class="blink"></i><i class="blink"></i><span class="seat-say">This one’s mine.</span></div>`;
 
 const caseDialog = (item) => `
     <dialog class="case" id="case-${item.id}" aria-labelledby="case-${item.id}-title">
@@ -193,11 +207,13 @@ export function render({ version }) {
         </div>
       </div>
     </header>
-    <main id="main" class="story" data-story style="--sheet:url('${companionSheet()}');${masks}">
+    <main id="main" class="story" data-story style="--sheet:url('${companionPicture("ride-sheet")}');${masks}">
       <div class="stage">
         <canvas class="world" data-world aria-hidden="true"></canvas>
         ${stops.map((stop, i) => stopHtml(stop, i) + (between[i] ? betweenHtml(between[i], i) : "")).join("")}
         ${train()}
+        ${scooter()}
+        ${car()}
         <nav class="route" aria-label="Stops"><span class="route-line" aria-hidden="true"><i data-route></i></span><span class="route-side" aria-hidden="true"></span>${stops.map((stop) => `<a href="#${stop.id}" aria-label="${escapeHtml(stop.board || stop.label)}"><i aria-hidden="true"></i><span aria-hidden="true">${escapeHtml(stop.label)}</span></a>`).join("")}</nav>
         <p class="hint mono" data-hint aria-hidden="true"><i></i>Scroll to depart</p>
       </div>

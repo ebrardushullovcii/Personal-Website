@@ -10,7 +10,7 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 
   const FRAG = `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast;
+uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast, uRoad, uRope;
 uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
 uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
@@ -152,7 +152,7 @@ vec3 scene(vec2 p){
       float white = smoothstep(.34, .9, g.a); if (white > 0.) { float patchy = fbm(vec2(x * .034, up * .06), 23); m = mix(m, mix(uLand, uHaze, .4), white * .8); m = mix(m, mix(uShade, uLit, .12) * .96, white * smoothstep(.4, .54, up / max(h, 1.) + (patchy - .5) * .8)); }
       col = mix(col, m, c); } }
   /* cable car */
-  { float d = .13, x = p.x + uCam * d, there = smoothstep(.8, .94, region(p.x, d).a);
+  { float d = .13, x = p.x + uRope, there = smoothstep(.8, .94, region(p.x, d).a);
     if (there > 0. && up < 300. * uS) {
       float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
       float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
@@ -177,11 +177,21 @@ vec3 scene(vec2 p){
   if (up < 46. * uS) { float d = .8, x = p.x + uCam * d, lies = frost(region(p.x, d)); float h = lies * uS * (9. + 24. * n1(x / (190. * uS), 84) + 5. * n1(x / (43. * uS), 85)); float c = smoothstep(-a, a, h - up) * step(.02, lies);
     col = mix(col, mix(uShade, uLit, .16 + .5 * smoothstep(13. * uS, 0., h - up)) * .9, c); }
 
-  /* mast and wires over the line */
-  { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
+  /* mast and wires, as long as there is a line to go with them */
+  if (p.x < uRoad) { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
     float arm = smoothstep(1.6, .6, abs(up - 184. * uS - (m) * .12)) * step(0., m) * step(m, 44.) * step(b, 14.);
     float u = m / w * 2.; float wire = smoothstep(1.15, .35, abs(up - 170. * uS)) * .75 + smoothstep(1.1, .3, abs(up - (182. + 16. * u * u) * uS)) * .6;
     col = mix(col, uLand * .5, max(pole, max(arm, wire * .8))); }
+  else {
+    /* reflector posts beside the road, and a rail where it crosses the valley */
+    float w = 250. * uS, m = mod(p.x + uCam, w) - .5 * w, b = v * .5, hw = 2.2 * uS;
+    float post = smoothstep(hw + b + a, hw + b * .2 - a, abs(m)) * smoothstep(29. * uS + a, 29. * uS - a, up + m * .5) * (hw / (hw + b * .8));
+    col = mix(col, mix(mix(uShade, uLit, .62), vec3(.045), step(17. * uS, up) * step(up, 24. * uS)), post);
+    col += vec3(1., .56, .2) * post * smoothstep(2. * uS, 1. * uS, abs(up - 20.5 * uS)) * smoothstep(1.4 * uS, .8 * uS, abs(m)) * (.35 + .7 * uNight);
+    if (p.x > uVia.x && p.x < uVia.y) {
+      float gp = smoothstep(1.4 * uS + b + a, 1.4 * uS + b * .2 - a, abs(mod(p.x + uCam, 52. * uS) - 26. * uS)) * step(up, 17. * uS) / (1. + b * .7), rail = smoothstep(3. * uS + a, 3. * uS - a, abs(up - 16. * uS));
+      col = mix(col, mix(uLand, uHaze, .55) * mix(.7, 1.25, smoothstep(13. * uS, 19. * uS, up)), max(gp * .9, rail)); col = mix(col, mix(uShade, uLit, .6), rail * smoothstep(17.4 * uS, 18.4 * uS, up)); }
+  }
 
   /* snow, only where it is alpine */
   if (uSnow > .01) { float f = 0.; for (int i = 0; i < 4; i++) { float z = i == 0 ? .56 : .3 + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
@@ -204,6 +214,7 @@ vec3 tunnel(vec2 p){
 
 /* seen: what the wet ground mirrors at this point */
 vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
+  bool road = p.x > uRoad;
   float dn = p.y - uTrack, x = p.x + uCam, v = min(abs(uVel), 90.);
   vec3 g;
   float lies = inside ? 0. : frost(region(p.x, 1.));
@@ -213,6 +224,14 @@ vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
   else {
     g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
     if (lies > 0.) { float soft = .6 * n2(vec2(x / (150. * uS), dn / (15. * uS)), 21) + .4 * n2(vec2(x / (46. * uS), dn / (7. * uS)), 22); g = mix(g, mix(uShade, uLit, .1 + .42 * soft + .5 * smoothstep(-13. * uS, 0., drop)) * mix(.7, .2, smoothstep(0., 92. * uS, dn - 16. * soft)), lies * .94); }
+    if (road) {
+      /* tarmac: a line along the edge, a broken one down the middle, snow where no wheel has been */
+      vec3 tar = mix(uLand * .8, uHaze * .44, .34 + .24 * n2(vec2(x / (210. * uS), dn / (8. * uS)), 40)) + seen * .1 * exp(-dn / (40. * uS));
+      float edge = smoothstep(1.4 * uS, .5 * uS, abs(dn - 8. * uS)), dash = smoothstep(1.7 * uS, .7 * uS, abs(dn - 35. * uS)) * mix(step(abs(fract(x / (124. * uS)) - .5), .27), .5, sat(v / 22.));
+      tar = mix(tar, mix(uHaze, vec3(.92, .92, .94), .55) * .82, max(edge * .5, dash * .62));
+      if (lies > 0.) { float heap = smoothstep(4.6 * uS, 1.4 * uS, dn - 2.6 * uS * n1(x / (21. * uS), 23)), packed = .55 * smoothstep(.5, .84, n2(vec2(x / (170. * uS), dn / (10. * uS)), 21)), verge = .85 * smoothstep(46. * uS, 70. * uS, dn + 15. * uS * n1(x / (70. * uS), 24)); tar = mix(tar, mix(uShade, uLit, .34) * .86, lies * max(heap, max(packed, verge))); }
+      g = tar * mix(1., .34, smoothstep(12. * uS, 112. * uS, dn));
+    }
   }
   if (drop > -1.) {
     /* there stone arches carry the line */
@@ -227,8 +246,9 @@ vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
     g = mix(g, arch, smoothstep(-1., 1., drop));
   }
   /* sleepers and the rail itself */
+  if (road) return g;
   float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.)) * (1. - .72 * lies);
-  g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
+  if (!inside) g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
   g = mix(g, mix(uHaze, uLow, .5) * .9 + .06, smoothstep(2.6, 1.6, dn));
   return g;
 }
@@ -360,7 +380,7 @@ void main(){
       if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
-      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uMast: s.mast, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
       for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);
