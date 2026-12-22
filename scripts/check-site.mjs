@@ -101,6 +101,22 @@ if (!existsSync(indexHtmlPath)) {
   }
 }
 
+// Companion: every card he can stand on must exist, and the sprite sheet must match its order.
+const companionSource = readFileSync(join(root, "companion.js"), "utf8");
+if (existsSync(indexHtmlPath)) {
+  const indexHtml = readFileSync(indexHtmlPath, "utf8");
+  for (const [, selector] of companionSource.matchAll(/el: has\((?:"|')(.+?)(?:"|')\),/g)) {
+    const parts = [...selector.matchAll(/\.([\w-]+)|\[([\w-]+)(?:="([^"]+)")?\]/g)];
+    const missing = parts.find(([, cls, attr, value]) => (cls ? !new RegExp(`class="[^"]*\\b${cls}\\b`).test(indexHtml) : !indexHtml.includes(value ? `${attr}="${value}"` : attr)));
+    if (missing) failures.push(`companion.js perches on "${selector}", but ${missing[0]} is not on the page`);
+  }
+  if (/fonts\.(googleapis|gstatic)\.com/.test(indexHtml)) failures.push("dist/index.html must not load fonts from a third party");
+}
+const poseList = (text, start) => [...text.slice(text.indexOf(start)).split("];")[0].matchAll(/"([a-z-]+)"/g)].map((match) => match[1]).join();
+if (poseList(companionSource, "const POSES = [") !== poseList(readFileSync(join(root, "scripts/make-companion-sheet.mjs"), "utf8"), "export const POSES = [")) {
+  failures.push("POSES in companion.js and scripts/make-companion-sheet.mjs are out of step");
+}
+
 // Resume PDF integrity & retired generator guard
 const srcResume = join(root, PUBLIC_RESUME);
 const distResume = join(dist, PUBLIC_RESUME);

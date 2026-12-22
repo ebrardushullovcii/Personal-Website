@@ -1,6 +1,28 @@
 @font-face {
+  font-family: "Inter";
+  src: url("/assets/fonts/Inter.1795f650.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter Tight";
+  src: url("/assets/fonts/InterTight.4179443c.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/assets/fonts/InstrumentSerif-Italic.24e6c99c.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "JetBrains Mono";
-  src: url("/assets/fonts/JetBrainsMono.woff2") format("woff2");
+  src: url("/assets/fonts/JetBrainsMono.68119a8c.woff2") format("woff2");
   font-weight: 100 800;
   font-display: swap;
 }
@@ -14,7 +36,7 @@
   --line-2: rgba(255, 255, 255, 0.18);
   --ink: #f2efe9;
   --ink-2: #b9b4ab;
-  --ink-3: #7d7871;
+  --ink-3: #8f8981;
   --amber: #ffb454;
   --amber-2: #ffcd85;
   --amber-ink: #2b1a00;
@@ -628,9 +650,23 @@ em {
   display: block;
 }
 
-.dg-node rect {
+.dg-box {
   fill: #1e1e24;
   stroke: rgba(255, 255, 255, 0.18);
+}
+
+.dg-core .dg-box {
+  stroke: rgba(255, 180, 84, 0.4);
+}
+
+.dg-core-bar {
+  fill: var(--amber);
+}
+
+/* the stacked phone version and the simulation traces belong to the main page only */
+.diagram-mobile,
+.dg-trace {
+  display: none;
 }
 
 .dg-label {
@@ -666,11 +702,33 @@ em {
   border-right: 0;
 }
 
+.outcomes strong span {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+.inline-arrow {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin: 0 0.14em;
+  vertical-align: -0.02em;
+  color: var(--amber);
+}
+
+.key {
+  font-weight: 500;
+  color: var(--ink);
+}
+
 .outcomes strong {
   display: block;
+  white-space: nowrap;
   font-family: var(--display);
   font-weight: 700;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1;
   letter-spacing: -0.03em;
 }
@@ -965,6 +1023,9 @@ em {
 }
 
 .ctl-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   background: var(--amber);
   border-color: var(--amber);
   color: var(--amber-ink);
@@ -1138,4 +1199,15 @@ html:not(.js) .small-screen {
 .node-links .icon-arrow {
   width: 13px;
   height: 13px;
+}
+
+.ctl-prev .icon {
+  display: block;
+  transform: scaleX(-1);
+}
+
+.small-companion {
+  width: 112px;
+  height: 96px;
+  margin: 0 0 14px -24px;
 }

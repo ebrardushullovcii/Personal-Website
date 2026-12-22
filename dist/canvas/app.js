@@ -20,7 +20,7 @@
 
   /* ---------- view state ---------- */
   const view = { x: 0, y: 0, k: 1 };
-  const MIN_K = 0.32;
+  const MIN_K = 0.26;
   const MAX_K = 1.6;
   let raf = null;
   const apply = () => {
@@ -75,8 +75,11 @@
   const fitAll = () => {
     const bw = bounds.x2 - bounds.x1;
     const bh = bounds.y2 - bounds.y1;
-    const k = Math.max(MIN_K, Math.min(1, Math.min(viewport.clientWidth / (bw + 160), viewport.clientHeight / (bh + 160))));
-    return viewFor(bounds.x1 + bw / 2, bounds.y1 + bh / 2, k);
+    // Leave the corner with the minimap and the zoom buttons free.
+    const dock = minimap?.clientWidth ? minimap.clientWidth + 40 : 0;
+    const k = Math.max(MIN_K, Math.min(1, Math.min((viewport.clientWidth - dock) / (bw + 120), viewport.clientHeight / (bh + 120))));
+    const target = viewFor(bounds.x1 + bw / 2, bounds.y1 + bh / 2, k);
+    return { ...target, x: target.x - dock / 2 };
   };
 
   let anim = null;
@@ -350,7 +353,8 @@
     if (tourLabel) tourLabel.textContent = label;
     tourbar?.querySelector("[data-tour-prev]")?.toggleAttribute("disabled", tourIndex === 0);
     const next = tourbar?.querySelector("[data-tour-next]");
-    if (next) next.textContent = tourIndex === graph.tour.length - 1 ? "Finish" : "Next →";
+    const nextText = next?.querySelector("span");
+    if (nextText) nextText.textContent = tourIndex === graph.tour.length - 1 ? "Finish" : "Next";
     if (animate) animateTo(fitNode(id), 900);
   };
   const startTour = () => {

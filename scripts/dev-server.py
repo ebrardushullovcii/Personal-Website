@@ -35,7 +35,7 @@ def _rewrite_live_css(text: str) -> str:
 
 
 def _rewrite_live_js(text: str) -> str:
-    return text.replace("`/assets/companion/", "`/__live/assets/companion/").replace('"/assets/companion/', '"/__live/assets/companion/')
+    return re.sub(r"([`\"'])/assets/companion/", r"\1/__live/assets/companion/", text)
 
 
 class PortfolioDevHandler(SimpleHTTPRequestHandler):
@@ -75,7 +75,7 @@ class PortfolioDevHandler(SimpleHTTPRequestHandler):
             self._send_bytes(status, ctype, payload)
             return
         url = f"{LIVE_ORIGIN}{key}"
-        req = urllib.request.Request(url, headers={"User-Agent": "PersonalWebsiteLocalCompare/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (local compare)"})
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 status = resp.status

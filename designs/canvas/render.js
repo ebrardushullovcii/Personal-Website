@@ -1,5 +1,5 @@
 // Canvas mode: the site's content as a spatial map of connected nodes, with a stepped tour.
-import { accent, arrow, arrowUpRight, diagram, escapeHtml, head, icon, list } from "../../lib/html.js";
+import { accent, arrow, arrowUpRight, diagram, escapeHtml, head, icon, list, outcomeValue, rich } from "../../lib/html.js";
 import { about, contact, earlierRoles, experience, personalProjects, profile, skillTiers, workProjects, workflow } from "../../data.js";
 
 const WORLD = { w: 4100, h: 2700 };
@@ -69,7 +69,7 @@ export function render({ version, cssHref, base = "/canvas" }) {
       `<p class="kicker mono">Start here</p>
       <h1 class="display">${accent(profile.tagline)}</h1>
       <p class="mono who">${escapeHtml(profile.name)} · ${escapeHtml(profile.role)} · ${escapeHtml(profile.location)} · Remote · <span class="ok">${escapeHtml(profile.availability)}</span></p>
-      <p class="lead">${escapeHtml(profile.pitch)}</p>
+      <p class="lead">${rich(profile.pitch)}</p>
       <div class="actions">
         <a class="btn btn-solid" href="mailto:${profile.email}">Get in touch${arrowUpRight}</a>
         <a class="btn" href="${profile.resume}" target="_blank" rel="noreferrer">Resume (PDF)</a>
@@ -86,7 +86,7 @@ export function render({ version, cssHref, base = "/canvas" }) {
         <h2>${escapeHtml(project.title)}</h2>${project.url ? `\n        <p class="node-links"><a class="mono" href="${project.url}" target="_blank" rel="noreferrer">${escapeHtml(project.url.replace("https://", ""))}${arrowUpRight}</a></p>` : ""}
         ${project.compact ? "" : `<div class="node-diagram">${diagram(project.diagram, `cv-${project.id}`)}</div>`}
         <p class="summary">${escapeHtml(project.summary)}</p>
-        <div class="outcomes">${project.outcomes.map((outcome) => `<div><strong>${escapeHtml(outcome.value)}</strong><span>${escapeHtml(outcome.label)}</span></div>`).join("")}</div>
+        <div class="outcomes">${project.outcomes.map((outcome) => `<div><strong>${outcomeValue(outcome.value)}</strong><span>${escapeHtml(outcome.label)}</span></div>`).join("")}</div>
         ${list(project.points, "list", { brief: true })}
         <p class="mono stack">${escapeHtml(project.stack)}</p>`,
       ),
@@ -155,7 +155,7 @@ export function render({ version, cssHref, base = "/canvas" }) {
   <head>
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex" />
-    ${head({ profile, title: `${profile.name} | Canvas`, description, version, cssHref, themeColor: "#0a0a0c", fonts: "family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1" })}
+    ${head({ profile, title: `${profile.name} | Canvas`, description, version, cssHref, themeColor: "#0a0a0c" })}
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -189,13 +189,14 @@ export function render({ version, cssHref, base = "/canvas" }) {
         <p class="hint mono" id="hint">Drag to pan · scroll to move · pinch or ⌘ + scroll to zoom</p>
         <p class="toast mono" id="toast" role="status"></p>
         <div class="tourbar" id="tourbar" hidden>
-          <button type="button" class="ctl" data-tour-prev aria-label="Previous stop">←</button>
+          <button type="button" class="ctl ctl-prev" data-tour-prev aria-label="Previous stop">${arrow}</button>
           <span class="tour-status"><span class="mono tour-count">1 / ${tour.length}</span><span class="tour-label"></span></span>
-          <button type="button" class="ctl ctl-next" data-tour-next aria-label="Next stop">Next →</button>
+          <button type="button" class="ctl ctl-next" data-tour-next aria-label="Next stop"><span>Next</span>${arrow}</button>
           <button type="button" class="ctl ctl-quiet" data-tour-stop aria-label="End tour">✕</button>
         </div>
       </div>
       <div class="small-screen">
+        <img class="small-companion" src="/assets/companion/look-down.webp" alt="" width="112" height="96" />
         <p class="kicker mono">Canvas mode</p>
         <h1>This view needs a bigger screen.</h1>
         <p class="summary">The canvas is a pannable map of the same content. On a phone, the regular site is the better read.</p>

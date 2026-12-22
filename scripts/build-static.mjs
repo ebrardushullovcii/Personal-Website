@@ -1,6 +1,6 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { dirname, extname, join, sep } from "node:path";
+import { dirname, extname, join, relative } from "node:path";
 import { renderIndex, renderNotFound } from "../site.js";
 import { profile } from "../data.js";
 import { designs } from "../designs/index.js";
@@ -9,21 +9,26 @@ const root = process.cwd();
 const dist = join(root, "dist");
 const version = new Date().toISOString().slice(0, 10).replaceAll("-", "") + "-" + Date.now().toString(36).slice(-4);
 const publicResume = "assets/resume/Ebrar-Dushullovci-Resume.pdf";
-const copiedDirectories = ["assets/fonts", "assets/icons", "assets/companion"];
-const copiedFiles = ["app.js", "companion.js", "assets/og.png", "assets/icon-512.png"];
+const copiedDirectories = ["assets/icons", "assets/companion"];
+const copiedFiles = ["app.js", "companion.js", "assets/og.png", "assets/icon-512.png", "assets/fonts/OFL.txt"];
 
 if (existsSync(dist)) rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
-const write = (relative, contents) => {
-  mkdirSync(dirname(join(dist, relative)), { recursive: true });
-  writeFileSync(join(dist, relative), typeof contents === "string" ? contents.replace(/^[ \t]+$/gm, "") : contents);
+// Git on Windows checks text files out with CRLF. Normalising here keeps every hash and every
+// built file identical to the Netlify build.
+const isText = (file) => [".css", ".html", ".js", ".mjs", ".svg", ".txt", ".xml", ".json", ".md"].includes(extname(file).toLowerCase()) || /LICENSE$/.test(file);
+const readSource = (file) => (isText(file) ? Buffer.from(readFileSync(file, "utf8").replaceAll("\r\n", "\n")) : readFileSync(file));
+
+const write = (path, contents) => {
+  mkdirSync(dirname(join(dist, path)), { recursive: true });
+  writeFileSync(join(dist, path), typeof contents === "string" ? contents.replaceAll("\r\n", "\n").replace(/^[ \t]+$/gm, "") : contents);
 };
 
 // Pages: the main site plus every design variant under /designs/<slug>/.
 const pages = [];
 const indexHtml = renderIndex({ version, cssHref: "/styles.css" });
-writeFileSync(join(root, "index.html"), indexHtml.replace(/^[ \t]+$/gm, ""));
+writeFileSync(join(root, "index.html"), indexHtml.replaceAll("\r\n", "\n").replace(/^[ \t]+$/gm, ""));
 write("index.html", indexHtml);
 write("styles.css", readFileSync(join(root, "styles.css"), "utf8"));
 write("404.html", renderNotFound({ version, cssHref: "/styles.css" }));
@@ -49,12 +54,18 @@ for (const design of designs) {
 
 for (const file of copiedFiles) {
   mkdirSync(dirname(join(dist, file)), { recursive: true });
-  copyFileSync(join(root, file), join(dist, file));
+  writeFileSync(join(dist, file), readSource(join(root, file)));
 }
 // Older browsers and bookmarks request the conventional root favicon directly.
 copyFileSync(join(root, "assets/favicon.ico"), join(dist, "favicon.ico"));
 for (const directory of copiedDirectories) {
-  if (existsSync(join(root, directory))) cpSync(join(root, directory), join(dist, directory), { recursive: true });
+  if (!existsSync(join(root, directory))) continue;
+  for (const entry of readdirSync(join(root, directory), { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = relative(root, join(entry.parentPath, entry.name));
+    mkdirSync(dirname(join(dist, file)), { recursive: true });
+    writeFileSync(join(dist, file), readSource(join(root, file)));
+  }
 }
 
 // Collect every root-absolute local asset referenced by the pages.
@@ -82,12 +93,13 @@ for (const asset of referencedAssets) {
   const source = join(root, asset);
   if (!existsSync(source)) throw new Error(`Referenced local asset does not exist: ${asset}`);
   const keepName = asset === publicResume || copiedDirectories.some((directory) => asset.startsWith(`${directory}/`)) || asset === "assets/og.png";
-  const hash = createHash("sha1").update(readFileSync(source)).digest("hex").slice(0, 8);
+  const bytes = readSource(source);
+  const hash = createHash("sha1").update(bytes).digest("hex").slice(0, 8);
   const target = keepName ? asset : asset.replace(/(\.[a-z0-9]+)$/i, `.${hash}$1`);
   // Keep the shareable PDF filename, but refresh download links when its contents change.
   hashedNames.set(asset, asset === publicResume ? `${target}?v=${hash}` : target);
   mkdirSync(dirname(join(dist, target)), { recursive: true });
-  copyFileSync(source, join(dist, target));
+  writeFileSync(join(dist, target), bytes);
 }
 for (const page of pages) {
   let contents = readFileSync(join(dist, page), "utf8");

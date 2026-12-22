@@ -168,7 +168,7 @@
           <div class="group-head">
             <span>Orb Travel Moves <span class="group-count" id="c-moves" style="margin-left:4px">28</span></span>
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--ink-2)">
-              <input type="checkbox" id="chk-catchup" /> Catch-up
+              <input type="checkbox" id="chk-catchup" /> From off screen
             </label>
           </div>
           <div class="btn-grid" id="list-moves"></div>
@@ -188,7 +188,7 @@
       <div class="poses-toolbar">
         <div>
           <strong style="font-size:16px">All 34 Illustrated Companion Sprites</strong>
-          <span style="color:var(--ink-3);font-size:13px;margin-left:10px">8 brand-new generated poses + 3 cleaned originals · click any pose to preview it on the site</span>
+          <span style="color:var(--ink-3);font-size:13px;margin-left:10px">Click any pose to preview it on the site</span>
         </div>
         <div class="ctrl-row">
           <button class="btn" id="btn-ghost">Overlay rest.png baseline</button>
@@ -253,10 +253,10 @@
       moves.forEach((m) => {
         const b = document.createElement('button');
         b.className = 'act-btn';
-        b.innerHTML = `<span>${m.label}</span>`;
+        b.innerHTML = `<span>${m.label}</span><span class="act-tag">${{ up: '↑', down: '↓', both: '↕' }[m.dir]}</span>`;
         b.addEventListener('click', () => {
           stopReel();
-          api.playMove(m.name, document.getElementById('chk-catchup').checked);
+          api.playMove(m.name, document.getElementById('chk-catchup').checked && Boolean(m.enter));
         });
         moveWrap.append(b);
       });
@@ -277,7 +277,7 @@
       poses.forEach((p) => {
         const card = document.createElement('div');
         card.className = 'pose-card' + (newPoses.has(p) ? ' is-new' : '');
-        card.innerHTML = `<div class="pose-stage"><img class="ghost" src="/assets/companion/rest.png" alt=""/><img class="main" src="/assets/companion/${p}.png" alt="${p}"/></div><div class="pose-name">${p}${newPoses.has(p) ? '<span class="new-pill">NEW</span>' : ''}</div>`;
+        card.innerHTML = `<div class="pose-stage"><img class="ghost" src="/assets/companion/rest.webp" alt=""/><img class="main" src="/assets/companion/${p}.webp" alt="${p}"/></div><div class="pose-name">${p}${newPoses.has(p) ? '<span class="new-pill">NEW</span>' : ''}</div>`;
         card.addEventListener('click', () => {
           api.forcePose(p);
           document.querySelector('[data-tab="stage"]').click();
@@ -306,20 +306,20 @@
       const api = lab(); if (!api) return;
       if (reelTimer) { stopReel(); return; }
       const seq = [
-        () => api.playScene('hero-welcome'),
-        () => api.playMove('cannon-launch'),
+        () => api.playScene('hero'),
+        () => api.playMove('cannon'),
         () => api.playMove('parachute'),
-        () => api.playMove('grapple-swing'),
-        () => api.playMove('ufo-beam'),
-        () => api.playScene('orderific-kitchen'),
-        () => api.playMove('hoverboard'),
-        () => api.playScene('clipvault-blaster'),
-        () => api.playMove('umbrella-gust'),
-        () => api.playScene('showtracker-popcorn'),
+        () => api.playScene('orderific'),
+        () => api.playMove('trampoline'),
+        () => api.playScene('testingmill'),
+        () => api.playMove('ufo'),
+        () => api.playScene('clipvault'),
+        () => api.playScene('showtracker'),
         () => api.playMove('slingshot'),
-        () => api.playScene('timeline-skate'),
-        () => api.playScene('about-yuna'),
-        () => api.playScene('contact-email'),
+        () => api.playScene('timeline'),
+        () => api.playScene('skills'),
+        () => api.playScene('about'),
+        () => api.playScene('contact'),
       ];
       let i = 0;
       const btn = document.getElementById('btn-reel');
@@ -328,7 +328,7 @@
       const next = () => {
         if (i >= seq.length) { stopReel(); return; }
         seq[i++]();
-        reelTimer = setTimeout(next, 5200);
+        reelTimer = setTimeout(next, 6400);
       };
       next();
     });

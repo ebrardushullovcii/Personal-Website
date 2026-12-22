@@ -8,7 +8,7 @@ export const profile = {
   "name": "Ebrar Dushullovci",
   "role": "Senior Full-Stack Software Engineer",
   "tagline": "I build the software that runs real *operations*.",
-  "pitch": "7+ years shipping web, mobile, and desktop software in TypeScript, React/Next.js, Node.js, and C#/.NET. At AutomatedPros I lead teams of 3–5 on Orderific (serving thousands of restaurants) and internal QA and frontend tools, while supporting self-hosted LLM serving. Also part-time Technical Lead at Nordri.",
+  "pitch": "**7+ years** shipping web, mobile, and desktop software in **TypeScript, React/Next.js, Node.js, and C#/.NET**. At AutomatedPros I **lead teams of 3–5** on Orderific (serving **thousands of restaurants**) and internal QA and frontend tools, while supporting self-hosted LLM serving. Also part-time Technical Lead at Nordri.",
   "email": "ebrar.dushullovci@gmail.com",
   "github": "https://github.com/ebrardushullovcii",
   "linkedin": "https://www.linkedin.com/in/ebrar-dushullovci/",
@@ -146,7 +146,7 @@ export const workProjects = [
     "mark": "/assets/projects/orderific-mark.png",
     "tag": "Real-time operations",
     "title": "Restaurant ordering and kitchen platform",
-    "summary": "Ordering and kitchen-display work on Orderific, AutomatedPros' restaurant platform, which serves thousands of restaurants. I lead engineers across architecture, code review and delivery, and work directly with the people using the software.",
+    "summary": "Ordering and kitchen-display work on Orderific, AutomatedPros’ restaurant platform, which serves thousands of restaurants. I lead engineers across architecture, code review and delivery, and work directly with the people using the software.",
     "points": [
       {
         "result": "Kitchen tickets in under a second.",
@@ -365,6 +365,8 @@ export const workProjects = [
     ],
     "stack": "React · Next.js · TypeScript · Figma · Laravel",
     "diagram": {
+      "sim": "figma",
+      "simLabel": "Generate components",
       "nodes": [
         {
           "id": "fig",
@@ -412,11 +414,13 @@ export const workProjects = [
     "index": "04",
     "tag": "Additional engineering work",
     "title": "Self-hosted model serving",
-    "summary": "Diagnosed timeouts and API failures on the team's self-hosted vLLM and llama.cpp model servers (OpenAI-compatible LiteLLM routing to GPU servers behind NGINX, with hosted-API fallback). Evaluated GPU capacity, worked with DevOps on configuration fixes, and wrote agent and tool-calling guidelines.",
+    "summary": "Diagnosed timeouts and API failures on the team’s self-hosted vLLM and llama.cpp model servers (OpenAI-compatible LiteLLM routing to GPU servers behind NGINX, with hosted-API fallback). Evaluated GPU capacity, worked with DevOps on configuration fixes, and wrote agent and tool-calling guidelines.",
     "points": [],
     "outcomes": [],
     "stack": "vLLM · LiteLLM · llama.cpp · Docker · NGINX · Linux",
     "diagram": {
+      "sim": "serving",
+      "simLabel": "Send a request",
       "nodes": [
         {
           "id": "team",
@@ -581,6 +585,23 @@ export const personalProjects = [
   }
 ];
 
+// One line under each section heading, so the page reads as a single story.
+export const sectionIntros = {
+  "work": "The day job. At AutomatedPros I lead teams of 3–5 engineers across a restaurant platform, an internal QA platform, and the tooling around them.",
+  "products": "After hours. Two are out and in daily use, and one is still in development.",
+  "experience": "Support first, then .NET, then running customer experience, and back to engineering by choice."
+};
+
+// The short version of the career, told in About. Every step also exists in `experience` or `milestones`.
+export const path = [
+  { "year": "2016", "label": "Call centre and sales", "note": "Learned to listen for the real problem." },
+  { "year": "2017", "label": "Technical support", "note": "Customer problem-solving, then projects and digital marketing." },
+  { "year": "2019", "label": ".NET developer", "note": "An ERP migration, then desktop software for around 1,000 businesses." },
+  { "year": "2021", "label": "Chief Experience Officer", "note": "Led customer experience and QA for Orderific." },
+  { "year": "2023", "label": "Back to engineering", "note": "Senior full-stack, leading teams of 3–5." },
+  { "year": "2026", "label": "Technical Lead, too", "note": "Part-time at Nordri, a Swiss services marketplace." }
+];
+
 export const heroShots = [
   {
     "id": "orderific",
@@ -588,7 +609,7 @@ export const heroShots = [
     "status": "Live in restaurants",
     "url": "https://orderific.com",
     "image": "/assets/projects/orderific.jpg",
-    "imageAlt": "Orderific restaurant dashboard with sales progress, new customers, weekly stats and latest orders, from Orderific's public site",
+    "imageAlt": "Orderific restaurant dashboard with sales progress, new customers, weekly stats and latest orders, from Orderific’s public site",
     "pan": true
   },
   {
@@ -648,7 +669,7 @@ export const smallProjects = [
 export const experience = [
   {
     "id": "automatedpros-senior",
-    "period": "Jul 2023 - Present",
+    "period": "Jul 2023 – Present",
     "years": "2023 onward",
     "start": "2023-07",
     "end": null,
@@ -665,7 +686,7 @@ export const experience = [
   },
   {
     "id": "nordri",
-    "period": "Aug 2026 - Present",
+    "period": "Aug 2026 – Present",
     "years": "2026 onward",
     "start": "2026-08",
     "end": null,
@@ -676,15 +697,15 @@ export const experience = [
     "summary": "Sole engineer and product decision owner for a Swiss services marketplace in invite-only user testing. Web, mobile and admin with TypeScript, Next.js, Expo/React Native, Convex and Stripe Connect.",
     "points": [
       {
-        "result": "Designed recovery for partial failures between Stripe and Nordri's records.",
+        "result": "Designed recovery for partial failures between Stripe and Nordri’s records.",
         "how": "Incoming webhook events are persisted before processing and retried. Payouts reserve a stable operation record before calling Stripe, so retries reuse it instead of starting a new payout."
       }
     ]
   },
   {
     "id": "infotech-consultant",
-    "period": "Jan 2022 - Aug 2026",
-    "years": "2022 - 26",
+    "period": "Jan 2022 – Aug 2026",
+    "years": "2022–26",
     "start": "2022-01",
     "end": "2026-08",
     "title": ".NET Consultant",
@@ -705,8 +726,8 @@ export const experience = [
   },
   {
     "id": "orderific-cxo",
-    "period": "Nov 2021 - Jul 2023",
-    "years": "2021 - 23",
+    "period": "Nov 2021 – Jul 2023",
+    "years": "2021–23",
     "start": "2021-11",
     "end": "2023-07",
     "title": "Chief Experience Officer",
@@ -719,8 +740,8 @@ export const experience = [
   },
   {
     "id": "infotech-developer",
-    "period": "Aug 2019 - Jan 2022",
-    "years": "2019 - 22",
+    "period": "Aug 2019 – Jan 2022",
+    "years": "2019–22",
     "start": "2019-08",
     "end": "2022-01",
     "title": ".NET Developer",
@@ -734,7 +755,7 @@ export const experience = [
   },
   {
     "id": "crea-ko",
-    "period": "Jan 2019 - Jul 2019",
+    "period": "Jan 2019 – Jul 2019",
     "years": "2019",
     "start": "2019-01",
     "end": "2019-07",
@@ -750,36 +771,42 @@ export const milestones = [
   {
     "date": "2016-05",
     "label": "First job: call centre and sales",
+    "short": "Call centre and sales",
     "detail": "Tregi Kosovo. Learned to listen for the real problem.",
     "kind": "earlier"
   },
   {
     "date": "2017-06",
     "label": "Technical support, Bit by Bit",
+    "short": "Technical support",
     "detail": "Technical support and customer problem-solving.",
     "kind": "earlier"
   },
   {
     "date": "2017-12",
     "label": "Digital marketing and project management, Beautyque",
+    "short": "Marketing and projects",
     "detail": "Project management and digital marketing at Beautyque.",
     "kind": "earlier"
   },
   {
     "date": "2019-01",
     "label": "Became a developer",
+    "short": "Became a developer",
     "detail": "CREA-KO, migrating an ERP from .NET Framework to .NET Core MVC.",
     "kind": "career"
   },
   {
     "date": "2021-11",
     "label": "Chief Experience Officer",
+    "short": "Chief Experience Officer",
     "detail": "Led customer experience and QA for Orderific, a product within AutomatedPros.",
     "kind": "career"
   },
   {
     "date": "2023-07",
     "label": "Back to hands-on engineering",
+    "short": "Back to engineering",
     "detail": "Senior Full-Stack Software Engineer at AutomatedPros.",
     "kind": "career"
   },
@@ -825,6 +852,7 @@ export const milestones = [
   {
     "date": "2026-08",
     "label": "Started Nordri",
+    "short": "Started Nordri",
     "detail": "Technical Lead, part-time and concurrent. Swiss services marketplace in invite-only user testing.",
     "kind": "career"
   }
@@ -872,7 +900,7 @@ export const about = {
 };
 
 export const contact = {
-  "heading": "Tell me what you're building.",
+  "heading": "Tell me what you’re building.",
   "body": "Open to senior full-stack and product engineering roles, working remotely from Prishtina. A few lines about the product, the team and what you need is the best way to start.",
   "fit": [
     "Full-stack product engineering",

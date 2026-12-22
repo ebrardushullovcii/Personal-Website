@@ -1,2848 +1,2439 @@
-/* Art-directed illustrated companion engine:
-   28 orb-to-orb travel moves, 17 scroll-persistent contextual page scenes (video-synced),
-   14 reactions/physics/easter eggs, 34 illustrated chibi poses, and local Lab API. */
-(function initCompanion() {
-  const nav = document.querySelector('.dotnav');
-  const actor = nav?.querySelector('.orb-companion');
-  if (!actor) return;
+/* The companion: a small illustrated Ebrar who lives on this page.
+
+   Five rules keep him believable:
+   1. He always stands on something real: an orb on the section rail, or the top edge of a card.
+   2. On a card he belongs to the page. He is positioned in document space, so the browser scrolls
+      him together with the card and he slides under the header with it. Nothing chases the scroll.
+   3. He never crosses text. If the way is clear he hops. If it is not, he drops out of sight and
+      climbs up from behind the next card.
+   4. Direction decides the vehicle. What falls goes down, what climbs goes up.
+   5. He waits while you scroll, turns up once you stop, and calms down while you read.
+
+   Behaviour is written as generators: every `yield` is one frame, and replacing the running
+   script cancels everything it was doing. Props that no script touched this frame vanish on their
+   own, so an interrupted trick can never leave an umbrella behind. */
+(() => {
+  const layer = document.querySelector("[data-companion]");
+  if (!layer) return;
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const actor = $(".companion", layer);
+  const clipEl = $(".cp-clip", layer);
+  const bodyEl = $(".cp-body", layer);
+  const spriteEl = $(".cp-sprite", layer);
+  const gazeEl = $(".cp-gaze", layer);
+  const shadowEl = $(".cp-shadow", layer);
+  const backEl = $(".cp-back", layer);
+  const frontEl = $(".cp-front", layer);
+  const fxEl = $(".cp-fx", layer);
+  const hit = $(".cp-hit", layer);
+  const statusEl = $(".cp-status", layer);
+  const header = $(".site-header");
+  const orbs = [...document.querySelectorAll(".dotnav a")];
 
   const params = new URLSearchParams(location.search);
-  const snapshotMode = params.get('snapshot') === '1';
-  const labParam = params.get('lab') === '1';
-  const reviewAction = params.get('companion-review');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const desktop = matchMedia('(min-width: 861px)');
-  const hover = matchMedia('(hover: hover)');
+  const LAB = params.get("lab") === "1";
+  const SNAPSHOT = params.get("snapshot") === "1";
+  const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const wide = matchMedia("(min-width: 861px)");
+  const canHover = matchMedia("(hover: hover)");
 
-  function ensureMobileCameo() {
-    if (desktop.matches) return;
-    const contactIntro = document.querySelector('#contact .intro');
-    if (contactIntro && !document.querySelector('.companion-mobile-cameo')) {
-      const wrap = document.createElement('button');
-      wrap.type = 'button';
-      wrap.className = 'companion-mobile-cameo';
-      wrap.setAttribute('aria-label', 'Say hello to the companion');
-      wrap.innerHTML = '<img src="/assets/companion/wave.png" alt="" width="54" height="48" loading="lazy" />';
-      const mobilePoses = ['wave', 'launch', 'yuna-pet', 'popcorn-munch', 'blaster-aim', 'sit-dangle'];
-      let idx = 0;
-      wrap.addEventListener('click', () => {
-        idx = (idx + 1) % mobilePoses.length;
-        const img = wrap.querySelector('img');
-        if (img) img.src = `/assets/companion/${mobilePoses[idx]}.png`;
-        wrap.classList.remove('is-happy');
-        void wrap.offsetWidth;
-        wrap.classList.add('is-happy');
-        setTimeout(() => wrap.classList.remove('is-happy'), 420);
-      });
-      contactIntro.after(wrap);
-    }
-  }
-  ensureMobileCameo();
-
-  const image = actor.querySelector('img');
-  const sprite = actor.querySelector('.companion-sprite');
-  const shadow = actor.querySelector('.companion-shadow');
-  const fxLayer = actor.querySelector('.companion-fx');
-  const attentionLayer = image.cloneNode();
-  attentionLayer.className = 'companion-attention';
-  sprite.append(attentionLayer);
-
-  const hit = actor.querySelector('.companion-hit');
-  const status = actor.querySelector('.companion-status');
-  const ring = actor.querySelector('.companion-ring');
-  const tether = actor.querySelector('.companion-tether');
-  const propsSvg = tether.parentNode;
-  const edge = actor.querySelector('.companion-edge');
-  const balloon = actor.querySelector('.companion-balloon');
-
-  // Extra SVG props inside the companion SVG layer
-  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-  defs.innerHTML = '<linearGradient id="companionWaveGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff0be"/><stop offset="50%" stop-color="#ffb454"/><stop offset="100%" stop-color="#7fe0b0"/></linearGradient>';
-  propsSvg.prepend(defs);
-
-  const hook = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-  hook.setAttribute('r', '3');
-  hook.classList.add('companion-rope-hook');
-  propsSvg.append(hook);
-
-  const wavePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  wavePath.classList.add('companion-wave-path');
-  propsSvg.append(wavePath);
-
-  const zipPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  zipPath.classList.add('companion-zipline-path');
-  propsSvg.append(zipPath);
-
-  const grappleLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  grappleLine.classList.add('companion-grapple-line');
-  propsSvg.append(grappleLine);
-
-  const grappleHook = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-  grappleHook.setAttribute('r', '4');
-  grappleHook.classList.add('companion-grapple-hook');
-  propsSvg.append(grappleHook);
-
-  const backSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  backSvg.setAttribute('class', 'companion-props-back');
-  backSvg.setAttribute('aria-hidden', 'true');
-  backSvg.setAttribute('width', '1');
-  backSvg.setAttribute('height', '1');
-  actor.prepend(backSvg);
-
-  const slingBand = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  slingBand.classList.add('companion-sling-band');
-  backSvg.append(slingBand);
-
-  const ribbonA = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  ribbonA.classList.add('companion-ribbon-a');
-  propsSvg.append(ribbonA);
-
-  const ribbonB = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  ribbonB.classList.add('companion-ribbon-b');
-  propsSvg.append(ribbonB);
-
-  const gustPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  gustPath.classList.add('companion-gust-path');
-  propsSvg.append(gustPath);
-
-  const portals = document.createElement('span');
-  portals.className = 'companion-portals';
-  portals.setAttribute('aria-hidden', 'true');
-  portals.innerHTML = '<span class="companion-portal"><i class="portal-back"></i><i class="portal-front"></i></span><span class="companion-portal"><i class="portal-back"></i><i class="portal-front"></i></span>';
-  nav.append(portals);
-  const portalRings = [...portals.children];
-
-  const plane = document.createElement('span');
-  plane.className = 'companion-plane';
-  plane.setAttribute('aria-hidden', 'true');
-  plane.innerHTML = '<svg viewBox="0 0 52 20"><path fill="#eec878" d="M1 5 51 1 29 19 19 10Z"/><path fill="#fff0c1" d="M1 5 51 1 19 10Z"/><path fill="none" stroke="#b5843e" stroke-width="1" d="m19 10 32-9-22 18"/></svg>';
-  actor.append(plane);
-
-  const board = document.createElement('span');
-  board.className = 'companion-board';
-  board.setAttribute('aria-hidden', 'true');
-  board.innerHTML = '<svg viewBox="0 0 56 16"><rect x="3" y="4" width="50" height="6" rx="3" fill="#463222" stroke="#ffb454" stroke-width="1.4"/><line x1="12" y1="7" x2="44" y2="7" stroke="#ffcd85" stroke-width="1.2" opacity=".7"/><circle cx="15" cy="13" r="3" fill="#f2efe9" stroke="#221e1a" stroke-width="1"/><circle cx="41" cy="13" r="3" fill="#f2efe9" stroke="#221e1a" stroke-width="1"/></svg>';
-  actor.append(board);
-
-  const chute = document.createElement('span');
-  chute.className = 'companion-chute';
-  chute.setAttribute('aria-hidden', 'true');
-  // 100% opaque scalloped canopy; grip handle at (48, 82) aligns right inside grab.png's raised right fist (+30px, -65px)!
-  chute.innerHTML = '<svg viewBox="0 0 96 86"><path d="M8 38 C12 6, 84 6, 88 38 Q78 32 68 38 Q58 32 48 38 Q38 32 28 38 Q18 32 8 38 Z" fill="#1a1a22" stroke="#ffb454" stroke-width="1.8"/><path d="M28 38 C31 10, 65 10, 68 38 Q58 32 48 38 Q38 32 28 38 Z" fill="#ffb454"/><path d="M42 38 C44 13, 52 13, 54 38 Q48 34 42 38 Z" fill="#fff2cc"/><line x1="12" y1="36" x2="43" y2="81" stroke="#e4c586" stroke-width="1.25"/><line x1="30" y1="36" x2="46" y2="81" stroke="#e4c586" stroke-width="1.25"/><line x1="66" y1="36" x2="50" y2="81" stroke="#e4c586" stroke-width="1.25"/><line x1="84" y1="36" x2="53" y2="81" stroke="#e4c586" stroke-width="1.25"/><rect x="41" y="79" width="14" height="4" rx="2" fill="#ffb454" stroke="#3a2810" stroke-width="0.8"/></svg>';
-  actor.append(chute);
-
-  const tramp = document.createElement('span');
-  tramp.className = 'companion-tramp';
-  tramp.setAttribute('aria-hidden', 'true');
-  tramp.innerHTML = '<svg viewBox="0 0 52 18"><ellipse cx="26" cy="7" rx="23" ry="5" fill="#1e1e26" stroke="#ffb454" stroke-width="1.6"/><ellipse cx="26" cy="7" rx="15" ry="2.8" fill="#ffb454" opacity=".25"/><line x1="8" y1="9" x2="5" y2="17" stroke="#a69c8f" stroke-width="1.6"/><line x1="44" y1="9" x2="47" y2="17" stroke="#a69c8f" stroke-width="1.6"/><line x1="26" y1="12" x2="26" y2="17" stroke="#a69c8f" stroke-width="1.4"/></svg>';
-  actor.append(tramp);
-
-  // Cannon aims LEFT-OUTWARD into open canvas (never at the right browser wall!), barrel & muzzle flash rotate dynamically
-  const cannon = document.createElement('span');
-  cannon.className = 'companion-cannon';
-  cannon.setAttribute('aria-hidden', 'true');
-  cannon.innerHTML = '<svg viewBox="0 0 60 44"><defs><radialGradient id="cannonFlashGrad"><stop offset="0%" stop-color="#fff8d6"/><stop offset="45%" stop-color="#ffb454"/><stop offset="100%" stop-color="#ffb454" stop-opacity="0"/></radialGradient></defs><g class="cannon-barrel"><circle class="cannon-flash" cx="2" cy="22" r="13" fill="url(#cannonFlashGrad)" opacity="0"/><path d="M12 13 L42 15 C46 15.5 48 18 48 22 C48 26 46 28.5 42 29 L12 31 Z" fill="#23232c" stroke="#ffb454" stroke-width="1.5"/><rect x="6" y="11" width="7" height="22" rx="2.5" fill="#e5a342" stroke="#fff0c1" stroke-width="1"/><circle cx="48" cy="22" r="3" fill="#ffb454"/></g><path d="M24 31 L42 31 L45 38 L21 38 Z" fill="#3a2c1e" stroke="#c89246" stroke-width="1.2"/><circle cx="33" cy="34" r="7.5" fill="#27211a" stroke="#ffcd85" stroke-width="1.6"/><circle cx="33" cy="34" r="2.5" fill="#ffb454"/></svg>';
-  actor.append(cannon);
-  const cannonBarrel = cannon.querySelector('.cannon-barrel');
-  const cannonFlash = cannon.querySelector('.cannon-flash');
-
-  const pogo = document.createElement('span');
-  pogo.className = 'companion-pogo';
-  pogo.setAttribute('aria-hidden', 'true');
-  // Prominent front-layered pogo stick with clear T-handle, chrome shaft, footpegs, coiled amber spring & orb-contact rubber tip!
-  pogo.innerHTML = '<svg viewBox="0 0 32 58"><rect x="4" y="3" width="24" height="4.5" rx="2.2" fill="#ffb454" stroke="#3a2810" stroke-width="0.9"/><line x1="16" y1="7.5" x2="16" y2="33" stroke="#e4ded4" stroke-width="3.4" stroke-linecap="round"/><rect x="7" y="29" width="18" height="4" rx="2" fill="#ffb454" stroke="#3a2810" stroke-width="0.9"/><path d="M11.5 34 L20.5 37.5 L11.5 41 L20.5 44.5 L11.5 48 L16 51.5" fill="none" stroke="#ffb454" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="51.5" width="10" height="5" rx="2.5" fill="#f5f1ea" stroke="#3a2810" stroke-width="0.9"/></svg>';
-  actor.append(pogo);
-
-  const hoverboard = document.createElement('span');
-  hoverboard.className = 'companion-hoverboard';
-  hoverboard.setAttribute('aria-hidden', 'true');
-  hoverboard.innerHTML = '<svg viewBox="0 0 64 22"><ellipse cx="32" cy="17" rx="22" ry="4" fill="rgba(127,224,176,0.34)"/><path d="M8 9 Q32 4 56 9 Q60 11 55 13 Q32 16 9 13 Q4 11 8 9 Z" fill="#1d1e26" stroke="#7fe0b0" stroke-width="1.5"/><line x1="16" y1="10.5" x2="48" y2="10.5" stroke="#ffb454" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14.5" r="2.6" fill="#7fe0b0"/><circle cx="48" cy="14.5" r="2.6" fill="#7fe0b0"/></svg>';
-  actor.append(hoverboard);
-
-  const ufo = document.createElement('span');
-  ufo.className = 'companion-ufo';
-  ufo.setAttribute('aria-hidden', 'true');
-  ufo.innerHTML = '<svg viewBox="0 0 84 148"><polygon class="ufo-beam-cone" points="28,32 56,32 76,144 8,144" fill="url(#ufoBeamGrad)" opacity="0.72"/><defs><linearGradient id="ufoBeamGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7fe0b0" stop-opacity="0.55"/><stop offset="55%" stop-color="#ffb454" stop-opacity="0.24"/><stop offset="100%" stop-color="#ffb454" stop-opacity="0"/></linearGradient></defs><path d="M26 22 C28 8, 56 8, 58 22 Z" fill="rgba(127,224,176,0.32)" stroke="#7fe0b0" stroke-width="1.4"/><ellipse cx="42" cy="24" rx="30" ry="8.5" fill="#22232c" stroke="#ffb454" stroke-width="1.5"/><circle cx="24" cy="24" r="2.2" fill="#ffcd85"/><circle cx="42" cy="26" r="2.4" fill="#7fe0b0"/><circle cx="60" cy="24" r="2.2" fill="#ffcd85"/></svg>';
-  actor.append(ufo);
-  const ufoBeamCone = ufo.querySelector('.ufo-beam-cone');
-
-  const slingshot = document.createElement('span');
-  slingshot.className = 'companion-slingshot';
-  slingshot.setAttribute('aria-hidden', 'true');
-  // Wide 72px-apart walnut Y-fork strictly BEHIND body (z-index: 1); elastic bands sit in backSvg (z-index: 2) behind sprite (z-index: 3)
-  slingshot.innerHTML = '<svg viewBox="0 0 84 64"><path d="M42 62 L42 38 M42 38 L6 10 M42 38 L78 10" fill="none" stroke="#6b4523" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 62 L42 38 M42 38 L6 10 M42 38 L78 10" fill="none" stroke="#c89246" stroke-width="1.6" stroke-linecap="round" opacity=".6"/><circle cx="6" cy="10" r="4" fill="#ffb454" stroke="#3a2810" stroke-width="1"/><circle cx="78" cy="10" r="4" fill="#ffb454" stroke="#3a2810" stroke-width="1"/></svg>';
-  actor.prepend(slingshot);
-
-  const umbrella = document.createElement('span');
-  umbrella.className = 'companion-umbrella';
-  umbrella.setAttribute('aria-hidden', 'true');
-  // Shaft & J-hook sit at x=39 inside left:-9px/w:78px -> exact x=+30px raised grab fist (completely clear of eye/face!)
-  umbrella.innerHTML = '<svg viewBox="0 0 78 68"><path d="M6 34 C12 6, 66 6, 72 34 Q61 28 50 34 Q39 28 28 34 Q17 28 6 34 Z" fill="#1a1a22" stroke="#ffb454" stroke-width="1.8"/><path d="M28 34 C31 11, 47 11, 50 34 Q39 28 28 34 Z" fill="#2c2834" stroke="#ffcd85" stroke-width="1.1"/><line x1="39" y1="8" x2="39" y2="59" stroke="#e4c586" stroke-width="2.1" stroke-linecap="round"/><path d="M39 59 C39 65, 31 65, 31 60" fill="none" stroke="#ffb454" stroke-width="2.3" stroke-linecap="round"/></svg>';
-  actor.append(umbrella);
-
-  const comet = document.createElement('span');
-  comet.className = 'companion-comet';
-  comet.setAttribute('aria-hidden', 'true');
-  comet.innerHTML = '<svg viewBox="0 0 90 40"><defs><linearGradient id="cometGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff8d6" stop-opacity="0.95"/><stop offset="45%" stop-color="#ffb454" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffb454" stop-opacity="0"/></linearGradient></defs><path d="M12 20 Q46 5 88 18 Q46 35 12 20 Z" fill="url(#cometGrad)"/><circle cx="15" cy="20" r="8" fill="#fff6d2" opacity="0.85"/></svg>';
-  actor.append(comet);
-
-  const scanline = document.createElement('span');
-  scanline.className = 'companion-scanline';
-  scanline.setAttribute('aria-hidden', 'true');
-  actor.append(scanline);
-
-  const clouds = document.createElement('span');
-  clouds.className = 'companion-clouds';
-  clouds.setAttribute('aria-hidden', 'true');
-  const cloudSvg = '<svg viewBox="0 0 58 28"><path d="M14 24 H44 C51 24 54 19 52 14 C50 9 44 8 40 10 C38 4 28 3 23 8 C17 6 10 10 10 16 C6 17 6 24 14 24 Z" fill="rgba(242,239,233,0.9)" stroke="#ffb454" stroke-width="1.2"/></svg>';
-  clouds.innerHTML = `<i>${cloudSvg}</i><i>${cloudSvg}</i><i>${cloudSvg}</i>`;
-  nav.append(clouds);
-
-  const boomer = document.createElement('span');
-  boomer.className = 'companion-boomer';
-  boomer.setAttribute('aria-hidden', 'true');
-  boomer.innerHTML = '<svg viewBox="0 0 28 28"><path d="M5 6 C14 3, 23 11, 22 23 C17 21, 14 15, 13 13 C11 12, 7 11, 5 6 Z" fill="#ffb454" stroke="#fff0be" stroke-width="1.3"/></svg>';
-  actor.append(boomer);
-
-  const chefHat = document.createElement('span');
-  chefHat.className = 'companion-chef-hat';
-  chefHat.setAttribute('aria-hidden', 'true');
-  chefHat.innerHTML = '<svg viewBox="0 0 38 30"><path d="M8 22 C4 20, 4 11, 11 10 C12 4, 26 4, 27 10 C34 11, 34 20, 30 22 Z" fill="#f7f4ee" stroke="#c8bfb0" stroke-width="1.2"/><rect x="9" y="21" width="20" height="6" rx="2" fill="#ede7dc" stroke="#c8bfb0" stroke-width="1"/></svg>';
-  actor.append(chefHat);
-
-  const brazier = document.createElement('span');
-  brazier.className = 'companion-brazier';
-  brazier.setAttribute('aria-hidden', 'true');
-  brazier.innerHTML = '<svg viewBox="0 0 38 26"><path d="M5 10 H33 L29 19 H9 Z" fill="#26262e" stroke="#969088" stroke-width="1.2"/><ellipse cx="19" cy="10" rx="13" ry="3.2" fill="#ff7438"/><ellipse cx="19" cy="9.5" rx="8" ry="1.8" fill="#ffd97d"/><line x1="11" y1="19" x2="8" y2="25" stroke="#969088" stroke-width="1.5"/><line x1="27" y1="19" x2="30" y2="25" stroke="#969088" stroke-width="1.5"/></svg>';
-  actor.append(brazier);
-
-  const juggleOrbs = document.createElement('span');
-  juggleOrbs.className = 'companion-juggle-orbs';
-  juggleOrbs.setAttribute('aria-hidden', 'true');
-  juggleOrbs.innerHTML = '<i></i><i></i><i></i>';
-  actor.append(juggleOrbs);
-
-  const steps = document.createElement('span');
-  steps.className = 'companion-stars';
-  steps.setAttribute('aria-hidden', 'true');
-  steps.innerHTML = '<i></i><i></i>';
-  nav.append(steps);
-
-  const links = [...nav.querySelectorAll('a')];
-  const poses = [
-    'rest', 'crouch', 'launch', 'tuck', 'land', 'wings', 'balloon', 'wave',
-    'grab', 'compress', 'push', 'balloon-pull', 'balloon-arrive', 'release',
-    'look-left', 'look-right', 'look-down', 'typing-a', 'typing-b', 'surprise',
-    'ouch', 'recover', 'swat', 'kick', 'dodge', 'recoil',
-    'sit-dangle', 'blaster-aim', 'blaster-fire', 'popcorn-watch', 'popcorn-munch',
-    'inspect', 'sleep', 'yuna-pet',
+  /* ---------- sprites: one sheet, same order as scripts/make-companion-sheet.mjs ---------- */
+  const POSES = [
+    "rest", "crouch", "launch", "tuck", "land", "wave", "sit-dangle",
+    "look-left", "look-right", "look-down", "grab", "compress", "push", "recover",
+    "recoil", "dodge", "swat", "kick", "ouch", "surprise", "release",
+    "typing-a", "typing-b", "inspect", "blaster-aim", "blaster-fire", "popcorn-watch", "popcorn-munch",
+    "sleep", "yuna-pet", "wings", "balloon", "balloon-pull", "balloon-arrive",
   ];
-  const assetVersion = document.querySelector('script[src^="/app.js"]')?.getAttribute('src')?.split('?')[1] ?? 'pose-v5';
-  const cache = Object.fromEntries(poses.map((name) => {
-    const img = new Image();
-    img.src = `/assets/companion/${name}.png?${assetVersion}`;
-    return [name, img];
-  }));
+  const COLS = 7;
+  const ROWS = 5;
+  const SHEET = `/assets/companion/sheet.webp?v=${layer.dataset.v || "1"}`;
+  // Measured distance between the lowest visible pixel and the bottom of the frame, so feet touch the ground.
+  const FOOT_GAP = { "blaster-aim": 2, "blaster-fire": 2, inspect: 2, sleep: 2, "yuna-pet": 2, "popcorn-watch": 1, "popcorn-munch": 1 };
+  const SIT = 16; // how far the legs hang over the edge when he sits
+  const TALL = 68; // feet to hair
 
-  // 28 Distinct Orb-to-Orb Travel Moves (3x+ the original 9!)
-  const actions = [
-    { name: 'springboard', label: 'Springboard Jump', weight: 2.8, duration: 1260, cooldown: 3600, short: true },
-    { name: 'edge-vault', label: 'Edge Vault', weight: 2.4, duration: 1800, cooldown: 5800 },
-    { name: 'rope-climb', label: 'Rope Climb', weight: 2.2, duration: 2300, cooldown: 7500 },
-    { name: 'orb-wrap', label: 'Orb Orbit Wrap', weight: 2.1, duration: 1480, cooldown: 5600, short: true },
-    { name: 'paper-plane', label: 'Paper Plane Glide', weight: 2.0, duration: 2100, cooldown: 9000 },
-    { name: 'skateboard', label: 'Skateboard Kickflip', weight: 2.4, duration: 1850, cooldown: 6800 },
-    { name: 'jetpack', label: 'Brass Jetpack Boost', weight: 2.2, duration: 1750, cooldown: 9500 },
-    { name: 'parachute', label: 'Parachute Drift', weight: 2.1, duration: 2350, cooldown: 9500 },
-    { name: 'trampoline', label: 'Trampoline Flip', weight: 2.2, duration: 1950, cooldown: 8200 },
-    { name: 'zipline', label: 'Diagonal Zipline', weight: 2.2, duration: 1750, cooldown: 8000 },
-    { name: 'boomerang-dash', label: 'Boomerang Catch', weight: 2.0, duration: 2000, cooldown: 9200 },
-    { name: 'wave-surf', label: 'Sine-Wave Surf', weight: 2.1, duration: 1850, cooldown: 8600 },
-    { name: 'afterimage-dash', label: 'Afterimage Blink', weight: 2.0, duration: 1280, cooldown: 8500 },
-    { name: 'cannon-launch', label: 'Aimed Cannon Shot', weight: 2.2, duration: 1920, cooldown: 9800 },
-    { name: 'grapple-swing', label: 'Grappling Hook Swing', weight: 2.4, duration: 1880, cooldown: 8200 },
-    { name: 'pogo-bounce', label: 'Pogo Stick Hop', weight: 2.3, duration: 1920, cooldown: 8400 },
-    { name: 'hoverboard', label: 'Glow Hoverboard', weight: 2.4, duration: 1780, cooldown: 8000 },
-    { name: 'ufo-beam', label: 'Mini UFO Beam', weight: 2.1, duration: 2350, cooldown: 11500 },
-    { name: 'slingshot', label: 'Elastic Slingshot', weight: 2.3, duration: 1850, cooldown: 8800 },
-    { name: 'ribbon-spiral', label: 'Twin Ribbon Helix', weight: 2.1, duration: 1950, cooldown: 9200 },
-    { name: 'cloud-hop', label: 'Stepping Clouds', weight: 2.3, duration: 2100, cooldown: 9000 },
-    { name: 'meteor-drop', label: 'Comet Arc Dive', weight: 2.2, duration: 1620, cooldown: 9400 },
-    { name: 'umbrella-gust', label: 'Umbrella Breeze', weight: 2.3, duration: 2180, cooldown: 9400 },
-    { name: 'teleport-scan', label: 'Hologram Scan Blink', weight: 2.1, duration: 1680, cooldown: 9600 },
-    { name: 'balloon', label: 'Golden Balloon Float', weight: 1.5, duration: 2150, cooldown: 13000 },
-    { name: 'star-steps', label: 'Star Stepping Stones', weight: 1.4, duration: 2200, cooldown: 11000 },
-    { name: 'portal', label: 'Twin Portals', weight: 1.2, duration: 2050, cooldown: 13500 },
-    { name: 'wings', label: 'Feathered Wings Swoop', weight: 1.1, duration: 1780, cooldown: 15000 },
-  ];
+  /* ---------- small maths ---------- */
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const easeIn = (t) => t * t;
+  const easeOut = (t) => 1 - (1 - t) * (1 - t);
+  const arc = (t) => Math.sin(clamp(t, 0, 1) * Math.PI);
+  const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-  // Virtual clock for /__lab speed & pause controls
+  /* ---------- clock (the Lab can slow it down or stop it) ---------- */
   let speed = 1;
   let paused = false;
-  let debugOutlines = false;
-  let simNow = performance.now();
-  let lastReal = performance.now();
-  function advanceClock(realNow) {
-    const dt = Math.min(64, Math.max(0, realNow - lastReal));
-    lastReal = realNow;
-    if (!paused) simNow += dt * speed;
-    return simNow;
-  }
-  function syncClock(realNow = performance.now()) {
-    const dt = Math.min(60000, Math.max(0, realNow - lastReal));
-    lastReal = realNow;
-    if (!paused) simNow += dt * speed;
-    return simNow;
-  }
+  let clock = 0;
+  let lastReal = 0;
+  let stamp = 0;
+  let raf = 0;
 
-  const used = new Map();
-  const bags = { normal: [], catchup: [] };
-  const visitedStages = new Map();
-  let previous = '', lastCompleted = '', travelId = 0;
-  let impactTimer = 0, impactEffect = null, drag = null, toss = null, suppressClickUntil = 0;
-  let reaction = null, lastReaction = '', lastClick = -Infinity, gaze = 'rest';
-  let idleScene = null, idleTimer = 0, previousScene = '';
-  let stageVisit = null;
-  let balloonRide = null;
-  let forcedPose = null;
-  let lastActivityAt = simNow;
-  let idleDeadline = simNow + 2400;
-  let touching = false;
-  let drawn = { y: 0, x: 0, pose: 'rest', lift: 0 };
-  let lastTargetChange = -Infinity, fastScrollAt = -Infinity, clickGrace = -Infinity;
-  let previousScroll = scrollY, scrollTime = performance.now();
-  let current = 0, wanted = 0, trip = null, frame = 0, restUntil = 0, lastPose = '', idleStart = simNow, debounce = 0;
-  let heroGreeted = false;
-  let filmCameo = null;
+  /* ---------- him ---------- */
+  const B = {
+    space: "rail", x: 0, y: 0, // the point under his feet, in viewport ("rail") or document ("page") space
+    pose: "rest", flip: 1, rot: 0, spin: 0, ox: 0, lift: 0, depth: 0,
+    behind: false, hidden: true, alpha: 1, wipe: 0,
+  };
+  const S = { mode: "off", anchor: null, orb: 0, want: 0, from: "top", since: 0, visits: {} };
+  const busy = () => ["move", "drag", "fall", "ride"].includes(S.mode);
+  const live = () => !calmMotion.matches && !SNAPSHOT;
+  const size = () => (wide.matches ? 1 : innerWidth < 350 ? 0.8 : 0.88);
+  const headerH = () => header?.offsetHeight || 0;
+  const railReady = () => wide.matches && innerHeight > 460 && orbs.length > 0;
 
-  const ease = (t) => t * t * (3 - 2 * t);
-  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-  const mix = (a, b, t) => a + (b - a) * t;
-  // Exact world-space fist coordinates of grab.png (+30.2, -64.8 from sprite bottom at y=-11-lift) under any rotation & mirror!
-  function rotatedFist(x, angleDeg, sx = 1, lift = 0) {
-    const dx = 30.2 * sx;
-    const dy = -64.8;
-    const rad = (angleDeg * Math.PI) / 180;
-    return {
-      x: x + dx * Math.cos(rad) - dy * Math.sin(rad),
-      y: dx * Math.sin(rad) + dy * Math.cos(rad) - 11 - lift,
-    };
-  }
-  const navRect = () => nav.getBoundingClientRect();
-  const railCenter = () => navRect().right - 22;
-  const position = (index) => {
-    const orb = links[index].querySelector('.dot');
-    const rect = orb.getBoundingClientRect();
-    return rect.top - navRect().top + rect.height / 2;
+  /* ---------- weight: one spring squashes and stretches him ---------- */
+  let squash = 0;
+  let squashV = 0;
+  const jolt = (force) => { squashV += force; };
+  const settleSpring = (dt) => {
+    for (let left = dt; left > 0; left -= 8) {
+      const h = Math.min(8, left);
+      squashV += (-0.00056 * squash - 0.0196 * squashV) * h;
+      squash += squashV * h;
+    }
+    squash = clamp(squash, -0.22, 0.3);
   };
 
-  function emitState() {
-    actor.dispatchEvent(new CustomEvent('companionstate', {
-      bubbles: true,
-      detail: {
-        action: actor.dataset.action || 'rest',
-        pose: drawn.pose,
-        stage: stageVisit?.id || '',
-        phase: stageVisit?.phase || (trip ? 'travel' : 'rail'),
-        anchor: actor.dataset.anchor || '',
-        videoTime: actor.dataset.videoTime || '',
-        current, wanted, speed, paused,
-        x: Math.round(drawn.x),
-        y: Math.round(drawn.y),
-      },
-    }));
-  }
-
-  function shuffle(pool) {
-    return pool.map((action) => {
-      const sample = new Uint32Array(1);
-      crypto.getRandomValues(sample);
-      return { action, key: -Math.log((sample[0] + 1) / 4294967297) / action.weight };
-    }).sort((a, b) => a.key - b.key).map((entry) => entry.action.name);
-  }
-
-  function choose(now, catchup = false, index = wanted, startY = position(current), physicalEntry = false) {
-    catchup ||= reviewAction === 'hurry' || (now - fastScrollAt < 650 && now > clickGrace);
-    const review = actions.find((action) => action.name === (reviewAction === 'tether-swing' ? 'rope-climb' : reviewAction));
-    if (review && !catchup) return { ...review, mode: 'normal' };
-    const distance = Math.abs(position(index) - startY), mode = catchup ? 'catchup' : 'normal';
-    const safe = catchup
-      ? actions.filter((a) => ['springboard', 'wings', 'paper-plane', 'portal', 'orb-wrap', 'jetpack', 'afterimage-dash', 'skateboard', 'hoverboard', 'meteor-drop', 'teleport-scan'].includes(a.name) && (!physicalEntry || a.name !== 'portal'))
-      : actions;
-    const goingUp = position(index) < startY - 12;
-    let eligible = safe.filter((a) => (!a.short || distance < 115 || (catchup && a.name === 'springboard')) && (!goingUp || a.name !== 'parachute') && (innerHeight > 650 || !['edge-vault', 'balloon', 'rope-climb', 'parachute', 'ufo-beam'].includes(a.name)));
-    const fresh = eligible.filter((a) => a.name !== previous && a.name !== lastCompleted);
-    if (fresh.length) eligible = fresh;
-    else if (eligible.some((a) => a.name !== previous)) eligible = eligible.filter((a) => a.name !== previous);
-    let pending = bags[mode].filter((name) => eligible.some((a) => a.name === name));
-    if (!pending.length) {
-      bags[mode] = shuffle(safe);
-      pending = bags[mode].filter((name) => eligible.some((a) => a.name === name));
+  /* ==========================================================================
+     Props and effects
+     ========================================================================== */
+  const svg = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inner}</svg>`;
+  // [markup, origin x, origin y, layer]. The origin is the point that gets placed: a grip, a deck, a wheelbase.
+  const PROPS = {
+    umbrella: [svg(78, 68, '<path d="M6 34C12 6 66 6 72 34Q61 28 50 34Q39 28 28 34Q17 28 6 34Z" fill="#1a1a22" stroke="#ffb454" stroke-width="1.8"/><path d="M28 34C31 11 47 11 50 34Q39 28 28 34Z" fill="#2c2834" stroke="#ffcd85" stroke-width="1.1"/><path d="M39 8V59" stroke="#e4c586" stroke-width="2.1" stroke-linecap="round"/><path d="M39 59C39 65 31 65 31 60" fill="none" stroke="#ffb454" stroke-width="2.3" stroke-linecap="round"/>'), 39, 58, "back"],
+    chute: [svg(96, 86, '<path d="M8 38C12 6 84 6 88 38Q78 32 68 38Q58 32 48 38Q38 32 28 38Q18 32 8 38Z" fill="#1a1a22" stroke="#ffb454" stroke-width="1.8"/><path d="M28 38C31 10 65 10 68 38Q58 32 48 38Q38 32 28 38Z" fill="#ffb454"/><path d="M42 38C44 13 52 13 54 38Q48 34 42 38Z" fill="#fff2cc"/><path d="M12 36 43 81M30 36 46 81M66 36 50 81M84 36 53 81" stroke="#e4c586" stroke-width="1.25"/><rect x="41" y="79" width="14" height="4" rx="2" fill="#ffb454" stroke="#3a2810" stroke-width=".8"/>'), 48, 81, "back"],
+    balloon: [svg(24, 44, '<path d="M12 27V43" stroke="#d4ac64" stroke-width="1.2"/><ellipse cx="12" cy="13" rx="10" ry="12.5" fill="#e9a43e"/><ellipse cx="9" cy="8.5" rx="3.6" ry="4.6" fill="#fff0c0" opacity=".75"/><path d="m9.5 26 2.5-2 2.5 2z" fill="#b37c2b"/>'), 12, 43, "front"],
+    plane: [svg(52, 20, '<path fill="#eec878" d="M1 5 51 1 29 19 19 10Z"/><path fill="#fff0c1" d="M1 5 51 1 19 10Z"/><path fill="none" stroke="#b5843e" stroke-width="1" d="m19 10 32-9-22 18"/>'), 25, 6, "front"],
+    skate: [svg(56, 17, '<rect x="3" y="4" width="50" height="5" rx="2.5" fill="#463222" stroke="#ffb454" stroke-width="1.3"/><path d="M12 6.5H44" stroke="#ffcd85" stroke-width="1" opacity=".7"/><circle cx="14" cy="12.6" r="3.2" fill="#f2efe9" stroke="#221e1a"/><circle cx="42" cy="12.6" r="3.2" fill="#f2efe9" stroke="#221e1a"/>'), 28, 4, "front"],
+    hover: [svg(64, 22, '<ellipse cx="32" cy="17" rx="22" ry="4" fill="rgba(127,224,176,.34)"/><path d="M8 9Q32 4 56 9 60 11 55 13 32 16 9 13 4 11 8 9Z" fill="#1d1e26" stroke="#7fe0b0" stroke-width="1.5"/><path d="M16 10.5H48" stroke="#ffb454" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="14.5" r="2.6" fill="#7fe0b0"/><circle cx="48" cy="14.5" r="2.6" fill="#7fe0b0"/>'), 32, 7, "front"],
+    pogo: [svg(32, 58, '<rect x="4" y="3" width="24" height="4.5" rx="2.2" fill="#ffb454" stroke="#3a2810" stroke-width=".9"/><path d="M16 7.5V33" stroke="#e4ded4" stroke-width="3.4" stroke-linecap="round"/><rect x="7" y="29" width="18" height="4" rx="2" fill="#ffb454" stroke="#3a2810" stroke-width=".9"/><path d="M11.5 34 20.5 37.5 11.5 41 20.5 44.5 11.5 48 16 51.5" fill="none" stroke="#ffb454" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="51.5" width="10" height="5" rx="2.5" fill="#f5f1ea" stroke="#3a2810" stroke-width=".9"/>'), 16, 56, "front"],
+    tramp: [svg(52, 18, '<path d="M8 9 5 17M44 9l3 8M26 12v5" stroke="#a69c8f" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="26" cy="7" rx="23" ry="5" fill="#1e1e26" stroke="#ffb454" stroke-width="1.6"/><ellipse cx="26" cy="7" rx="15" ry="2.8" fill="#ffb454" opacity=".25"/>'), 26, 17, "back"],
+    jetpack: [svg(46, 48, '<g class="cp-flames"><path d="M7 27q4 15 0 19-5-4 0-19z" fill="#ff8a3c"/><path d="M39 27q5 15 0 19-4-4 0-19z" fill="#ff8a3c"/><path d="M7 27q2 8 0 11-2-3 0-11zM39 27q2 8 0 11-2-3 0-11z" fill="#fff0be"/></g><path d="M12 8h22" stroke="#6c665e" stroke-width="3"/><rect x="1.5" y="1.5" width="12" height="23" rx="5" fill="#3a3a44" stroke="#ffb454" stroke-width="1.4"/><rect x="32.5" y="1.5" width="12" height="23" rx="5" fill="#3a3a44" stroke="#ffb454" stroke-width="1.4"/><path d="M4 25h7l-1.5 3h-4zM35 25h7l-1.5 3h-4z" fill="#c89246"/>'), 23, 14, "back"],
+    ufo: [svg(84, 148, '<defs><linearGradient id="cpBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fe0b0" stop-opacity=".55"/><stop offset=".55" stop-color="#ffb454" stop-opacity=".22"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></linearGradient></defs><path class="cp-beam" d="M28 32H56L76 144H8Z" fill="url(#cpBeam)"/><path d="M26 22C28 8 56 8 58 22Z" fill="#1c3a30" stroke="#7fe0b0" stroke-width="1.4"/><ellipse cx="42" cy="24" rx="30" ry="8.5" fill="#22232c" stroke="#ffb454" stroke-width="1.5"/><circle cx="24" cy="24" r="2.2" fill="#ffcd85"/><circle cx="42" cy="26" r="2.4" fill="#7fe0b0"/><circle cx="60" cy="24" r="2.2" fill="#ffcd85"/>'), 42, 32, "back"],
+    comet: [svg(90, 40, '<defs><linearGradient id="cpComet"><stop offset="0" stop-color="#fff8d6" stop-opacity=".95"/><stop offset=".45" stop-color="#ffb454" stop-opacity=".55"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></linearGradient></defs><path d="M10 20Q14 2 88 20 14 38 10 20Z" fill="url(#cpComet)"/>'), 20, 20, "back"],
+    cloud: [svg(58, 28, '<path d="M14 24H44C51 24 54 19 52 14 50 9 44 8 40 10 38 4 28 3 23 8 17 6 10 10 10 16 6 17 6 24 14 24Z" fill="#e8e4dc" stroke="#ffcd85" stroke-width="1.2"/>'), 29, 9, "front"],
+    star: [svg(22, 22, '<path d="M11 1 13.9 7.6 21 8.3 15.6 13 17.3 20 11 16.2 4.7 20 6.4 13 1 8.3 8.1 7.6Z" fill="#ffd27a" stroke="#fff0be" stroke-width=".8" stroke-linejoin="round"/>'), 11, 7, "front"],
+    cannon: [svg(60, 44, '<g class="cp-barrel"><circle class="cp-flash" cx="2" cy="22" r="13" fill="#ffd98a" opacity="0"/><path d="M12 13 42 15C46 15.500 48 18 48 22 48 26 46 28.500 42 29L12 31Z" fill="#23232c" stroke="#ffb454" stroke-width="1.5"/><rect x="6" y="11" width="7" height="22" rx="2.500" fill="#e5a342" stroke="#fff0c1"/></g><path d="M24 31H42L45 38H21Z" fill="#3a2c1e" stroke="#c89246" stroke-width="1.2"/><circle cx="33" cy="34" r="7.500" fill="#27211a" stroke="#ffcd85" stroke-width="1.6"/><circle cx="33" cy="34" r="2.500" fill="#ffb454"/>'), 33, 42, "front"],
+    sling: [svg(84, 64, '<path d="M42 63V38M42 38 6 10M42 38 78 10" fill="none" stroke="#6b4523" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 62V38M42 38 6 10M42 38 78 10" fill="none" stroke="#c89246" stroke-width="1.6" stroke-linecap="round" opacity=".6"/><circle cx="6" cy="10" r="4" fill="#ffb454" stroke="#3a2810"/><circle cx="78" cy="10" r="4" fill="#ffb454" stroke="#3a2810"/>'), 42, 63, "back"],
+    portal: [svg(34, 88, '<ellipse cx="17" cy="44" rx="14" ry="41" fill="#17151d" stroke="var(--c,#f2d99e)" stroke-width="3"/><ellipse cx="17" cy="44" rx="8" ry="31" fill="none" stroke="var(--c,#f2d99e)" stroke-width="1" opacity=".35"/>'), 17, 84, "back"],
+    brazier: [svg(38, 26, '<path d="M11 19 8 25M27 19l3 6" stroke="#969088" stroke-width="1.6" stroke-linecap="round"/><path d="M5 10H33L29 19H9Z" fill="#26262e" stroke="#969088" stroke-width="1.2"/><ellipse cx="19" cy="10" rx="13" ry="3.2" fill="#ff7438"/><ellipse cx="19" cy="9.500" rx="8" ry="1.800" fill="#ffd97d"/>'), 19, 25, "front"],
+    bug: [svg(20, 14, '<path d="M4 9 1 12M8 10 7 13M12 10l1 3M16 9l3 3M15 4l3-3M13 3l1-3" stroke="#ff7b72" stroke-width="1.3" stroke-linecap="round"/><ellipse cx="9" cy="7" rx="7" ry="4.600" fill="#ff7b72"/><circle cx="15.500" cy="6" r="2.700" fill="#c94f49"/><path d="M8 3v8" stroke="#a83d38" stroke-width="1"/>'), 10, 13, "front"],
+    ball: ['<i class="cp-ball"></i>', 5, 5, "front"],
+    scan: ['<i class="cp-scan"></i>', 34, 1, "front"],
+    mark: ['<i class="cp-landing"></i>', 23, 1, "front"],
+  };
+  const props = new Map();
+  // Place a prop for this frame. `world: true` means the coordinates are on the page, not relative to him.
+  function prop(name, { key = "", x = 0, y = 0, rot = 0, s = 1, sx = 1, sy = 1, a = 1, world = false } = {}) {
+    const id = name + key;
+    let item = props.get(id);
+    if (!item) {
+      const [markup, ox, oy, where] = PROPS[name];
+      const el = document.createElement("span");
+      el.className = `cp-prop cp-${name}`;
+      el.innerHTML = markup;
+      el.style.transformOrigin = `${ox}px ${oy}px`;
+      (where === "back" ? backEl : frontEl).append(el);
+      item = { el, ox, oy };
+      props.set(id, item);
     }
-    const ready = pending.filter((name) => now - (used.get(name) ?? -Infinity) > actions.find((a) => a.name === name).cooldown);
-    const name = (ready.length ? ready : pending)[0];
-    bags[mode].splice(bags[mode].indexOf(name), 1);
-    const chosen = actions.find((a) => a.name === name);
-    return { ...chosen, mode, duration: catchup ? Math.min(900, Math.round(chosen.duration * 0.55)) : chosen.duration };
+    const k = size();
+    const px = world ? (x - B.x) / k : x;
+    const py = world ? (y - B.y) / k : y;
+    item.stamp = stamp;
+    item.el.style.opacity = String(clamp(a, 0, 1));
+    item.el.style.transform = `translate(${(px - item.ox).toFixed(2)}px, ${(py - item.oy).toFixed(2)}px) rotate(${rot.toFixed(2)}deg) scale(${(s * sx).toFixed(3)}, ${(s * sy).toFixed(3)})`;
+    return item.el;
   }
-
-  function travelEvent(phase, reason = '') {
-    if (!trip) return;
-    actor.dispatchEvent(new CustomEvent('companiontravel', {
-      bubbles: true,
-      detail: { id: trip.id, phase, action: trip.action.name, mode: trip.action.mode, from: trip.from, to: trip.to, elapsed: Math.round(simNow - trip.start), reason, origin: trip.origin ?? 'orb' },
-    }));
-  }
-
-  function cancelTrip(reason) {
-    if (trip) { travelEvent('cancelled', reason); trip = null; }
-  }
-
-  function beginTrip(index, action, startY, startX = 0) {
-    cancelTrip('retarget');
-    const now = simNow;
-    trip = { id: ++travelId, from: current, to: index, start: now, startY, startX, action, executed: false, fxMarks: new Set() };
-    previous = action.name;
-    used.set(action.name, now);
-    actor.dataset.action = action.name;
-    actor.dataset.travelMode = action.mode;
-    delete actor.dataset.stage;
-    travelEvent('selected');
-  }
-
-  function pose(name) {
-    const resolved = cache[name] ? name : 'rest';
-    actor.classList.toggle('companion-looking', resolved === 'rest' && !motion.matches && desktop.matches && !stageVisit && !trip && !forcedPose);
-    if (resolved === lastPose) return;
-    image.src = cache[resolved].src;
-    lastPose = resolved;
-    actor.dataset.pose = resolved;
-  }
-
-  function paint(y, x = 0, angle = 0, sx = 1, sy = 1, name = 'rest', lift = 0, impact = 0) {
-    if (forcedPose) name = forcedPose;
-    const propLocked = Boolean(trip);
-    if (!propLocked && reaction && stageVisit && simNow - reaction.start < reaction.duration) {
-      name = reaction.name;
-      sx *= reaction.facing;
+  const NS = "http://www.w3.org/2000/svg";
+  const wireSvg = document.createElementNS(NS, "svg");
+  wireSvg.setAttribute("class", "cp-wires");
+  const wires = {};
+  function wire(name, d, { a = 1, color = "#e4c586", width = 1.4, hook } = {}) {
+    let item = wires[name];
+    if (!item) {
+      if (!wireSvg.isConnected) backEl.prepend(wireSvg);
+      const path = document.createElementNS(NS, "path");
+      const knob = document.createElementNS(NS, "circle");
+      knob.setAttribute("r", "3.4");
+      wireSvg.append(path, knob);
+      item = wires[name] = { path, knob };
     }
-    drawn = { y, x, pose: name, lift };
-    actor.style.transform = `translateY(${y}px)`;
-    sprite.style.transform = `translate(${x}px, ${-lift}px) rotate(${angle}deg) scale(${sx}, ${sy})`;
-    hit.style.transform = sprite.style.transform;
-    if (fxLayer) fxLayer.style.transform = `translate(${x}px, ${-lift}px)`;
-    if (shadow) {
-      const grounded = !['wings', 'balloon-pull', 'grab'].includes(name) && sprite.style.opacity !== '0';
-      const s = clamp(1 - lift / 58, 0.3, 1.05);
-      const wide = ['popcorn-watch', 'popcorn-munch', 'yuna-pet'].includes(name) ? 1.38 : 1;
-      shadow.style.opacity = grounded ? String(Number((0.72 * s).toFixed(2))) : '0';
-      shadow.style.transform = `translateX(${x}px) scale(${(s * wide).toFixed(2)}, ${s.toFixed(2)})`;
+    item.stamp = stamp;
+    item.path.setAttribute("d", d);
+    item.path.setAttribute("style", `stroke:${color};stroke-width:${width};opacity:${clamp(a, 0, 1)}`);
+    item.knob.setAttribute("style", `opacity:${hook ? clamp(a, 0, 1) : 0}`);
+    if (hook) {
+      item.knob.setAttribute("cx", hook[0]);
+      item.knob.setAttribute("cy", hook[1]);
     }
-    pose(name);
-    ring.style.opacity = String(impact * 0.45);
-    ring.style.transform = `translate(-50%,-50%) scale(${1 + (1 - impact) * 0.65})`;
+  }
+  function dropStaleProps() {
+    for (const item of props.values()) if (item.stamp !== stamp) item.el.style.opacity = "0";
+    for (const item of Object.values(wires)) {
+      if (item.stamp === stamp) continue;
+      item.path.style.opacity = "0";
+      item.knob.style.opacity = "0";
+    }
   }
 
-  function clearProps() {
-    tether.style.opacity = '0';
-    hook.style.opacity = '0';
-    wavePath.style.opacity = '0';
-    zipPath.style.opacity = '0';
-    grappleLine.style.opacity = '0';
-    grappleHook.style.opacity = '0';
-    slingBand.style.opacity = '0';
-    ribbonA.style.opacity = '0';
-    ribbonB.style.opacity = '0';
-    gustPath.style.opacity = '0';
-    edge.style.opacity = '0';
-    balloon.style.opacity = '0';
-    plane.style.opacity = '0';
-    board.style.opacity = '0';
-    chute.style.opacity = '0';
-    tramp.style.opacity = '0';
-    cannon.style.opacity = '0';
-    pogo.style.opacity = '0';
-    hoverboard.style.opacity = '0';
-    ufo.style.opacity = '0';
-    slingshot.style.opacity = '0';
-    umbrella.style.opacity = '0';
-    comet.style.opacity = '0';
-    scanline.style.opacity = '0';
-    clouds.style.opacity = '0';
-    boomer.style.opacity = '0';
-    chefHat.style.opacity = '0';
-    brazier.style.opacity = '0';
-    juggleOrbs.style.opacity = '0';
-    actor.dataset.depth = 'front';
-    portals.style.opacity = '0';
-    steps.style.opacity = '0';
-    sprite.style.clipPath = '';
-    sprite.style.opacity = '1';
-    hit.style.visibility = '';
-    links.forEach((link) => {
-      const dot = link.querySelector('.dot');
-      dot.style.removeProperty('transform');
-      dot.style.removeProperty('transition');
-    });
+  // Short-lived effects, in his coordinate space: x to the right, y up is negative, 0,0 at his feet.
+  function fx(className, text, x, y, frames, ms, style) {
+    if (!live()) return;
+    const el = document.createElement("span");
+    el.className = `cp-f ${className}`;
+    if (text) el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    if (style) Object.assign(el.style, style);
+    fxEl.append(el);
+    el.animate(frames, { duration: Math.max(80, ms / speed), easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" }).onfinish = () => el.remove();
   }
-
-  function clearFx() { if (fxLayer) fxLayer.innerHTML = ''; }
-
-  function spawnFx(className, html, styles, keyframes, duration) {
-    if (!fxLayer || motion.matches) return null;
-    const el = document.createElement('span');
-    el.className = className;
-    if (html) el.innerHTML = html;
-    Object.assign(el.style, styles);
-    fxLayer.append(el);
-    const anim = el.animate(keyframes, { duration: Math.max(80, duration / speed), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
-    anim.onfinish = () => el.remove();
-    return el;
-  }
-
-  function spawnGhost(poseName, ox, oy) {
-    if (!actor || motion.matches) return;
-    const g = document.createElement('span');
-    g.className = 'companion-ghost';
-    g.innerHTML = `<img src="${cache[poseName]?.src || cache.launch.src}" alt="" />`;
-    g.style.transform = `translate(${ox}px, ${oy}px)`;
-    actor.append(g);
-    const a = g.animate([{ opacity: 0.48, transform: `translate(${ox}px, ${oy}px) scale(0.96)` }, { opacity: 0, transform: `translate(${ox}px, ${oy}px) scale(0.84)` }], { duration: Math.max(120, 380 / speed), fill: 'forwards' });
-    a.onfinish = () => g.remove();
-  }
-
-  function dipElement(el) {
-    if (!el || motion.matches) return;
-    el.classList.remove('companion-dip');
-    void el.offsetWidth;
-    el.classList.add('companion-dip');
-    setTimeout(() => el.classList.remove('companion-dip'), 400);
-  }
-
-  /* ---------- Diegetic VFX Helpers ---------- */
-  function fireBlasterVfx(big = false) {
-    // Exact measured barrel muzzle of blaster-fire.png: (-25.5px, -69.5px); shoots diagonally DOWN-LEFT into the ClipVault gameplay screen!
-    const mx = -28;
-    const my = -68;
-    const deg = -26;
-    const rad = (Math.abs(deg) * Math.PI) / 180;
-    const len = big ? 220 : 175;
-    spawnFx('companion-muzzle', '', { left: `${mx}px`, top: `${my}px` }, [
-      { opacity: 1, transform: 'translate(-50%,-50%) scale(0.45)' },
-      { opacity: 1, transform: `translate(-50%,-50%) scale(${big ? 1.75 : 1.3})`, offset: 0.32 },
-      { opacity: 0, transform: 'translate(-50%,-50%) scale(2.05)' },
+  const float = (dx, dy, { from = 0.6, to = 0.9 } = {}) => [
+    { opacity: 0, transform: `translate(0,6px) scale(${from})` },
+    { opacity: 1, transform: `translate(${dx * 0.5}px,${dy * 0.5}px) scale(1.06)`, offset: 0.4 },
+    { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(${to})` },
+  ];
+  const sparkles = (count = 2, color = "#ffcd85") => {
+    for (let i = 0; i < count; i += 1) fx("cp-glyph", "✦", (i % 2 ? 1 : -1) * rand(27, 40), rand(-84, -70), float(0, -30), 900 + i * 150, { color });
+  };
+  const burst = (count = 5, x = 0, y = -4, color = "#ffd27a", reach = 26) => {
+    for (let i = 0; i < count; i += 1) {
+      const angle = Math.PI + (Math.PI * (i + 0.5)) / count + rand(-0.2, 0.2);
+      fx("cp-mote", "", x, y, [
+        { opacity: 1, transform: "translate(0,0) scale(1)" },
+        { opacity: 0, transform: `translate(${Math.cos(angle) * reach}px,${Math.sin(angle) * reach * 0.8}px) scale(.2)` },
+      ], 420, { background: color });
+    }
+  };
+  const mote = (x, y, dx, dy, color = "#7fe0b0") => fx("cp-mote", "", x, y, float(dx, dy, { from: 1, to: 0.3 }), 620, { background: color });
+  const tick_ = (text = "✓") => fx("cp-glyph cp-mono", text, rand(26, 36), -72, float(4, -34), 950, { color: "#7fe0b0" });
+  const chip = (text, x = -44) => fx("cp-chip", text, x, -84, float(0, -26, { from: 0.8, to: 0.95 }), 1250);
+  const zzz = () => fx("cp-glyph cp-mono", "z", 16, -60, float(18, -36, { to: 1.25 }), 1700, { color: "#ffcd85" });
+  const smoke = (x, y) => {
+    for (let i = 0; i < 3; i += 1) fx("cp-smoke", "", x - 8 + i * 8, y, [
+      { opacity: 0, transform: "scale(.5)" },
+      { opacity: 0.6, transform: `translate(${(i - 1) * 8}px,-24px) scale(1.4)`, offset: 0.5 },
+      { opacity: 0, transform: `translate(${(i - 1) * 14}px,-56px) scale(2.1)` },
+    ], 1400 + i * 160);
+  };
+  const confetti = (count = 16) => {
+    const colors = ["#ffb454", "#7fe0b0", "#f2efe9", "#ff7b72", "#9bb4dc"];
+    for (let i = 0; i < count; i += 1) {
+      const spread = -56 + (112 * i) / (count - 1) + rand(-7, 7);
+      const peak = rand(-108, -62);
+      const turn = (Math.random() > 0.5 ? 1 : -1) * rand(240, 500);
+      fx("cp-confetti", "", rand(-5, 5), -48, [
+        { opacity: 1, transform: "translate(0,0) rotate(0) scale(.7)" },
+        { opacity: 1, transform: `translate(${spread * 0.65}px,${peak}px) rotate(${turn * 0.45}deg) scale(1.1)`, offset: 0.36 },
+        { opacity: 0, transform: `translate(${spread * 1.12}px,${rand(20, 54)}px) rotate(${turn}deg) scale(.7)` },
+      ], rand(1250, 1600), { background: colors[i % colors.length] });
+    }
+  };
+  // The muzzle sits where the painted barrel ends. The shot goes down and left, into the game on the card.
+  const shoot = (big = false) => {
+    const reach = big ? 220 : 170;
+    fx("cp-muzzle", "", -27, -57, [
+      { opacity: 1, transform: "translate(-50%,-50%) scale(.45)" },
+      { opacity: 1, transform: `translate(-50%,-50%) scale(${big ? 1.7 : 1.25})`, offset: 0.32 },
+      { opacity: 0, transform: "translate(-50%,-50%) scale(2)" },
     ], 260);
-    spawnFx('companion-tracer', '', { left: `${mx - len}px`, top: `${my - 1}px`, width: `${len}px` }, [
-      { opacity: 0.95, transform: `rotate(${deg}deg) translateX(22px) scaleX(0.24)` },
-      { opacity: 1, transform: `rotate(${deg}deg) translateX(-28px) scaleX(1)`, offset: 0.38 },
-      { opacity: 0, transform: `rotate(${deg}deg) translateX(-115px) scaleX(0.42)` },
-    ], 310);
-    const hitDist = len + 65;
-    const ix = mx - Math.cos(rad) * hitDist;
-    const iy = my + Math.sin(rad) * hitDist;
-    spawnFx('companion-impact', '', { left: `${ix.toFixed(1)}px`, top: `${iy.toFixed(1)}px` }, [
-      { opacity: 0, transform: 'translate(-50%,-50%) scale(0.3)' },
-      { opacity: 0.95, transform: `translate(-50%,-50%) scale(${big ? 1.5 : 1.1})`, offset: 0.44 },
-      { opacity: 0, transform: `translate(-50%,-50%) scale(${big ? 2.15 : 1.6})` },
-    ], 360);
-    spawnSparkBurst(big ? 6 : 3, my + 2, mx + 4, big ? '#7fe0b0' : '#ffcd85');
+    fx("cp-tracer", "", -27 - reach, -58, [
+      { opacity: 0.95, transform: "rotate(-26deg) translateX(22px) scaleX(.24)" },
+      { opacity: 1, transform: "rotate(-26deg) translateX(-28px) scaleX(1)", offset: 0.38 },
+      { opacity: 0, transform: "rotate(-26deg) translateX(-115px) scaleX(.42)" },
+    ], 310, { width: `${reach}px` });
+    jolt(big ? -0.002 : -0.0012);
+  };
+
+  // One short line, only where there is room for it.
+  let bubble = null;
+  function say(text, ms = 2300) {
+    bubble?.remove();
+    const el = document.createElement("span");
+    el.className = "cp-say";
+    el.textContent = text;
+    frontEl.append(el);
+    const at = onScreen();
+    const k = size();
+    const w = el.offsetWidth * k;
+    const boxes = textBoxes();
+    // Above his head if there is sky, otherwise beside it, otherwise he keeps it to himself.
+    const fits = (x, top, bottom) => x > 8 && x + w < innerWidth - 8 && at.y - top * k > headerH() + 6 && !boxes.some((r) => r.right > x && r.left < x + w && r.bottom > at.y - top * k && r.top < at.y - bottom * k);
+    const place = [
+      ["is-right", at.x + 14 * k, 114, 78],
+      ["is-left", at.x - 14 * k - w, 114, 78],
+      ["is-right is-low", at.x + 36 * k, 62, 26],
+      ["is-left is-low", at.x - 40 * k - w, 62, 26],
+    ].find(([, x, top, bottom]) => fits(x, top, bottom));
+    if (!place) return el.remove();
+    el.className += ` ${place[0]}`;
+    bubble = el;
+    el.animate([{ opacity: 0, transform: "translateY(6px) scale(.86)" }, { opacity: 1, transform: "none" }], { duration: 320 / speed, easing: "cubic-bezier(.2,1.5,.4,1)", fill: "both" });
+    setTimeout(() => {
+      el.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-5px)" }], { duration: 220, fill: "both" }).onfinish = () => el.remove();
+      if (bubble === el) bubble = null;
+    }, ms / speed);
   }
 
-  function slamHotkeyVfx() {
-    spawnFx('companion-keycap', 'HOTKEY', { left: '-28px', top: '-22px' }, [
-      { opacity: 0, transform: 'translate(-50%,-50%) scale(0.6)' },
-      { opacity: 1, transform: 'translate(-50%,-72%) scale(1.08)', offset: 0.25 },
-      { opacity: 1, transform: 'translate(-50%,-82%) scale(1)', offset: 0.72 },
-      { opacity: 0, transform: 'translate(-50%,-115%) scale(0.92)' },
-    ], 950);
+  /* ==========================================================================
+     Where things are
+     ========================================================================== */
+  const railX = () => {
+    const r = orbs[0].getBoundingClientRect();
+    return r.left + r.width / 2;
+  };
+  const orbY = (i) => {
+    const r = orbs[clamp(i, 0, orbs.length - 1)].getBoundingClientRect();
+    return r.top + r.height / 2 - 10;
+  };
+  const spotX = (rect, [side, dx]) => (side === "left" ? rect.left + dx : side === "right" ? rect.right - dx : rect.left + rect.width / 2 + dx);
+  // The hero cards are tilted, so their top edge is not level. Two invisible corners tell us where it runs.
+  function edgeAt(el, rect, x) {
+    if (!el.matches(".shot-card")) return rect.top;
+    let corners = el.querySelectorAll(":scope > .cp-corner");
+    if (corners.length < 2) {
+      for (const side of ["left", "right"]) {
+        const c = document.createElement("i");
+        c.className = "cp-corner";
+        c.style[side] = "0";
+        el.append(c);
+      }
+      corners = el.querySelectorAll(":scope > .cp-corner");
+    }
+    const [l, r] = [...corners].map((c) => c.getBoundingClientRect());
+    return mix(l.top, r.top, clamp((x - l.left) / Math.max(1, r.left - l.left), 0, 1));
+  }
+  // The point under his feet for an anchor, in that anchor's own space.
+  function pointOf(anchor) {
+    if (anchor.orb !== undefined) return { x: railX(), y: orbY(anchor.orb), space: "rail" };
+    const rect = anchor.el.getBoundingClientRect();
+    const x = spotX(rect, anchor.spot);
+    return { x: x + scrollX, y: edgeAt(anchor.el, rect, x) + (anchor.inset ?? 1) + scrollY, space: "page" };
+  }
+  const onScreen = (p = B) => (p.space === "page" ? { x: p.x - scrollX, y: p.y - scrollY } : { x: p.x, y: p.y });
+  function toSpace(space) {
+    if (B.space === space) return;
+    const dir = space === "page" ? 1 : -1;
+    B.x += scrollX * dir;
+    B.y += scrollY * dir;
+    B.space = space;
   }
 
-  function spawnPopcornKernel() {
-    const dx = -12 + Math.random() * 24;
-    spawnFx('companion-pop-kernel', '', { left: `${-6 + Math.random() * 14}px`, top: '-48px' }, [
-      { opacity: 0, transform: 'translate(0, 0) scale(0.6)' },
-      { opacity: 1, transform: `translate(${dx * 0.5}px, -24px) scale(1.05)`, offset: 0.45 },
-      { opacity: 0, transform: `translate(${dx}px, -6px) scale(0.8)` },
-    ], 680);
+  const range = document.createRange();
+  function textBoxes() {
+    const out = [];
+    for (const el of document.querySelectorAll("main :is(h1,h2,h3,h4,p,li,dt,dd,button,figcaption,.btn,.textlink,.path-step,.mini)")) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
+      range.selectNodeContents(el);
+      for (const r of range.getClientRects()) if (r.width > 3 && r.height > 3) out.push(r);
+    }
+    return out;
+  }
+  // Is there room for him to stand at this point, without covering words or leaving the screen?
+  function roomAt(x, y, boxes) {
+    const k = size();
+    if (x - 30 * k < 2 || x + 30 * k > innerWidth - 2) return false;
+    return !boxes.some((r) => r.right > x - 25 * k && r.left < x + 25 * k && r.bottom > y - TALL * k && r.top < y - 5);
   }
 
-  function spawnZzz() {
-    spawnFx('companion-zzz', 'z', { left: '16px', top: '-68px' }, [
-      { opacity: 0, transform: 'translate(0, 0) scale(0.65)' },
-      { opacity: 0.95, transform: 'translate(10px, -18px) scale(1)', offset: 0.45 },
-      { opacity: 0, transform: 'translate(22px, -40px) scale(1.25)' },
-    ], 1650);
-  }
-
-  function spawnSparkles(count = 2, color = '#ffcd85') {
-    for (let i = 0; i < count; i++) {
-      // Always place sparkles outside his head/face silhouette (either left or right halo)
-      const side = i % 2 === 0 ? -1 : 1;
-      const ox = side * (26 + Math.random() * 14);
-      spawnFx('companion-spark', '✦', { left: `${ox}px`, top: `${-82 - Math.random() * 14}px`, color }, [
-        { opacity: 0, transform: 'translateY(6px) scale(0.5)' },
-        { opacity: 1, transform: 'translateY(-14px) scale(1.08)', offset: 0.45 },
-        { opacity: 0, transform: 'translateY(-30px) scale(0.7)' },
-      ], 920 + i * 160);
+  /* ==========================================================================
+     Acting: small reusable beats
+     ========================================================================== */
+  function* wait(ms, each) {
+    const from = clock;
+    for (;;) {
+      const t = clock - from;
+      if (t >= ms) return;
+      if (each?.(t / ms, t) === true) return; // a beat can end itself early
+      yield;
     }
   }
-
-  function spawnSmokePuff(ox = 0, oy = -36) {
-    for (let i = 0; i < 3; i++) {
-      spawnFx('companion-smoke', '', { left: `${ox - 10 + i * 10}px`, top: `${oy}px` }, [
-        { opacity: 0, transform: 'translate(0, 0) scale(0.5)' },
-        { opacity: 0.65, transform: `translate(${(i - 1) * 8}px, -26px) scale(1.4)`, offset: 0.5 },
-        { opacity: 0, transform: `translate(${(i - 1) * 14}px, -60px) scale(2.1)` },
-      ], 1350 + i * 160);
-    }
+  function* hold(pose, ms, each) {
+    B.pose = pose;
+    yield* wait(ms, each);
   }
-
-  function spawnJetFlame() {
-    for (const dx of [-10, 10]) {
-      spawnFx('companion-flame', '', { left: `${dx - 6}px`, top: '-12px' }, [
-        { opacity: 0.95, transform: 'translateY(0) scale(0.85, 1)' },
-        { opacity: 0.6, transform: 'translateY(18px) scale(1.25, 1.4)', offset: 0.5 },
-        { opacity: 0, transform: 'translateY(34px) scale(0.5, 0.8)' },
-      ], 260);
-    }
+  const straighten = () => {
+    B.rot = 0;
+    B.spin = 0;
+    B.ox = 0;
+    B.lift = 0;
+    B.depth = 0;
+    B.behind = false;
+    B.alpha = 1;
+    B.wipe = 0;
+  };
+  // The surface answers when he lands on it.
+  function thud(force = 1) {
+    const anchor = S.anchor;
+    if (!anchor) return;
+    const spring = { duration: 380 / speed, easing: "cubic-bezier(.3,1.6,.5,1)" };
+    if (anchor.orb !== undefined) $(".dot", orbs[anchor.orb])?.animate([{ scale: "1 1" }, { scale: `${1 + 0.24 * force} ${1 - 0.2 * force}`, offset: 0.28 }, { scale: "1 1" }], spring);
+    else anchor.el.animate([{ translate: "0 0" }, { translate: `0 ${2.6 * force}px`, offset: 0.28 }, { translate: "0 0" }], spring);
   }
-
-  function spawnSparkBurst(count = 4, oy = -14, ox = 0, color = '#ffefba') {
-    for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const dist = 16 + Math.random() * 16;
-      spawnFx('companion-spark-dot', '', { left: `${ox}px`, top: `${oy}px`, background: color }, [
-        { opacity: 1, transform: 'translate(0, 0) scale(1)' },
-        { opacity: 0, transform: `translate(${Math.cos(a) * dist}px, ${Math.sin(a) * dist}px) scale(0.2)` },
-      ], 380);
-    }
+  function* land(force = 1) {
+    straighten();
+    B.pose = "land";
+    jolt(0.0034 * force);
+    thud(Math.min(1.3, force));
+    yield* wait(120 + 50 * force);
+    if (force > 1.15) yield* hold("recover", 170);
+    B.pose = "rest";
+    jolt(-0.0008);
   }
-
-  function spawnConfettiBurst(count = 14) {
-    const colors = ['#ffb454', '#7fe0b0', '#f2efe9', '#ff7b72', '#ffd56b'];
-    for (let i = 0; i < count; i++) {
-      const spread = -54 + (108 * i) / Math.max(1, count - 1) + (Math.random() * 14 - 7);
-      const peakY = -64 - Math.random() * 44;
-      const fallY = 24 + Math.random() * 34;
-      const rot = (Math.random() > 0.5 ? 1 : -1) * (240 + Math.random() * 260);
-      spawnFx('companion-confetti', '', {
-        left: `${Math.random() * 10 - 5}px`,
-        top: '-54px',
-        background: colors[i % colors.length],
-      }, [
-        { opacity: 1, transform: 'translate(0, 0) rotate(0deg) scale(0.7)' },
-        { opacity: 1, transform: `translate(${spread * 0.65}px, ${peakY}px) rotate(${rot * 0.45}deg) scale(1.1)`, offset: 0.36 },
-        { opacity: 0.95, transform: `translate(${spread}px, ${peakY * 0.2}px) rotate(${rot * 0.78}deg) scale(1)`, offset: 0.72 },
-        { opacity: 0, transform: `translate(${spread * 1.12}px, ${fallY}px) rotate(${rot}deg) scale(0.7)` },
-      ], 1250 + Math.random() * 350);
-    }
+  function* sitDown() {
+    if (B.pose === "sit-dangle") return;
+    yield* wait(240, (q) => {
+      B.pose = q < 0.42 ? "crouch" : "sit-dangle";
+      B.lift = 9 * arc(q * 1.15) - SIT * smooth(q);
+    });
+    B.pose = "sit-dangle";
+    B.lift = -SIT;
+    jolt(0.0012);
   }
-
-  function spawnDataMote(ox = 0, oy = -42, dy = -34, color = '#ffcd85') {
-    spawnFx('companion-spark-dot', '', { left: `${ox}px`, top: `${oy}px`, background: color }, [
-      { opacity: 0.95, transform: 'translate(0, 0) scale(1.1)' },
-      { opacity: 0.7, transform: `translate(${(Math.random() - 0.5) * 16}px, ${dy * 0.5}px) scale(0.8)`, offset: 0.55 },
-      { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 22}px, ${dy}px) scale(0.2)` },
-    ], 420);
+  function* standUp() {
+    if (B.pose !== "sit-dangle") return;
+    yield* wait(230, (q) => {
+      B.pose = q < 0.25 ? "sit-dangle" : q < 0.8 ? "launch" : "land";
+      B.rot = 0;
+      B.lift = mix(-SIT, 0, smooth(q)) + 12 * arc(q);
+    });
+    B.lift = 0;
+    B.pose = "rest";
+    jolt(0.0014);
   }
-
-  function spawnCheck(text = '✓') {
-    const side = Math.random() > 0.5 ? 1 : -1;
-    spawnFx('companion-check', text, { left: `${side * (28 + Math.random() * 10)}px`, top: '-78px' }, [
-      { opacity: 0, transform: 'translateY(4px) scale(0.6)' },
-      { opacity: 1, transform: 'translateY(-18px) scale(1.05)', offset: 0.4 },
-      { opacity: 0, transform: 'translateY(-38px) scale(0.9)' },
-    ], 950);
+  const swing = () => {
+    B.lift = -SIT;
+    B.rot = 1.25 * Math.sin(clock / 640);
+  };
+  function* greet(ms = 1200) {
+    yield* standUp();
+    yield* hold("wave", ms, (q, t) => { B.rot = 2.2 * Math.sin(t / 120) * arc(q); });
+    B.rot = 0;
   }
-
-  function spawnCodeChip(label) {
-    spawnFx('companion-code-chip', label, { left: '-98px', top: '-78px' }, [
-      { opacity: 0, transform: 'translateY(8px) scale(0.75)' },
-      { opacity: 1, transform: 'translateY(-14px) scale(1)', offset: 0.35 },
-      { opacity: 0, transform: 'translateY(-36px) scale(0.92)' },
-    ], 1150);
-  }
-
-  function spawnVolt() {
-    const side = Math.random() > 0.5 ? 1 : -1;
-    spawnFx('companion-volt', '⚡', { left: `${side * (28 + Math.random() * 12)}px`, top: '-76px' }, [
-      { opacity: 0, transform: 'translateY(6px) scale(0.5)' },
-      { opacity: 1, transform: 'translateY(-16px) scale(1.15)', offset: 0.4 },
-      { opacity: 0, transform: 'translateY(-34px) scale(0.8)' },
-    ], 820);
-  }
-
-  function spawnNote() {
-    const glyph = Math.random() > 0.5 ? '♪' : '♫';
-    spawnFx('companion-note', glyph, { left: `${28 + Math.random() * 14}px`, top: '-82px' }, [
-      { opacity: 0, transform: 'translate(0, 6px) rotate(-10deg) scale(0.6)' },
-      { opacity: 1, transform: 'translate(8px, -16px) rotate(10deg) scale(1.1)', offset: 0.45 },
-      { opacity: 0, transform: 'translate(-4px, -38px) rotate(-8deg) scale(0.85)' },
-    ], 1150);
-  }
-
-  function spawnSwattedBug() {
-    spawnFx('companion-bug', '', { left: '-26px', top: '-46px' }, [
-      { opacity: 0, transform: 'translate(-20px, 14px) scale(0.5)' },
-      { opacity: 1, transform: 'translate(-4px, -4px) scale(1.15)', offset: 0.35 },
-      { opacity: 0.9, transform: 'translate(58px, 34px) scale(0.85)', offset: 0.78 },
-      { opacity: 0, transform: 'translate(84px, 52px) scale(0.3)' },
-    ], 920);
-  }
-
-  function spawnKitchenTicket(orderNum = 408, ms = 340) {
-    // Spawn cleanly to the LEFT of his head so his face stays 100% clear!
-    spawnFx('companion-ticket', `#${orderNum} · ${ms}ms ✓`, { left: '-128px', top: '-68px' }, [
-      { opacity: 0, transform: 'translate(-18px, 10px) rotate(-4deg) scale(0.82)' },
-      { opacity: 1, transform: 'translate(0px, -6px) rotate(0deg) scale(1)', offset: 0.28 },
-      { opacity: 1, transform: 'translate(0px, -10px) rotate(0deg) scale(1)', offset: 0.78 },
-      { opacity: 0, transform: 'translate(0px, -24px) scale(0.92)' },
-    ], 2100);
-    spawnFx('companion-bell', '', { left: '34px', top: '-22px' }, [
-      { opacity: 0, transform: 'scale(0.5)' },
-      { opacity: 1, transform: 'scale(1.15) rotate(-8deg)', offset: 0.25 },
-      { opacity: 1, transform: 'scale(1) rotate(6deg)', offset: 0.55 },
-      { opacity: 0, transform: 'scale(0.85) translateY(-6px)' },
-    ], 1150);
-    spawnSparkles(2);
-  }
-
-  function launchEmailPaperPlane() {
-    if (motion.matches) return;
-    const fly = document.createElement('span');
-    fly.className = 'companion-plane';
-    fly.style.position = 'fixed';
-    fly.style.width = '66px';
-    fly.style.height = '28px';
-    fly.style.left = `${railCenter() + drawn.x + 24}px`;
-    fly.style.top = `${navRect().top + drawn.y - 72}px`;
-    fly.style.zIndex = '60';
-    fly.style.opacity = '1';
-    fly.style.filter = 'drop-shadow(0 0 14px rgba(255, 214, 118, 0.92))';
-    fly.innerHTML = '<svg viewBox="0 0 60 24"><path fill="#ffd56b" d="M2 6 58 2 34 22 22 12Z"/><path fill="#fff8de" d="M2 6 58 2 22 12Z"/><path fill="#e39a2b" d="M22 12 34 22 28 15Z"/><path fill="none" stroke="#a66412" stroke-width="1.2" d="m22 12 36-10-24 20"/></svg>';
-    document.body.append(fly);
-    const anim = fly.animate([
-      { opacity: 1, transform: 'translate(0, 0) rotate(-18deg) scale(1.05)' },
-      { opacity: 1, transform: 'translate(148px, -88px) rotate(-24deg) scale(1.25)', offset: 0.48 },
-      { opacity: 1, transform: 'translate(240px, -138px) rotate(-20deg) scale(1.12)', offset: 0.72 },
-      { opacity: 0, transform: 'translate(360px, -210px) rotate(-14deg) scale(0.85)' },
-    ], { duration: 1450, easing: 'cubic-bezier(0.16, 0.85, 0.35, 1)', fill: 'forwards' });
-    anim.onfinish = () => fly.remove();
-  }
-
-  function paintJuggleOrbs(x, elapsed) {
-    juggleOrbs.style.opacity = '1';
-    const orbs = [...juggleOrbs.children];
-    orbs.forEach((orb, idx) => {
-      const a = (elapsed / 260) + (idx * Math.PI * 2) / 3;
-      const ox = x + Math.cos(a) * 26;
-      const oy = -58 - Math.sin(a) * 22 - Math.abs(Math.sin(a)) * 14;
-      orb.style.transform = `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px)`;
+  function* type(ms, each) {
+    yield* standUp();
+    yield* wait(ms, (q, t) => {
+      B.pose = Math.floor(t / 310) % 2 ? "typing-a" : "typing-b";
+      return each?.(q, t);
     });
   }
+  // A shower pattern: up and over his head, then a quick low pass between the hands.
+  const juggle = (t) => {
+    for (let i = 0; i < 3; i += 1) {
+      const u = (t / 980 + i / 3) % 1;
+      const high = u < 0.74;
+      const p = high ? u / 0.74 : (u - 0.74) / 0.26;
+      prop("ball", { key: i, x: high ? mix(-22, 22, p) : mix(22, -22, p), y: high ? -41 - 236 * p * (1 - p) : -35 + 5 * arc(p) });
+    }
+    B.pose = Math.floor(t / 490) % 2 ? "launch" : "wave";
+    B.rot = 2 * Math.sin(t / 310);
+  };
+  function* nap(until) {
+    yield* standUp();
+    B.pose = "sleep";
+    jolt(0.0016);
+    let last = -900;
+    const from = clock;
+    while (!until()) {
+      const t = clock - from;
+      if (t - last > 1800) {
+        last = t;
+        zzz();
+      }
+      B.rot = 1.2 * Math.sin(t / 1300);
+      yield;
+    }
+    B.rot = 0;
+    jolt(-0.004);
+    yield* hold("recoil", 460, (q) => { B.lift = 12 * arc(q * 1.6); });
+    B.lift = 0;
+    B.pose = "rest";
+  }
 
-  /* ---------- 17 Contextual Scroll-Persistent Page Scenes ---------- */
-  const STAGES = [
-    {
-      id: 'hero-welcome',
-      label: 'Hero · Greeting & Dangle',
-      section: '#hero',
-      duration: 9500,
-      findTarget() {
-        // Always perch on the open top-left of Orderific card (clear dark sky, never collides with ShowTracker pill)
-        const card = document.querySelector('#collage .shot-1 .shot-card');
-        if (!card) return null;
-        const r = card.getBoundingClientRect();
-        return { element: card, px: r.left + 84, py: r.top + 8, flip: 1 };
-      },
-      update(v, elapsed) {
-        if (elapsed < 1200) return { pose: 'wave', angle: -2 * Math.sin((elapsed / 1200) * Math.PI * 2) };
-        if (v.pulseBlaster && simNow < v.pulseBlaster) {
-          const left = v.pulseBlaster - simNow;
-          return left > 320 ? { pose: 'blaster-aim', angle: -1 } : { pose: 'blaster-fire', angle: 5, lift: 3 };
-        }
-        if (v.pulseSurprise && simNow < v.pulseSurprise) return { pose: 'surprise', angle: 0 };
-        return { pose: 'sit-dangle', angle: Math.sin(elapsed / 650) * 1.4, lift: -16 };
-      },
-    },
-    {
-      id: 'hero-tour',
-      label: 'Hero · Card-to-Card Hop',
-      section: '#hero',
-      duration: 9500,
-      findTarget(v) {
-        const idx = v?.tourStep === 1 ? 2 : 0;
-        const shots = [...document.querySelectorAll('#collage .shot .shot-card')];
-        const card = shots[idx] || shots[0];
-        if (!card) return null;
-        const r = card.getBoundingClientRect();
-        return { element: card, px: r.right - 56, py: r.top + 8, flip: 1 };
-      },
-      onLand(v) { v.tourStep = 0; v.hopped = false; },
-      update(v, elapsed) {
-        if (elapsed > 3600 && !v.hopped) {
-          v.hopped = true;
-          v.tourStep = 1;
-          spawnSparkles(2);
-          return { pose: 'launch', lift: 18 };
-        }
-        if (elapsed > 3600 && elapsed < 4200) return { pose: 'tuck', lift: 22 * Math.sin(((elapsed - 3600) / 600) * Math.PI) };
-        if (elapsed > 4200 && elapsed < 5200) return { pose: 'wave', angle: 0 };
-        return { pose: 'sit-dangle', angle: Math.sin(elapsed / 650) * 1.4, lift: -16 };
-      },
-    },
-    {
-      id: 'orderific-kitchen',
-      label: 'Orderific · Kitchen Ticket & Bell',
-      section: '#orderific',
-      duration: 11000,
-      findTarget() {
-        const frame = document.querySelector('[data-diagram-stage="orderific"]');
-        if (!frame) return null;
-        const r = frame.getBoundingClientRect();
-        return { element: frame, px: r.right - 76, py: r.top + 10, flip: 1 };
-      },
-      onLand(v) {
-        v.ticketFired = false;
-        v.frameEl = document.querySelector('[data-diagram-stage="orderific"]');
-      },
-      update(v, elapsed) {
-        if (elapsed > 1400 && !v.ticketFired) {
-          v.ticketFired = true;
-          v.frameEl?.dispatchEvent(new CustomEvent('portfolio:trigger-sim'));
-        }
-        if (elapsed > 2000 && elapsed < 3100) return { pose: 'surprise', angle: 0 };
-        if (elapsed > 3100 && elapsed < 4200) return { pose: 'wave', angle: 0 };
-        return { pose: 'sit-dangle', angle: Math.sin(elapsed / 700) * 1.3, lift: -16 };
-      },
-    },
-    {
-      id: 'testingmill-bug',
-      label: 'TestingMill · Laptop & Bug Swat',
-      section: '#testingmill',
-      duration: 11500,
-      findTarget() {
-        const frame = document.querySelector('[data-diagram-stage="testingmill"]');
-        if (!frame) return null;
-        const r = frame.getBoundingClientRect();
-        return { element: frame, px: r.right - 88, py: r.top + 10, flip: 1 };
-      },
-      onLand(v) {
-        v.lastCheck = 0;
-        v.bugFired = false;
-        v.frameEl = document.querySelector('[data-diagram-stage="testingmill"]');
-      },
-      update(v, elapsed) {
-        if (elapsed < 2600) {
-          if (elapsed - v.lastCheck > 750) { v.lastCheck = elapsed; spawnCheck(); }
-          return { pose: Math.floor(elapsed / 320) % 2 ? 'typing-a' : 'typing-b', angle: 0 };
-        }
-        if (!v.bugFired) {
-          v.bugFired = true;
-          v.frameEl?.dispatchEvent(new CustomEvent('portfolio:trigger-sim'));
-          spawnSwattedBug();
-        }
-        if (elapsed < 3150) return { pose: 'surprise', angle: 0 };
-        if (elapsed < 3850) return { pose: 'swat', angle: -4 };
-        if (elapsed < 4700) return { pose: 'recover', angle: 0 };
-        if (elapsed < 5600) return { pose: 'wave', angle: 0 };
-        return { pose: Math.floor(elapsed / 360) % 2 ? 'typing-a' : 'typing-b', angle: 0 };
-      },
-    },
-    {
-      id: 'figma-components',
-      label: 'Figma → Next.js · Code Chips',
-      section: '#figma-to-next',
-      duration: 10500,
-      findTarget() {
-        const frame = document.querySelector('[data-diagram-stage="figma-to-next"]');
-        if (!frame) return null;
-        const r = frame.getBoundingClientRect();
-        return { element: frame, px: r.right - 82, py: r.top + 10, flip: 1 };
-      },
-      onLand(v) { v.lastChip = 0; v.chips = ['<Card />', '<Grid />', 'props{}', 'TS ✓']; v.chipIdx = 0; },
-      update(v, elapsed) {
-        if (elapsed < 2600) return { pose: 'inspect', angle: Math.sin(elapsed / 500) * 3 };
-        if (elapsed - v.lastChip > 1300) {
-          v.lastChip = elapsed;
-          spawnCodeChip(v.chips[v.chipIdx++ % v.chips.length]);
-        }
-        return { pose: Math.floor(elapsed / 330) % 2 ? 'typing-a' : 'typing-b', angle: 0 };
-      },
-    },
-    {
-      id: 'ai-gpu-serve',
-      label: 'Self-Hosted AI · GPU Token Sparks',
-      section: '#ai-infrastructure',
-      duration: 10500,
-      findTarget() {
-        const frame = document.querySelector('[data-diagram-stage="ai-infrastructure"]');
-        if (!frame) return null;
-        const r = frame.getBoundingClientRect();
-        return { element: frame, px: r.right - 74, py: r.top + 10, flip: 1 };
-      },
-      onLand(v) { v.lastVolt = 0; },
-      update(v, elapsed) {
-        if (elapsed - v.lastVolt > 1050) { v.lastVolt = elapsed; spawnVolt(); }
-        if (elapsed > 2800 && elapsed < 3900) return { pose: 'surprise', angle: 0 };
-        return { pose: Math.floor(elapsed / 300) % 2 ? 'typing-a' : 'typing-b', angle: 0 };
+  /* ==========================================================================
+     Getting from A to B
+     ========================================================================== */
+  const G = 0.0027; // px per ms²
+
+  // A real jump: constant sideways speed, gravity does the rest.
+  function* leap(to, { above = 30, flips = 0 } = {}) {
+    yield* standUp();
+    yield* hold("crouch", 110, (q) => { squash = 0.12 * smooth(q); });
+    const target = pointOf(to);
+    toSpace(target.space);
+    S.anchor = null;
+    const from = { x: B.x, y: B.y };
+    const apex = Math.min(from.y, target.y) - above;
+    const v0 = Math.sqrt(2 * G * (from.y - apex));
+    const T = v0 / G + Math.sqrt((2 * (target.y - apex)) / G);
+    jolt(-0.005);
+    const dir = Math.sign(target.x - from.x) || 1;
+    yield* wait(T, (q, t) => {
+      const now = pointOf(to); // the target may be moving, like a card being dealt
+      B.x = mix(from.x, now.x, q);
+      B.y = from.y - v0 * t + (G * t * t) / 2 + (now.y - target.y) * q;
+      B.pose = q < 0.24 ? "launch" : q < 0.8 ? "tuck" : "launch";
+      B.rot = q < 0.24 || q > 0.8 ? 5 * dir * arc(q * 2) : 0;
+      B.spin = flips ? 360 * flips * dir * smooth(clamp((q - 0.18) / 0.62, 0, 1)) : 0;
+    });
+    S.anchor = to;
+    const p = pointOf(to);
+    B.x = p.x;
+    B.y = p.y;
+    yield* land(clamp((target.y - apex) / 150, 0.75, 1.3));
+  }
+
+  // From behind a card: eyes first, a look around, then up and over the edge.
+  function* popUp(to) {
+    const p = pointOf(to);
+    straighten();
+    B.space = p.space;
+    B.x = p.x;
+    B.y = p.y;
+    B.flip = 1;
+    S.anchor = to;
+    B.behind = true;
+    B.depth = 76;
+    B.hidden = false;
+    B.pose = "rest";
+    yield* wait(300, (q) => { B.depth = mix(76, 39, easeOut(q)) - 5 * arc(q); });
+    const first = pointer.seen && pointer.x < onScreen().x ? "look-left" : "look-right";
+    yield* hold(first, 210, () => { B.depth = 39; });
+    yield* hold(first === "look-left" ? "look-right" : "look-left", 190);
+    yield* hold("rest", 100, (q) => { B.depth = mix(39, 56, easeIn(q)); });
+    const start = 56;
+    const over = 26;
+    const v0 = Math.sqrt(2 * G * (start + over));
+    const T = v0 / G + Math.sqrt((2 * over) / G);
+    jolt(-0.005);
+    B.pose = "launch";
+    yield* wait(T, (q, t) => {
+      const h = v0 * t - (G * t * t) / 2 - start;
+      B.depth = Math.max(0, -h);
+      B.lift = Math.max(0, h);
+      if (h >= 0) B.behind = false;
+      B.rot = -4 * arc(q);
+    });
+    yield* land(0.85);
+  }
+  function* duck() {
+    yield* standUp();
+    yield* hold("crouch", 90, (q) => { squash = 0.1 * smooth(q); });
+    B.pose = "launch";
+    yield* wait(130, (q) => { B.lift = 14 * easeOut(q); });
+    B.behind = true;
+    yield* wait(210, (q) => {
+      B.lift = 14 * (1 - q);
+      B.depth = 80 * easeIn(q);
+    });
+    B.hidden = true;
+  }
+  // Off the rail and out through the bottom of the window, clear of every paragraph.
+  function* dive() {
+    yield* standUp();
+    yield* hold("crouch", 100, (q) => { squash = 0.12 * smooth(q); });
+    toSpace("rail");
+    S.anchor = null;
+    const from = { x: B.x, y: B.y };
+    jolt(-0.004);
+    let t = 0;
+    let last = clock;
+    while (B.y < innerHeight + 90) {
+      t += clock - last;
+      last = clock;
+      B.x = from.x - 14 * Math.min(1, t / 420);
+      B.y = from.y - 0.62 * t + 0.0024 * t * t;
+      B.pose = t < 170 ? "launch" : "tuck";
+      B.spin = -clamp((t - 170) * 0.62, 0, 360);
+      yield;
+    }
+    B.hidden = true;
+  }
+
+  // Where his raised fist is while he hangs from something ("grab" is painted with one arm up).
+  function fist(rot = 0, flip = 1, lift = 0) {
+    const r = (rot * Math.PI) / 180;
+    const x = 30.2 * flip;
+    const y = -64.8;
+    return { x: x * Math.cos(r) - y * Math.sin(r), y: x * Math.sin(r) + y * Math.cos(r) - lift };
+  }
+
+  /* ---------- along the rail. a and b are the heights he leaves and reaches ---------- */
+  const place = (dx, y) => {
+    B.x = railX() + dx;
+    B.y = y;
+  };
+  const coil = function* (ms = 110) {
+    yield* hold("crouch", ms, (q) => { squash = 0.13 * smooth(q); });
+    jolt(-0.004);
+  };
+  // Things that carry him open at the start and fold away at the end.
+  const openClose = (q, { enter }, rise = 0.12, fall = 0.14) => Math.min(enter ? 1 : clamp(q / rise, 0, 1), clamp((1 - q) / fall, 0, 1));
+
+  const MOVES = {
+    hop: {
+      label: "Hop", dir: "both", max: 150,
+      *go(a, b) {
+        yield* coil();
+        const apex = Math.min(a, b) - 26;
+        const g = 0.003;
+        const v0 = Math.sqrt(2 * g * (a - apex));
+        yield* wait(v0 / g + Math.sqrt((2 * (b - apex)) / g), (q, t) => {
+          place(-15 * arc(q), a - v0 * t + (g * t * t) / 2);
+          B.pose = q < 0.26 ? "launch" : q < 0.8 ? "tuck" : "launch";
+          B.rot = -4 * arc(q);
+        });
       },
     },
-    {
-      id: 'clipvault-blaster',
-      label: 'ClipVault · 5K Ace Blaster Sync',
-      section: '[data-product="clipvault"]',
-      duration: 16500,
-      findTarget() {
-        const media = document.querySelector('[data-product-stage="clipvault"]');
-        if (!media) return null;
-        const r = media.getBoundingClientRect();
-        return { element: media, px: r.right - 56, py: r.top + 15, flip: 1 };
+    flip: {
+      label: "Somersault", dir: "both", min: 60, max: 290,
+      *go(a, b) {
+        yield* coil(130);
+        const apex = Math.min(a, b) - 46;
+        const g = 0.0027;
+        const v0 = Math.sqrt(2 * g * (a - apex));
+        yield* wait(v0 / g + Math.sqrt((2 * (b - apex)) / g), (q, t) => {
+          place(-22 * arc(q), a - v0 * t + (g * t * t) / 2);
+          B.pose = q < 0.2 ? "launch" : q < 0.82 ? "tuck" : "launch";
+          B.spin = -360 * smooth(clamp((q - 0.16) / 0.66, 0, 1));
+        });
       },
-      onLand(v) {
-        v.video = document.querySelector('[data-product="clipvault"] .shelf-loop');
-        v.fired = new Set();
-        v.introFired = new Set();
-        const curT = v.video && !v.video.paused && v.video.readyState >= 2 ? (v.video.currentTime % 12) : 0;
-        // If landing outside the 0–3.1s VALORANT gunfight window, fire an immediate 2-shot opening salvo so the gun animation ALWAYS plays right away!
-        v.doOpeningSalvo = curT >= 2.9;
-        v.lastT = -1;
+    },
+    umbrella: {
+      label: "Umbrella", dir: "down", enter: "top",
+      *go(a, b, o) {
+        if (!o.enter) yield* coil();
+        B.flip = -1;
+        yield* wait(clamp((b - a) * 5.4, 1200, 2500), (q) => {
+          const open = openClose(q, o);
+          const sway = Math.sin(q * Math.PI * 3) * (1 - q * 0.6);
+          B.pose = q > 0.93 ? "launch" : "grab";
+          B.rot = -5 * sway;
+          place(-9 - 9 * sway * open, mix(a, b, o.enter ? q : smooth(q)) - 9 * arc(q));
+          const f = fist(B.rot, -1);
+          prop("umbrella", { x: f.x, y: f.y, rot: B.rot * 0.9, sx: 0.3 + 0.7 * open, sy: 0.6 + 0.4 * open, a: open * 1.6 });
+        });
+        B.flip = 1;
       },
-      update(v, elapsed) {
-        const useVideo = v.video && !v.video.paused && v.video.readyState >= 2 && Number.isFinite(v.video.currentTime);
-        const t = useVideo ? (v.video.currentTime % 12) : ((elapsed / 1000) % 12);
-        if (t < v.lastT - 1) v.fired.clear();
-        v.lastT = t;
-        actor.dataset.videoTime = t.toFixed(2);
-        // Manual bonus shot pulse (e.g. clicking ClipVault while perched)
-        if (v.bonusShotUntil && simNow < v.bonusShotUntil) {
-          return { pose: 'blaster-fire', angle: 6, lift: 4 };
+    },
+    parachute: {
+      label: "Parachute", dir: "down", enter: "top", min: 60,
+      *go(a, b, o) {
+        let top = a;
+        if (!o.enter) {
+          yield* coil(130);
+          top = Math.max(headerH() + 150, a - 58);
+          yield* wait(330, (q) => {
+            place(-16 * easeOut(q), mix(a, top, easeOut(q)));
+            B.pose = q < 0.5 ? "launch" : "tuck";
+          });
         }
-        // Immediate opening 2-shot blaster volley if landing mid-loop
-        if (v.doOpeningSalvo && elapsed < 1950) {
-          if (elapsed >= 320 && elapsed <= 620) {
-            if (!v.introFired.has('i1')) { v.introFired.add('i1'); fireBlasterVfx(false); }
-            return { pose: 'blaster-fire', angle: 4, lift: 2 };
+        B.flip = -1;
+        yield* wait(clamp((b - top) * 6.2, 1300, 2700), (q) => {
+          const open = Math.min(o.enter ? 1 : smooth(clamp(q / 0.14, 0, 1)), clamp((1 - q) / 0.12, 0, 1));
+          const sway = Math.sin(q * Math.PI * 2.4) * (1 - q);
+          B.pose = q > 0.95 ? "launch" : "grab";
+          B.rot = -6 * sway;
+          place(mix(o.enter ? -4 : -16, 0, smooth(q)) - 10 * sway - 6 * arc(q), mix(top, b, q));
+          const f = fist(B.rot, -1);
+          prop("chute", { x: f.x, y: f.y, rot: B.rot, sx: 0.25 + 0.75 * open, sy: 0.35 + 0.65 * open, a: open * 1.8 });
+        });
+        B.flip = 1;
+      },
+    },
+    "paper-plane": {
+      label: "Paper plane", dir: "down", min: 60,
+      *go(a, b) {
+        yield* wait(200, (q) => {
+          place(0, a);
+          B.pose = "crouch";
+          prop("plane", { x: 0, y: 1, s: smooth(q), a: q * 2 });
+        });
+        yield* wait(clamp((b - a) * 6, 1100, 2200), (q) => {
+          const lean = Math.sin(q * Math.PI * 2);
+          place(-20 * arc(q), mix(a, b, smooth(q)) - 8 * arc(q));
+          B.rot = 5 * lean;
+          B.pose = q < 0.2 || q > 0.82 ? "crouch" : q < 0.6 ? "wave" : "rest";
+          prop("plane", { x: 0, y: 1, rot: 6 * lean, a: clamp((1 - q) / 0.08, 0, 1) });
+        });
+      },
+    },
+    meteor: {
+      label: "Comet dive", dir: "down", enter: "top", min: 60, force: 1.3,
+      *go(a, b, o) {
+        if (!o.enter) yield* coil(150);
+        let sparks = 0;
+        yield* wait(clamp((b - a) * 1.5 + 260, 420, 860), (q) => {
+          const x = -18 * arc(q);
+          const y = o.enter ? mix(a, b, easeIn(q) * 0.7 + q * 0.3) : a - 26 * arc(Math.min(1, q * 2.4)) * (q < 0.42 ? 1 : 0) + (b - a) * q * q;
+          place(x, y);
+          B.pose = "tuck";
+          B.spin = -300 * q;
+          prop("comet", { x: 0, y: -24, rot: -90 - 12 * Math.cos(q * Math.PI), s: 0.5 + 0.5 * q, a: q < 0.12 ? q / 0.12 : clamp((1 - q) / 0.07, 0, 1) });
+          if (q * 7 > sparks) {
+            sparks += 1;
+            mote(rand(-8, 8), -46, rand(-6, 6), -30, "#ffd27a");
           }
-          if (elapsed >= 1020 && elapsed <= 1420) {
-            if (!v.introFired.has('i2')) { v.introFired.add('i2'); fireBlasterVfx(true); }
-            return { pose: 'blaster-fire', angle: 7, lift: 5 };
-          }
-          return { pose: 'blaster-aim', angle: -1.5 * Math.sin(elapsed / 140) };
-        }
-        // Exact ClipVault 2.0.1 VALORANT Sheriff 5K Ace shot sync (0.72s, 1.92s, 2.62s ACE!)
-        const cues = [
-          { key: 's1', at: 0.72, end: 1.04, big: false },
-          { key: 's2', at: 1.92, end: 2.24, big: false },
-          { key: 's3', at: 2.62, end: 3.06, big: true },
-        ];
-        for (const c of cues) {
-          if (t >= c.at && t <= c.end) {
-            if (!v.fired.has(c.key)) { v.fired.add(c.key); fireBlasterVfx(c.big); }
-            return { pose: 'blaster-fire', angle: c.big ? 7 : 3.5, lift: c.big ? 5 : 2.5 };
-          }
-        }
-        if (t < 3.70) return { pose: 'blaster-aim', angle: -1.8 * Math.sin(t * 5.5) };
-        if (t >= 3.92 && t < 4.72) {
-          if (!v.fired.has('hk')) { v.fired.add('hk'); slamHotkeyVfx(); dipElement(v.element); }
-          return { pose: t < 4.28 ? 'land' : 'recover', angle: 0 };
-        }
-        if (t >= 4.72 && t < 6.0) return { pose: 'blaster-aim', angle: -1 };
-        if (t >= 6.0 && t < 9.5) {
-          if (t >= 8.0 && t <= 8.34) {
-            if (!v.fired.has('s4')) { v.fired.add('s4'); fireBlasterVfx(false); }
-            return { pose: 'blaster-fire', angle: 4, lift: 2 };
-          }
-          return t >= 7.6 && t < 8.7 ? { pose: 'blaster-aim', angle: -1.2 } : { pose: 'inspect', angle: Math.sin(elapsed / 650) * 2.4 };
-        }
-        if (t >= 9.65 && t < 11.7) {
-          if (!v.fired.has('exp')) { v.fired.add('exp'); spawnSparkles(3, '#7fe0b0'); }
-          return { pose: t < 10.35 ? 'launch' : 'wave', lift: t < 10.35 ? 10 : 0 };
-        }
-        return { pose: 'blaster-aim', angle: Math.sin(elapsed / 500) * 1.2 };
+        });
+        burst(8, 0, -2, "#ffb454", 38);
       },
     },
-    {
-      id: 'clipvault-hype',
-      label: 'ClipVault · 5K Clutch Celebration',
-      section: '[data-product="clipvault"]',
-      duration: 9500,
-      findTarget() {
-        const media = document.querySelector('[data-product-stage="clipvault"]');
-        if (!media) return null;
-        const r = media.getBoundingClientRect();
-        return { element: media, px: r.left + 84, py: r.top + 8, flip: -1 };
-      },
-      onLand(v) { v.lastBurst = 0; },
-      update(v, elapsed) {
-        if (elapsed - v.lastBurst > 1600) {
-          v.lastBurst = elapsed;
-          spawnCodeChip('5K ACE ★');
-          spawnSparkles(2, '#7fe0b0');
-        }
-        const phase = Math.floor(elapsed / 950) % 4;
-        if (phase === 0) return { pose: 'kick', angle: -4 };
-        if (phase === 1) return { pose: 'launch', lift: 14 * Math.sin(((elapsed % 950) / 950) * Math.PI) };
-        if (phase === 2) return { pose: 'wave', angle: 0 };
-        return { pose: 'sit-dangle', lift: -16 };
+    "rope-slide": {
+      label: "Rope slide", dir: "down", enter: "top", min: 60,
+      *go(a, b, o) {
+        const top = headerH() - 20;
+        const reach = -38;
+        if (!o.enter) yield* wait(220, (q) => {
+          B.pose = "grab";
+          place(reach * smooth(q), a - 8 * arc(q));
+          const f = fist();
+          wire("rope", `M ${f.x} ${top - B.y} V ${mix(top - B.y, 30, q)}`, { a: q });
+        });
+        yield* wait(clamp((b - a) * 1.9 + 220, 460, 1150), (q) => {
+          const e = smooth(q);
+          B.pose = "grab";
+          B.rot = 4 * Math.sin(q * Math.PI * 3) * (1 - q);
+          place(reach, mix(a, b - 12, e));
+          const f = fist(B.rot);
+          wire("rope", `M ${f.x - 3 * Math.sin(q * 6)} ${top - B.y} L ${f.x} ${f.y} Q ${f.x + 5 * Math.sin(q * 9)} ${f.y + 60} ${f.x} ${b - B.y + 26}`);
+        });
+        yield* wait(200, (q) => {
+          B.pose = "launch";
+          B.rot = 0;
+          place(mix(reach, 0, q), b - 12 * (1 - q) - 12 * arc(q));
+          wire("rope", `M ${-38 + 30 - (B.x - railX())} ${top - B.y} V ${b - B.y + 26}`, { a: 1 - q });
+        });
       },
     },
-    {
-      id: 'showtracker-popcorn',
-      label: 'ShowTracker · Couch & Popcorn Sync',
-      section: '[data-product="showtracker"]',
-      duration: 14500,
-      findTarget() {
-        const media = document.querySelector('[data-product-stage="showtracker"]');
-        if (!media) return null;
-        const r = media.getBoundingClientRect();
-        return { element: media, px: r.right - 74, py: r.top + 16, flip: 1 };
-      },
-      onLand(v) {
-        v.video = document.querySelector('[data-product="showtracker"] .shelf-loop');
-        v.lastKernel = 0;
-      },
-      update(v, elapsed) {
-        const useVideo = v.video && !v.video.paused && v.video.readyState >= 2;
-        const t = useVideo ? (v.video.currentTime % 12) : ((elapsed / 1000) % 12);
-        actor.dataset.videoTime = t.toFixed(2);
-        const intense = t >= 6.8 && t <= 10.2;
-        const munching = (Math.floor(elapsed / 900) % 3) === 1;
-        if (munching && elapsed - v.lastKernel > 1800) { v.lastKernel = elapsed; spawnPopcornKernel(); }
-        return {
-          pose: munching ? 'popcorn-munch' : 'popcorn-watch',
-          angle: intense ? -3.5 : Math.sin(elapsed / 900) * 1.2,
-          sx: intense ? 1.04 : 1,
-          sy: intense ? 1.04 : 1,
-          lift: 0,
+    "rope-climb": {
+      label: "Rope climb", dir: "up", enter: "bottom", min: 60,
+      *go(a, b, o) {
+        const top = Math.max(headerH() - 20, b - 170);
+        const reach = -38;
+        const rope = (alpha) => {
+          const f = fist(B.rot);
+          wire("rope", `M ${f.x} ${top - B.y} L ${f.x} ${f.y} Q ${f.x + 6 * Math.sin(clock / 240)} ${f.y + 70} ${f.x} ${Math.max(60, a - B.y + 24)}`, { a: alpha, hook: [f.x, top - B.y] });
         };
+        if (!o.enter) yield* wait(230, (q) => {
+          B.pose = "grab";
+          place(reach * smooth(q), a - 6 * arc(q));
+          rope(q);
+        });
+        const pulls = Math.max(3, Math.round((a - b) / 46));
+        yield* wait(clamp(pulls * 310, 1000, 2500), (q) => {
+          const step = q * pulls;
+          const part = step % 1;
+          B.pose = part < 0.5 ? "grab" : "compress";
+          B.rot = 2 * Math.sin(step * Math.PI);
+          place(reach, mix(a, b - 6, (Math.floor(step) + smooth(part)) / pulls));
+          rope(1);
+        });
+        yield* wait(230, (q) => {
+          B.pose = "launch";
+          B.rot = 0;
+          place(mix(reach, 0, q), b - 6 * (1 - q) - 16 * arc(q));
+          wire("rope", `M ${reach + 30 - (B.x - railX())} ${top - B.y} V 60`, { a: 1 - q });
+        });
+      },
+    },
+    jetpack: {
+      label: "Jetpack", dir: "up", enter: "bottom", min: 60,
+      *go(a, b, o) {
+        const pack = (thrust, alpha) => prop("jetpack", { x: 0, y: -33 - B.lift, rot: B.rot, a: alpha }).style.setProperty("--thrust", thrust.toFixed(2));
+        if (!o.enter) yield* wait(320, (q) => {
+          B.pose = "crouch";
+          place(rand(-0.7, 0.7) * q, a);
+          pack(q * 0.7, q * 2);
+        });
+        jolt(-0.004);
+        let puff = 0;
+        yield* wait(clamp((a - b) * 3 + 350, 850, 1700), (q, t) => {
+          const lift = o.enter ? easeOut(q) : smooth(q);
+          place(-13 * arc(q), mix(a, b - 9, lift));
+          B.rot = -7 * arc(q) + 1.5 * Math.sin(t / 60) * (1 - q);
+          B.pose = "launch";
+          pack(1.15 - 0.6 * q, 1);
+          if (t - puff > 120 && q < 0.85) {
+            puff = t;
+            fx("cp-smoke", "", rand(-18, 6), 2, [{ opacity: 0.55, transform: "scale(.6)" }, { opacity: 0, transform: "translateY(26px) scale(1.7)" }], 520);
+          }
+        });
+        yield* wait(150, (q) => {
+          place(0, b - 9 * (1 - easeIn(q)));
+          B.rot = 0;
+          B.pose = "launch";
+          pack(0.15, 1 - q);
+        });
+      },
+    },
+    balloon: {
+      label: "Balloon", dir: "up", enter: "bottom", min: 60,
+      *go(a, b, o) {
+        if (!o.enter) yield* coil();
+        yield* wait(clamp((a - b) * 5.2, 1300, 2700), (q) => {
+          place(-12 * arc(q) + 5 * Math.sin(q * Math.PI * 3) * arc(q), mix(a, b - 10, o.enter ? easeOut(q) : smooth(q)));
+          B.rot = -3 * Math.sin(q * Math.PI * 2);
+          B.pose = q < 0.86 ? "balloon-pull" : "balloon-arrive";
+        });
+        const from = clock;
+        yield* wait(200, (q) => {
+          place(0, b - 10 * (1 - easeIn(q)));
+          B.rot = 0;
+          B.pose = "release";
+          const t = clock - from;
+          prop("balloon", { x: -18 + t * 0.012, y: -72 - t * 0.09, rot: 5 });
+        });
+        interlude(function* () {
+          yield* wait(900, (q, t) => prop("balloon", { x: -16 + t * 0.012, y: -90 - t * 0.1, rot: 6 * Math.sin(t / 200), a: 1 - q }));
+        });
+      },
+    },
+    grapple: {
+      label: "Grappling hook", dir: "up", min: 60,
+      *go(a, b) {
+        const hook = b - 84;
+        B.flip = -1;
+        yield* wait(240, (q) => {
+          B.pose = "grab";
+          place(0, a);
+          const f = fist(0, -1);
+          const y = mix(f.y, hook - a, easeOut(q));
+          wire("line", `M ${f.x} ${f.y} L ${mix(f.x, 0, q)} ${y}`, { color: "#ffcd85", width: 1.8, hook: [mix(f.x, 0, q), y] });
+        });
+        burst(3, 0, hook - B.y, "#ffcd85", 14);
+        jolt(-0.004);
+        yield* wait(clamp((a - b) * 2.6 + 420, 680, 1350), (q) => {
+          B.pose = q > 0.88 ? "launch" : "grab";
+          B.rot = 10 * Math.sin(q * Math.PI * 2) * (1 - q * 0.5);
+          const f = fist(B.rot, -1);
+          place(-34 * arc(q), mix(a, b, smooth(q)) - 10 * arc(q));
+          if (q <= 0.88) wire("line", `M ${f.x} ${f.y} L ${railX() - B.x} ${hook - B.y}`, { color: "#ffcd85", width: 1.8, hook: [railX() - B.x, hook - B.y] });
+        });
+        B.flip = 1;
+      },
+    },
+    trampoline: {
+      label: "Trampoline", dir: "up", min: 60, max: 300,
+      *go(a, b) {
+        const mat = 11;
+        const deck = (dip, alpha = 1) => prop("tramp", { x: railX(), y: a, world: true, sy: 1 - dip, a: alpha });
+        yield* wait(180, (q) => {
+          place(0, a - mat * smooth(q));
+          B.lift = 14 * arc(q);
+          B.pose = "launch";
+          deck(0, q * 2);
+        });
+        for (const height of [16, 30]) {
+          B.lift = 0;
+          jolt(0.0036);
+          yield* hold("crouch", 130, (q) => {
+            place(0, a - mat + 5 * arc(q));
+            deck(0.34 * arc(q));
+          });
+          jolt(-0.004);
+          yield* wait(210 + height * 7, (q) => {
+            place(0, a - mat);
+            B.lift = height * arc(q);
+            B.pose = q < 0.7 ? "launch" : "tuck";
+            deck(0);
+          });
+        }
+        B.lift = 0;
+        yield* hold("crouch", 150, (q) => {
+          place(0, a - mat + 7 * arc(q));
+          deck(0.44 * arc(q));
+        });
+        jolt(-0.006);
+        const start = a - mat;
+        const apex = b - 34;
+        const g = 0.0027;
+        const v0 = Math.sqrt(2 * g * (start - apex));
+        yield* wait(v0 / g + Math.sqrt((2 * (b - apex)) / g), (q, t) => {
+          place(-20 * arc(q), start - v0 * t + (g * t * t) / 2);
+          B.pose = q < 0.2 ? "launch" : q < 0.84 ? "tuck" : "launch";
+          B.spin = -360 * smooth(clamp((q - 0.15) / 0.68, 0, 1));
+          deck(0, 1 - q * 2.4);
+        });
+      },
+    },
+    cannon: {
+      label: "Cannon", dir: "up", min: 120, max: 420, force: 1.2,
+      *go(a, b) {
+        const aim = (deg, recoil, flash, alpha) => {
+          const el = prop("cannon", { x: railX(), y: a, world: true, a: alpha });
+          $(".cp-barrel", el).setAttribute("transform", `rotate(${deg} 32 22) translate(${recoil} 0)`);
+          $(".cp-flash", el).setAttribute("opacity", flash);
+        };
+        yield* wait(420, (q) => {
+          const inside = smooth(clamp((q - 0.2) / 0.5, 0, 1));
+          place(-9 * inside, a - 13 * inside);
+          B.lift = 16 * arc(q * 1.5);
+          B.pose = q < 0.35 ? "launch" : "tuck";
+          squash = 0;
+          B.alpha = 1 - clamp((q - 0.62) / 0.16, 0, 1);
+          aim(mix(12, 54, smooth(q)), 0, 0, q * 4);
+        });
+        B.lift = 0;
+        burst(7, -14, -14, "#ffd98a", 30);
+        jolt(-0.006);
+        const from = a - 24;
+        yield* wait(clamp((a - b) * 2 + 420, 720, 1200), (q) => {
+          const u = 1 - Math.pow(1 - q, 1.7);
+          const o = 1 - u;
+          B.alpha = clamp(q * 14, 0, 1);
+          place(2 * o * u * -78 + o * o * -12, o * o * from + 2 * o * u * Math.max(headerH() + 80, b - 90) + u * u * b);
+          B.spin = -540 * smooth(q);
+          B.pose = q < 0.84 ? "tuck" : "launch";
+          aim(54, 9 * arc(clamp(q * 5, 0, 1)), arc(clamp(q * 6, 0, 1)).toFixed(2), 1 - clamp((q - 0.2) * 3, 0, 1));
+        });
+      },
+    },
+    slingshot: {
+      label: "Slingshot", dir: "up", min: 120, max: 420, force: 1.2,
+      *go(a, b) {
+        const fork = (alpha, bandTo) => {
+          prop("sling", { x: railX(), y: a + 2, world: true, a: alpha });
+          const x = railX() - B.x;
+          const y = a + 2 - B.y - 53;
+          wire("band", bandTo ? `M ${x - 36} ${y} L -9 -20 L 9 -20 L ${x + 36} ${y}` : `M ${x - 36} ${y} Q ${x} ${y + 14 * Math.sin(clock / 22) * alpha} ${x + 36} ${y}`, { color: "#f5e2ba", width: 2.6, a: alpha });
+        };
+        yield* wait(520, (q) => {
+          const pull = smooth(clamp((q - 0.25) / 0.75, 0, 1));
+          place(-3 * pull, a + 17 * pull);
+          B.pose = "crouch";
+          squash = 0.1 * pull;
+          fork(q * 4, true);
+        });
+        burst(5, 0, -30, "#ffcd85", 24);
+        jolt(-0.007);
+        const from = a + 17;
+        yield* wait(clamp((a - b) * 2 + 380, 680, 1150), (q) => {
+          const u = 1 - Math.pow(1 - q, 1.8);
+          const o = 1 - u;
+          place(2 * o * u * -58, o * o * from + 2 * o * u * Math.max(headerH() + 80, b - 80) + u * u * b);
+          B.pose = q < 0.16 ? "launch" : q < 0.84 ? "tuck" : "launch";
+          B.spin = -360 * smooth(clamp((q - 0.14) / 0.7, 0, 1));
+          fork(1 - clamp((q - 0.15) * 2.6, 0, 1));
+        });
+      },
+    },
+    pogo: {
+      label: "Pogo stick", dir: "both", min: 60,
+      *go(a, b) {
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        const mids = orbs.map((_, i) => orbY(i)).filter((y) => y > lo + 8 && y < hi - 8);
+        if (b < a) mids.reverse();
+        const stops = [a, ...mids, b];
+        const seat = 18; // he stands on the footpegs
+        yield* wait(180, (q) => {
+          place(0, a);
+          B.pose = "crouch";
+          B.lift = seat * smooth(q);
+          prop("pogo", { x: 0, y: 0, a: q * 2 });
+        });
+        for (let i = 0; i < stops.length - 1; i += 1) {
+          const from = stops[i];
+          const to = stops[i + 1];
+          yield* wait(140, (q) => {
+            place(0, from);
+            const dip = arc(q);
+            B.pose = "crouch";
+            B.lift = seat - 7 * dip;
+            prop("pogo", { x: 0, y: 0, sy: 1 - 0.24 * dip });
+          });
+          burst(3, 0, -2, "#ffb454", 16);
+          const apex = Math.min(from, to) - 30;
+          const g = 0.0032;
+          const v0 = Math.sqrt(2 * g * (from - apex));
+          const last = i === stops.length - 2;
+          yield* wait(v0 / g + Math.sqrt((2 * (to - apex)) / g), (q, t) => {
+            place(-15 * arc(q), from - v0 * t + (g * t * t) / 2);
+            B.pose = "tuck";
+            B.rot = -7 * Math.cos(q * Math.PI) * arc(q);
+            const off = last ? smooth(clamp((q - 0.55) / 0.45, 0, 1)) : 0;
+            B.lift = seat * (1 - off);
+            prop("pogo", { x: 6 * off, y: 0, rot: B.rot + 24 * off, a: 1 - off });
+          });
+        }
+      },
+    },
+    hoverboard: {
+      label: "Hoverboard", dir: "both", min: 60,
+      *go(a, b) {
+        const way = b > a ? 1 : -1;
+        yield* wait(clamp(Math.abs(b - a) * 4.4, 1000, 1800), (q, t) => {
+          const on = Math.min(clamp(q / 0.14, 0, 1), clamp((1 - q) / 0.14, 0, 1));
+          const lean = Math.sin(q * Math.PI * 2) * on;
+          place(-20 * arc(q) + 5 * lean, mix(a, b, smooth(q)));
+          B.lift = (11 + 2 * Math.sin(t / 110)) * smooth(on);
+          B.rot = 6 * lean * way;
+          B.pose = q < 0.88 ? "crouch" : "launch";
+          prop("hover", { x: 0, y: 1 - B.lift, rot: B.rot, a: on * 1.5 });
+          if (Math.random() < 0.12 && on === 1) mote(rand(-16, 16), 2 - B.lift, 0, 16);
+        });
+      },
+    },
+    clouds: {
+      label: "Stepping clouds", dir: "both", min: 60,
+      *go(a, b) {
+        const steps = clamp(Math.round(Math.abs(b - a) / 46), 2, 5);
+        const xs = Array.from({ length: steps + 1 }, (_, i) => (i === 0 || i === steps ? 0 : i % 2 ? -24 : -10));
+        const at = (i) => mix(a, b, i / steps);
+        const whole = clock;
+        const draw = (step, dip, fade = 1) => {
+          for (let i = 1; i < steps; i += 1) {
+            const age = clock - whole - i * 60;
+            prop("cloud", { key: i, x: railX() + xs[i], y: at(i) + (i === step ? 4 * dip : 0), world: true, s: 0.8 * smooth(clamp(age / 220, 0, 1)), sy: i === step ? 1 - 0.2 * dip : 1, a: i < step ? 0.35 : fade });
+          }
+        };
+        for (let i = 0; i < steps; i += 1) {
+          yield* hold("crouch", 90, (q) => {
+            place(xs[i], at(i) + (i ? 4 * arc(q) : 0));
+            draw(i, arc(q));
+          });
+          const from = at(i);
+          const to = at(i + 1);
+          const apex = Math.min(from, to) - 18;
+          const g = 0.0031;
+          const v0 = Math.sqrt(2 * g * (from - apex));
+          yield* wait(v0 / g + Math.sqrt((2 * (to - apex)) / g), (q, t) => {
+            place(mix(xs[i], xs[i + 1], q), from - v0 * t + (g * t * t) / 2);
+            B.pose = q < 0.75 ? "launch" : "land";
+            draw(i, 0, i === steps - 1 ? 1 - q : 1);
+          });
+        }
+      },
+    },
+    stars: {
+      label: "Star steps", dir: "both", min: 60,
+      *go(a, b) {
+        const steps = 3;
+        const xs = [0, -18, -26, 0];
+        const at = (i) => mix(a, b, i / steps);
+        const draw = (done, q) => {
+          for (let i = 1; i < steps; i += 1) prop("star", { key: i, x: railX() + xs[i], y: at(i), world: true, rot: (clock / 14) % 360, s: i <= done ? Math.max(0, 1.5 - q * 1.6) : 1, a: i < done ? 0 : 1 });
+        };
+        for (let i = 0; i < steps; i += 1) {
+          if (i) {
+            burst(4, 0, 0, "#ffd27a", 18);
+            jolt(0.002);
+          } else yield* coil(90);
+          const from = at(i);
+          const to = at(i + 1);
+          const apex = Math.min(from, to) - 24;
+          const g = 0.0029;
+          const v0 = Math.sqrt(2 * g * (from - apex));
+          yield* wait(v0 / g + Math.sqrt((2 * (to - apex)) / g), (q, t) => {
+            place(mix(xs[i], xs[i + 1], q), from - v0 * t + (g * t * t) / 2);
+            B.pose = q < 0.3 ? "launch" : q < 0.78 ? "tuck" : "land";
+            draw(i, q);
+          });
+        }
+      },
+    },
+    wings: {
+      label: "Wings", dir: "both", enter: "both", min: 60,
+      *go(a, b, o) {
+        if (!o.enter) yield* coil();
+        yield* wait(clamp(Math.abs(b - a) * 3.6, 900, 1700), (q, t) => {
+          place(-19 * arc(q), mix(a, b, smooth(q)) - 10 * arc(q));
+          B.pose = q > 0.9 ? "launch" : "wings";
+          const beat = Math.sin(t / (b < a ? 52 : 90));
+          squash = 0.05 * beat;
+          B.lift = 2.5 * beat;
+          B.rot = -6 * Math.sin(q * Math.PI * 2);
+        });
+      },
+    },
+    ufo: {
+      label: "Small UFO", dir: "both", enter: "top", min: 60,
+      *go(a, b, o) {
+        const ship = (x, y, rot, beam, alpha) => $(".cp-beam", prop("ufo", { x, y: y - B.lift, rot, a: alpha })).setAttribute("opacity", beam);
+        if (!o.enter) {
+          yield* wait(520, (q) => {
+            place(0, a);
+            const e = smooth(q);
+            const beam = clamp((q - 0.5) * 2, 0, 1);
+            B.pose = q < 0.62 ? "recoil" : "launch";
+            B.lift = 10 * smooth(beam);
+            ship(mix(-60, 0, e), mix(-150, -112, e), mix(16, 0, e), 0.8 * beam, q * 2);
+          });
+        } else B.lift = 10;
+        yield* wait(clamp(Math.abs(b - a) * 4.6, 1000, 2100), (q, t) => {
+          place(-14 * arc(q), mix(a, b, smooth(q)));
+          B.lift = 10 + 3 * Math.sin(t / 150);
+          B.spin = 14 * Math.sin(t / 260);
+          B.pose = "tuck";
+          ship(0, -112, 7 * Math.sin(q * Math.PI * 2), 0.85, 1);
+        });
+        yield* wait(170, (q) => {
+          place(0, b);
+          B.spin = 0;
+          B.lift = 10 * (1 - easeIn(q));
+          B.pose = "launch";
+          ship(-30 * easeIn(q), -112 - 40 * easeIn(q), -14 * q, 0.8 * (1 - q * 2), 1 - q);
+        });
+      },
+    },
+    portal: {
+      label: "Two portals", dir: "both", min: 60,
+      *go(a, b) {
+        const gate = -30;
+        const draw = (open, close) => {
+          prop("portal", { key: "a", x: railX() + gate, y: a + 4, world: true, sx: open, a: open * 2 }).style.setProperty("--c", "#cbb8df");
+          prop("portal", { key: "b", x: railX() + gate, y: b + 4, world: true, sx: close, a: close * 2 }).style.setProperty("--c", "#f2d99e");
+        };
+        yield* wait(240, (q) => {
+          place(0, a);
+          B.pose = "crouch";
+          draw(smooth(q), smooth(q));
+        });
+        yield* wait(230, (q) => {
+          place(mix(0, gate, q), a);
+          B.lift = 9 * arc(q);
+          B.pose = "tuck";
+          squash = -0.18 * clamp((q - 0.55) / 0.45, 0, 1);
+          B.alpha = 1 - clamp((q - 0.68) / 0.3, 0, 1);
+          draw(1, 1);
+        });
+        B.alpha = 0;
+        yield* wait(130, (q) => {
+          place(gate, b);
+          draw(1 - q, 1);
+        });
+        yield* wait(270, (q) => {
+          place(mix(gate, 0, q), b);
+          B.lift = 14 * arc(q);
+          B.pose = q < 0.6 ? "tuck" : "launch";
+          B.alpha = clamp(q / 0.2, 0, 1);
+          draw(0, q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3);
+        });
+      },
+    },
+    beam: {
+      label: "Teleport", dir: "both", min: 60,
+      *go(a, b) {
+        yield* wait(330, (q) => {
+          place(0, a);
+          B.pose = "rest";
+          B.wipe = smooth(q);
+          prop("scan", { x: 0, y: -TALL * (1 - smooth(q)) - 2, a: q * 6 });
+        });
+        B.alpha = 0;
+        yield* wait(clamp(Math.abs(b - a) * 1.1, 200, 420), (q) => {
+          place(0, mix(a, b, smooth(q)));
+          prop("scan", { x: 0, y: -3, sx: 1 - 0.45 * arc(q) });
+        });
+        B.alpha = 1;
+        yield* wait(330, (q) => {
+          place(0, b);
+          B.pose = "rest";
+          B.wipe = 1 - smooth(q);
+          prop("scan", { x: 0, y: -TALL * smooth(q) - 2, a: (1 - q) * 5 });
+        });
+        B.wipe = 0;
+      },
+    },
+  };
+  const recent = [];
+  function chooseMove(a, b, { enter = "" } = {}) {
+    const way = b > a ? "down" : "up";
+    const dist = Math.abs(b - a);
+    const fits = Object.entries(MOVES).filter(([, m]) => (m.dir === way || m.dir === "both") && dist >= (m.min || 0) && dist <= (m.max || 9999) && (!enter || m.enter === enter || m.enter === "both"));
+    const fresh = fits.filter(([name]) => !recent.includes(name));
+    const [name] = pick(fresh.length ? fresh : fits.length ? fits : [["hop"]]);
+    recent.push(name);
+    if (recent.length > 6) recent.shift();
+    return name;
+  }
+  function* alongRail(name, a, b, to, enter = false) {
+    straighten();
+    toSpace("rail");
+    S.anchor = null;
+    B.flip = 1;
+    if (enter) place(0, a);
+    B.hidden = false;
+    actor.dataset.move = name;
+    yield* MOVES[name].go(a, b, { enter });
+    B.flip = 1;
+    S.orb = to;
+    S.anchor = { orb: to };
+    delete actor.dataset.move;
+    yield* land(MOVES[name].force || clamp(Math.abs(b - a) / 190, 0.7, 1));
+  }
+
+  /* ==========================================================================
+     Scenes: what he does on each card
+     ========================================================================== */
+  const cues = [];
+  const nextCue = (kind) => {
+    const i = cues.findIndex((cue) => cue.kind === kind);
+    return i < 0 ? null : cues.splice(i, 1)[0];
+  };
+  const trigger = (anchor) => anchor.el.dispatchEvent(new CustomEvent("portfolio:trigger-sim"));
+  const clipOf = (id) => $(`[data-product="${id}"] .shelf-loop`);
+  // Loop time of the product clip next to him, or null while it is not playing.
+  const clipTime = (video) => (video && !video.paused && video.readyState >= 2 ? video.currentTime % 12 : null);
+
+  function* blasterLoop(ms) {
+    const video = clipOf("clipvault");
+    // Shots in the VALORANT clip, in seconds of the loop. The third one is the ace.
+    const shots = [[0.72, false], [1.92, false], [2.62, true], [8.0, false]];
+    let done = new Set();
+    let last = -1;
+    yield* standUp();
+    yield* wait(ms, () => {
+      const t = clipTime(video);
+      if (t === null) {
+        B.pose = "blaster-aim";
+        B.rot = Math.sin(clock / 500);
+        return;
+      }
+      if (t < last - 1) done = new Set();
+      last = t;
+      actor.dataset.videoTime = t.toFixed(2);
+      B.lift = 0;
+      B.rot = 0;
+      const shot = shots.find(([at]) => t >= at && t < at + 0.32);
+      if (shot) {
+        if (!done.has(shot[0])) {
+          done.add(shot[0]);
+          shoot(shot[1]);
+        }
+        B.pose = "blaster-fire";
+        B.rot = shot[1] ? 6 : 3;
+        return;
+      }
+      if (t >= 3.9 && t < 4.7) {
+        // the replay buffer hotkey: he stomps it
+        if (!done.has("key")) {
+          done.add("key");
+          fx("cp-key", "SAVE CLIP", 0, -92, float(0, -18, { from: 0.7, to: 1 }), 1100);
+          jolt(0.004);
+          thud(1);
+        }
+        B.pose = t < 4.25 ? "land" : "recover";
+      } else if (t >= 6 && t < 7.6) B.pose = "inspect";
+      else if (t >= 9.7 && t < 11.6) {
+        if (!done.has("yes")) {
+          done.add("yes");
+          sparkles(3, "#7fe0b0");
+        }
+        const k = t - 9.7;
+        B.pose = k < 0.5 ? "launch" : "wave";
+        B.lift = k < 0.5 ? 14 * arc(k / 0.5) : 0;
+      } else {
+        B.pose = "blaster-aim";
+        B.rot = -1.4 * Math.sin(t * 5);
+      }
+    });
+    B.lift = 0;
+    B.rot = 0;
+  }
+  function* popcorn(ms) {
+    yield* standUp();
+    let last = 0;
+    yield* wait(ms, (q, t) => {
+      const munch = t % 4200 > 2900;
+      B.pose = munch ? "popcorn-munch" : "popcorn-watch";
+      B.rot = 0.9 * Math.sin(t / 900);
+      if (munch && t - last > 3000) {
+        last = t;
+        fx("cp-kernel", "", rand(-10, 2), -40, float(rand(-10, 10), -22), 700);
+      }
+    });
+    B.rot = 0;
+  }
+  function* inspectLoop(ms) {
+    yield* standUp();
+    B.pose = "inspect";
+    yield* wait(ms, (q, t) => {
+      B.ox = 7 * Math.sin(t / 900);
+      B.rot = 2.4 * Math.sin(t / 700);
+    });
+    B.ox = 0;
+    B.rot = 0;
+  }
+  const petYuna = (t, last) => {
+    B.pose = "yuna-pet";
+    B.rot = 1.1 * Math.sin(t / 640);
+    if (t - last.t > 2400) {
+      last.t = t;
+      fx("cp-glyph", "♥", -24, -44, float(-6, -30), 1100, { color: "#ff7b72" });
+    }
+  };
+  function* chaseBug() {
+    // It crawls along the edge of the card towards him, and leaves it faster.
+    const reach = -92;
+    yield* standUp();
+    yield* wait(620, (q, t) => {
+      B.pose = q < 0.35 ? "recoil" : "look-left";
+      prop("bug", { x: mix(reach, -34, q), y: 0, rot: 3 * Math.sin(t / 30) });
+    });
+    jolt(-0.003);
+    yield* wait(150, () => {
+      B.pose = "kick";
+      prop("bug", { x: -36, y: 0 });
+    });
+    burst(5, -40, -8, "#ff7b72", 20);
+    yield* wait(620, (q, t) => {
+      B.pose = q < 0.35 ? "kick" : "rest";
+      prop("bug", { x: -38 - t * 0.26, y: -t * 0.34 + t * t * 0.00068, rot: -t * 1.1, a: clamp((1 - q) * 4, 0, 1) });
+    });
+  }
+
+  const has = (selector) => () => {
+    const el = $(selector);
+    return el && el.getClientRects().length ? el : null;
+  };
+  const PERCHES = [
+    {
+      id: "hero", label: "Hero, on the front card", at: "#hero",
+      el: has(".collage .shot.is-lead .shot-card"), spots: [["left", 156], ["left", 60], ["right", 90]],
+      stands: () => !wide.matches,
+      *scene(anchor, first) {
+        if (first) {
+          say("Hi, I’m Ebrar.");
+          yield* greet(1700);
+        }
+      },
+      *shot(id) {
+        // a short reaction to whichever product was just dealt to the front
+        if (id === "clipvault") {
+          yield* hold("blaster-aim", 500);
+          shoot(false);
+          yield* hold("blaster-fire", 300);
+          yield* hold("blaster-aim", 420);
+          shoot(true);
+          yield* hold("blaster-fire", 340, () => { B.rot = 5; });
+          B.rot = 0;
+          yield* hold("blaster-aim", 600);
+        } else if (id === "showtracker") yield* popcorn(LAB ? 3000 : 6000);
+        else if (id === "nestor") yield* inspectLoop(2800);
+        else yield* greet(900);
       },
     },
     {
-      id: 'showtracker-vibe',
-      label: 'ShowTracker · Soundtrack Chill',
-      section: '[data-product="showtracker"]',
-      duration: 10000,
-      findTarget() {
-        const media = document.querySelector('[data-product-stage="showtracker"]');
-        if (!media) return null;
-        const r = media.getBoundingClientRect();
-        return { element: media, px: r.left + 72, py: r.top + 8, flip: 1 };
+      id: "orderific", label: "Orderific, waiting for the ticket", at: "#orderific", sim: "orderific",
+      el: has('[data-diagram-stage="orderific"]'), spots: [["right", 78], ["right", 130], ["left", 64]],
+      *scene(anchor) {
+        yield* sitDown();
+        yield* wait(700, swing);
+        trigger(anchor);
       },
-      onLand(v) { v.lastNote = 0; },
-      update(v, elapsed) {
-        if (elapsed - v.lastNote > 1100) { v.lastNote = elapsed; spawnNote(); }
-        return { pose: 'sit-dangle', angle: Math.sin(elapsed / 320) * 3.5, lift: -16 };
-      },
-    },
-    {
-      id: 'nestor-inspect',
-      label: 'Nestor · Magnifying Glass Sync',
-      section: '[data-product="nestor"]',
-      duration: 12000,
-      findTarget() {
-        const media = document.querySelector('[data-product-stage="nestor"]');
-        if (!media) return null;
-        const r = media.getBoundingClientRect();
-        return { element: media, px: r.right - 64, py: r.top + 8, flip: 1 };
-      },
-      onLand(v) { v.video = document.querySelector('[data-product="nestor"] .shelf-loop'); },
-      update(v, elapsed) {
-        const useVideo = v.video && !v.video.paused && v.video.readyState >= 2;
-        const t = useVideo ? (v.video.currentTime % 12) : ((elapsed / 1000) % 12);
-        actor.dataset.videoTime = t.toFixed(2);
-        if (t >= 5.9 && t <= 6.8) return { pose: 'surprise', angle: 0 };
-        if (t >= 9.0 && t <= 10.2) return { pose: 'wave', angle: 0 };
-        return { pose: 'inspect', angle: Math.sin(elapsed / 700) * 3.5 };
+      *cue({ phase, number }) {
+        if (phase === "start") {
+          yield* standUp();
+          B.pose = "look-down";
+        } else if (phase === "ticket") {
+          yield* standUp();
+          fx("cp-ticket", `#${number} ✓`, -34, -88, float(0, -16, { from: 0.8, to: 1 }), 2000);
+          jolt(-0.003);
+          yield* hold("release", 1100, (q) => { B.rot = 2 * Math.sin(q * 18) * (1 - q); });
+          B.rot = 0;
+        }
       },
     },
     {
-      id: 'timeline-skate',
-      label: 'Experience · Timeline Skateboard',
-      section: '#experience',
-      duration: 11000,
-      findTarget() {
-        const panel = document.querySelector('[data-exp-panel="timeline"]');
-        if (!panel || panel.hidden) return null;
-        // Perch cleanly on the open center-left top bezel of .chrono — zero overlap on 2026 OR the switcher pills!
-        const frame = panel.querySelector('.chrono');
-        if (!frame) return null;
-        const r = frame.getBoundingClientRect();
-        return { element: frame, px: r.left + r.width * 0.52, py: r.top + 8, flip: 1 };
+      id: "testingmill", label: "TestingMill, bug on the edge", at: "#testingmill", sim: "testingmill",
+      el: has('[data-diagram-stage="testingmill"]'), spots: [["right", 88], ["right", 130], ["left", 110]],
+      *scene(anchor) {
+        yield* type(1300);
+        trigger(anchor);
       },
-      update(v, elapsed, tx) {
-        const slide = Math.sin(elapsed / 950) * 32;
-        board.style.opacity = '1';
-        board.style.transform = `translate(${tx + slide}px, -4px) rotate(${Math.cos(elapsed / 950) * 3}deg)`;
-        return { pose: Math.abs(Math.cos(elapsed / 950)) > 0.6 ? 'crouch' : 'push', ox: slide, angle: Math.cos(elapsed / 950) * 4, lift: 4 };
-      },
-    },
-    {
-      id: 'method-laptop',
-      label: 'How I Work · Coding Sprint',
-      section: '.work-method',
-      duration: 10000,
-      findTarget() {
-        const step = document.querySelector('.method-steps li:nth-child(2)') || document.querySelector('.work-method');
-        if (!step) return null;
-        const r = step.getBoundingClientRect();
-        return { element: step, px: r.right - 48, py: r.top + 8, flip: 1 };
-      },
-      onLand(v) { v.lastCheck = 0; },
-      update(v, elapsed) {
-        if (elapsed - v.lastCheck > 1250) { v.lastCheck = elapsed; spawnCheck(Math.random() > 0.5 ? '✓' : '⚙'); }
-        return { pose: Math.floor(elapsed / 310) % 2 ? 'typing-a' : 'typing-b', angle: 0 };
+      *cue({ phase }) {
+        if (phase === "start") {
+          let last = 0;
+          yield* type(2600, (q, t) => {
+            if (t - last > 640) {
+              last = t;
+              tick_();
+            }
+            return cues.length > 0;
+          });
+        } else if (phase === "fail") yield* chaseBug();
+        else if (phase === "ticket") yield* greet(900);
       },
     },
     {
-      id: 'skills-juggle',
-      label: 'Skills · Orb Juggling Show',
-      section: '.skills-block',
-      duration: 10500,
-      findTarget() {
-        const row = document.querySelector('.skill-row') || document.querySelector('.skills-block');
-        if (!row) return null;
-        const r = row.getBoundingClientRect();
-        return { element: row, px: r.right - 56, py: r.top + 8, flip: 1 };
+      id: "figma", label: "Figma to React, building components", at: "#figma-to-next", sim: "figma",
+      el: has('[data-diagram-stage="figma-to-next"]'), spots: [["right", 82], ["right", 130], ["left", 64]],
+      *scene(anchor) {
+        yield* inspectLoop(1500);
+        trigger(anchor);
       },
-      update(v, elapsed, tx) {
-        paintJuggleOrbs(tx, elapsed);
-        return { pose: Math.floor(elapsed / 420) % 2 ? 'launch' : 'wave', angle: Math.sin(elapsed / 320) * 2.5 };
-      },
-    },
-    {
-      id: 'about-yuna',
-      label: 'About · Petting Yuna',
-      section: '#about',
-      duration: 12500,
-      findTarget() {
-        const facts = document.querySelector('[data-about-stage="facts"]');
-        if (!facts) return null;
-        const r = facts.getBoundingClientRect();
-        return { element: facts, px: r.right - 72, py: r.top + 8, flip: 1 };
-      },
-      onLand(v) { v.lastSpark = 0; },
-      update(v, elapsed) {
-        if (elapsed - v.lastSpark > 1750) { v.lastSpark = elapsed; spawnSparkles(2, '#ffcd85'); }
-        return { pose: 'yuna-pet', angle: Math.sin(elapsed / 620) * 1.4 };
+      *cue({ phase, name }) {
+        if (phase === "start") yield* inspectLoop(900);
+        else if (phase === "component") {
+          chip(name);
+          yield* type(380);
+        } else if (phase === "done") {
+          sparkles(2, "#7fe0b0");
+          yield* greet(900);
+        }
       },
     },
     {
-      id: 'about-grill',
-      label: 'About · Charcoal Grill & Smoke',
-      section: '#about',
-      duration: 10000,
-      findTarget() {
-        const facts = document.querySelector('[data-about-stage="facts"]');
-        if (!facts) return null;
-        const r = facts.getBoundingClientRect();
-        return { element: facts, px: r.right - 68, py: r.top + 8, flip: 1 };
+      id: "serving", label: "Model serving, tokens coming back", at: "#ai-infrastructure", sim: "serving",
+      el: has('[data-diagram-stage="ai-infrastructure"]'), spots: [["right", 76], ["right", 130], ["left", 64]],
+      *scene(anchor) {
+        yield* type(1300);
+        trigger(anchor);
       },
-      onLand(v) { v.lastSmoke = 0; },
-      update(v, elapsed, tx) {
-        brazier.style.opacity = '1';
-        brazier.style.transform = `translate(${tx}px, 0px)`;
-        if (elapsed - v.lastSmoke > 1150) { v.lastSmoke = elapsed; spawnSmokePuff(-30, -34); }
-        if (elapsed > 2600 && elapsed < 3600) return { pose: 'surprise', angle: -3 };
-        return { pose: elapsed > 3600 && elapsed < 4800 ? 'wave' : 'crouch', angle: 0 };
+      *cue({ phase }) {
+        if (phase === "start") yield* type(1800, () => cues.length > 0);
+        else if (phase === "tokens") {
+          let last = -200;
+          yield* type(1500, (q, t) => {
+            if (t - last < 170) return;
+            last = t;
+            mote(rand(10, 20), -28, rand(-4, 12), -36);
+          });
+        }
       },
     },
     {
-      id: 'contact-email',
-      label: 'Contact · @ Perch & Paper Plane',
-      section: '#contact',
-      duration: 12500,
-      findTarget() {
-        const at = document.querySelector('[data-email-at]');
-        if (!at) return null;
-        const r = at.getBoundingClientRect();
-        return { element: at, px: r.left + r.width / 2, py: r.top + 22, flip: 1 };
+      id: "clipvault", label: "ClipVault, playing along", at: '[data-product="clipvault"]',
+      el: has('[data-product-stage="clipvault"]'), spots: [["right", 58], ["right", 120], ["left", 180]],
+      *scene() { yield* blasterLoop(24000); },
+      *beat() { yield* blasterLoop(12000); },
+    },
+    {
+      id: "showtracker", label: "ShowTracker, one more episode", at: '[data-product="showtracker"]',
+      el: has('[data-product-stage="showtracker"]'), spots: [["right", 76], ["right", 140], ["left", 76]],
+      calm: () => popcorn(60000),
+    },
+    {
+      id: "nestor", label: "Nestor, reading the listings", at: '[data-product="nestor"]',
+      el: has('[data-product-stage="nestor"]'), spots: [["right", 66], ["right", 130], ["left", 180]],
+      *scene() { yield* inspectLoop(5200); },
+      *beat() { yield* inspectLoop(3600); },
+    },
+    {
+      id: "timeline", label: "Timeline, by skateboard", at: ".chrono",
+      el: has(".chrono"), spots: [["center", 150], ["center", 0], ["right", 150], ["left", 150]],
+      *scene() { yield* skate(11000); },
+      *beat() { yield* skate(5200); },
+    },
+    {
+      id: "roles", label: "Role list, at work", at: ".role-list",
+      el: has(".role-list"), spots: [["right", 44], ["right", 90]],
+      *scene() { yield* type(3600); },
+    },
+    {
+      id: "method", label: "How I work, checking the result", at: ".work-method",
+      el: has(".method-steps li:last-child"), spots: [["right", 46], ["right", 110], ["left", 46]],
+      *scene() {
+        yield* inspectLoop(2600);
+        tick_();
+        yield* greet(800);
       },
-      update(v, elapsed) {
-        if (v.planeUntil && simNow < v.planeUntil) return { pose: 'wave', angle: -3 };
-        return { pose: 'sit-dangle', angle: Math.sin(elapsed / 660) * 1.4, lift: -16 };
+    },
+    {
+      id: "skills", label: "Skills, juggling", at: ".skills-block",
+      el: has(".skills-grid"), spots: [["right", 58], ["right", 120], ["center", 60]],
+      *scene() {
+        yield* standUp();
+        yield* wait(5200, (q, t) => juggle(t));
+        B.rot = 0;
+      },
+    },
+    {
+      id: "about", label: "About, with Yuna", at: "#about",
+      el: has('[data-about-stage="facts"]'), spots: [["right", 74], ["center", 0], ["left", 60]],
+      *scene(anchor, first) { if (first) say("This is Yuna.", 2600); },
+      *calm() {
+        yield* standUp();
+        const last = { t: -600 };
+        yield* wait(60000, (q, t) => petYuna(t, last));
+      },
+      *grill() {
+        yield* standUp();
+        let last = -600;
+        yield* wait(5200, (q, t) => {
+          prop("brazier", { x: -34, y: 1 });
+          B.pose = t < 700 ? "recoil" : t % 2600 > 1900 ? "wave" : "crouch";
+          if (t - last > 900) {
+            last = t;
+            smoke(-34, -22);
+          }
+        });
+      },
+    },
+    {
+      id: "contact", label: "Contact, on the @", at: "#contact",
+      el: has("[data-email-at]"), spots: [["center", 0]], inset: () => ($("[data-email-at]").offsetHeight || 60) * 0.27,
+      *scene(anchor, first) { if (first) yield* greet(900); },
+      *mail() {
+        yield* standUp();
+        jolt(0.003);
+        yield* hold("crouch", 150);
+        throwPlane();
+        jolt(-0.004);
+        say("Talk soon.", 1900);
+        yield* hold("release", 1200);
       },
     },
   ];
+  const perchById = (id) => PERCHES.find((p) => p.id === id);
 
-  function stageById(id) { return STAGES.find((s) => s.id === id); }
-
-  function isRectVisible(r) {
-    return r.width > 40 && r.height > 20 && r.top > 148 && r.top < innerHeight - 85 && r.right > 80 && r.left < innerWidth - 60;
-  }
-
-  function startStage(stageDef, { manual = false } = {}) {
-    if (!stageDef || motion.matches || !desktop.matches || snapshotMode) return false;
-    const t = stageDef.findTarget();
-    if (!t || !t.element) return false;
-    const r = t.element.getBoundingClientRect();
-    if (!manual && !isRectVisible(r)) return false;
-
-    cancelTrip('stage');
-    releaseDrag();
-    toss = null;
-    idleScene = null;
-    reaction = null;
-    balloonRide = null;
-    forcedPose = null;
-    clearProps();
-    clearFx();
-
-    const n = navRect();
-    stageVisit = {
-      id: stageDef.id,
-      def: stageDef,
-      element: t.element,
-      phase: 'flight',
-      start: simNow,
-      flightDuration: 680,
-      stayDuration: manual ? Math.max(stageDef.duration, 13000) : stageDef.duration,
-      fromX: drawn.x,
-      fromY: drawn.y,
-      targetX: t.px - (n.right - 22),
-      targetY: t.py - n.top,
-      landedAt: 0,
-      leavingAt: 0,
-      manual,
-    };
-    visitedStages.set(stageDef.id, simNow);
-    actor.dataset.action = 'stage-perch';
-    actor.dataset.stage = stageDef.id;
-    actor.dataset.anchor = stageDef.id;
-    status.textContent = stageDef.label;
-    wake();
-    emitState();
-    return true;
-  }
-
-  function leaveStage(edgeSide = 0) {
-    if (!stageVisit) return;
-    const n = navRect();
-    const y = edgeSide ? (edgeSide < 0 ? -n.top - 16 : innerHeight - n.top + 92) : drawn.y;
-    const x = edgeSide ? clamp(drawn.x, -85, 16) : drawn.x;
-    stageVisit = null;
-    delete actor.dataset.stage;
-    actor.dataset.anchor = '';
-    delete actor.dataset.videoTime;
-    clearProps();
-    clearFx();
-    beginTrip(wanted, choose(simNow, true, wanted, y, Boolean(edgeSide)), y, x);
-    trip.origin = edgeSide ? 'viewport-edge' : 'page-element';
-    wake();
-    emitState();
-  }
-
-  function findBestVisibleStage() {
-    const now = simNow;
-    const candidates = [];
-    for (const def of STAGES) {
-      if (['about-grill', 'hero-tour', 'clipvault-hype', 'showtracker-vibe'].includes(def.id)) continue;
-      const last = visitedStages.get(def.id) ?? -Infinity;
-      if (now - last < 12000) continue;
-      const t = def.findTarget();
-      if (!t || !t.element) continue;
-      const r = t.element.getBoundingClientRect();
-      if (!isRectVisible(r)) continue;
-      const dist = Math.abs((r.top + r.height * 0.35) - innerHeight * 0.45);
-      candidates.push({ def, dist });
-    }
-    candidates.sort((a, b) => a.dist - b.dist);
-    return candidates[0]?.def || null;
-  }
-
-  function copyRects() {
-    return [...document.querySelectorAll('main h1,main h2,main h3,main p')].flatMap((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return [...range.getClientRects()];
+  // Back and forth along the top of the timeline, facing where he is going.
+  function* skate(ms) {
+    yield* standUp();
+    yield* wait(260, (q) => {
+      B.pose = "crouch";
+      B.lift = 13 * smooth(q) + 10 * arc(q);
+      prop("skate", { x: 0, y: -B.lift + 10 * arc(q), a: q * 2 });
     });
+    const room = Math.min(110, S.anchor.el.getBoundingClientRect().width * 0.16);
+    yield* wait(ms, (q, t) => {
+      const phase = t / 1250;
+      const fade = Math.min(1, t / 600, (ms - t) / 700);
+      B.ox = room * Math.sin(phase) * fade;
+      const v = Math.cos(phase);
+      B.flip = v > 0 ? -1 : 1;
+      B.pose = Math.abs(v) > 0.72 && fade === 1 ? "push" : "crouch";
+      B.rot = -4 * v * fade;
+      B.lift = 13;
+      prop("skate", { x: B.ox, y: -13, rot: -2.5 * v });
+    });
+    B.flip = 1;
+    B.ox = 0;
+    B.rot = 0;
+    yield* wait(200, (q) => {
+      B.lift = 13 * (1 - q) + 8 * arc(q);
+      B.pose = "launch";
+      prop("skate", { x: 10 * q, y: -13 * (1 - q), rot: 40 * q, a: 1 - q });
+    });
+    B.lift = 0;
   }
 
-  function settle() {
-    releaseDrag();
-    toss = null;
-    balloonRide = null;
-    clearImpact();
-    clearFx();
-    cancelAnimationFrame(frame);
-    frame = 0;
-    cancelTrip('settle');
-    reaction = null;
-    idleScene = null;
-    stageVisit = null;
-    delete actor.dataset.stage;
-    actor.dataset.anchor = '';
-    current = wanted;
-    clearProps();
-    paint(position(current), 0, 0, 1, 1, forcedPose || 'rest');
-    actor.dataset.action = 'rest';
-    emitState();
+  function throwPlane() {
+    const from = onScreen();
+    const el = document.createElement("span");
+    el.className = "cp-mailplane";
+    el.innerHTML = svg(60, 24, '<path fill="#ffd56b" d="M2 6 58 2 34 22 22 12Z"/><path fill="#fff8de" d="M2 6 58 2 22 12Z"/><path fill="#e39a2b" d="M22 12 34 22 28 15Z"/><path fill="none" stroke="#a66412" stroke-width="1.2" d="m22 12 36-10-24 20"/>');
+    el.style.left = `${from.x - 26}px`;
+    el.style.top = `${from.y - 84 * size()}px`;
+    document.body.append(el);
+    const w = Math.min(520, innerWidth - from.x + 80);
+    el.animate(
+      [
+        { opacity: 1, transform: "translate(0,0) rotate(-12deg) scale(.8)" },
+        { opacity: 1, transform: `translate(${w * 0.35}px,-34px) rotate(4deg) scale(1.05)`, offset: 0.34 },
+        { opacity: 1, transform: `translate(${w * 0.68}px,-92px) rotate(-18deg) scale(1)`, offset: 0.68 },
+        { opacity: 0, transform: `translate(${w}px,-230px) rotate(-30deg) scale(.8)` },
+      ],
+      { duration: 1700, easing: "cubic-bezier(.3,.2,.5,1)", fill: "forwards" },
+    ).onfinish = () => el.remove();
   }
 
-  function hurry(index) {
-    clearImpact();
-    clearFx();
-    clearProps();
-    toss = null;
-    stageVisit = null;
-    balloonRide = null;
-    idleScene = null;
-    reaction = null;
-    delete actor.dataset.stage;
-    actor.dataset.anchor = '';
-    beginTrip(index, choose(simNow, true, index, drawn.y), drawn.y, drawn.x);
-    wake();
-  }
-
-  function scheduleIdle(delay) {
-    if (!frame) syncClock();
-    clearTimeout(idleTimer);
-    if (delay !== undefined) idleDeadline = Math.max(idleDeadline, simNow + delay);
-    if (motion.matches || !desktop.matches || snapshotMode || !actor.classList.contains('ready')) return;
-    idleTimer = setTimeout(startIdle, Math.max(200, (idleDeadline - simNow) / Math.max(0.2, speed)));
-  }
-
-  function browsingActivity() {
-    if (!frame) syncClock();
-    clearImpact();
-    lastActivityAt = simNow;
-    idleDeadline = simNow + 900;
-    if (idleScene) {
-      const wasSleeping = idleScene.name === 'sleep';
-      idleScene = null;
-      clearProps();
-      clearFx();
-      if (wasSleeping) {
-        reaction = { name: 'recoil', start: simNow, duration: 540, facing: 1 };
-        actor.dataset.action = 'wake';
-      } else {
-        actor.dataset.action = 'rest';
-        paint(position(current));
+  /* ---------- living somewhere: first the scene, then calm company ---------- */
+  const NAP_AFTER = 55000;
+  const sleepy = () => performance.now() - lastActive > NAP_AFTER;
+  function* inhabit(anchor) {
+    const p = anchor.perch;
+    const first = !S.visits[p.id];
+    S.visits[p.id] = (S.visits[p.id] || 0) + 1;
+    if (p.sim) cues.length = 0;
+    if (p.scene && (first || !p.sim || S.visits[p.id] % 2)) yield* p.scene(anchor, first);
+    let nextBeat = clock + rand(9000, 14000);
+    let noticed = false;
+    for (;;) {
+      const cue = p.sim && nextCue(p.sim);
+      if (cue) {
+        yield* p.cue(cue);
+        continue;
       }
-      wake();
-    }
-    scheduleIdle();
-  }
-
-  function clearImpact() {
-    clearTimeout(impactTimer);
-    impactEffect?.remove();
-    impactEffect = null;
-  }
-
-  function strikeImpact(point, direction, showCursor) {
-    clearImpact();
-    const effect = document.createElement('span');
-    impactEffect = effect;
-    effect.className = 'companion-click-impact';
-    effect.setAttribute('aria-hidden', 'true');
-    effect.style.left = `${point.x}px`;
-    effect.style.top = `${point.y}px`;
-    effect.innerHTML = '<i class="click-impact-ring"></i>' + (showCursor ? '<svg class="click-impact-pointer" viewBox="0 0 20 26"><path d="M2 2v19l5-5 4 8 3-2-4-8h7Z"/></svg>' : '');
-    document.body.append(effect);
-    const life = motion.matches ? 160 : 420;
-    effect.querySelector('.click-impact-ring').animate([{ opacity: 0.8, transform: 'scale(.45)' }, { opacity: 0, transform: `scale(${motion.matches ? 1 : 1.8})` }], { duration: life, easing: 'ease-out' });
-    const cursor = effect.querySelector('svg');
-    if (cursor) {
-      cursor.animate([
-        { opacity: 0.85, transform: `translate(${direction * 4}px,0) rotate(0deg)` },
-        { opacity: 0.7, transform: `translate(${direction * 42}px,-12px) rotate(${direction * 12}deg)`, offset: 0.6 },
-        { opacity: 0, transform: `translate(${direction * 66}px,4px) rotate(${direction * 22}deg)` },
-      ], { duration: life, easing: 'cubic-bezier(.16,.7,.3,1)', fill: 'forwards' });
-    }
-    setTimeout(() => { effect.remove(); if (impactEffect === effect) impactEffect = null; }, life + 20);
-  }
-
-  /* ---------- 18 Travel Move Renderers ---------- */
-  function ropeClimb(a, b, q) {
-    const anchor = Math.min(a, b) - 110;
-    let x, y, angle = 0, name;
-    if (q < 0.16) { const p = ease(q / 0.16); x = -34 * p; y = a; name = 'grab'; }
-    else if (q < 0.86) {
-      const phase = ((q - 0.16) / 0.70) * 4, step = Math.min(3, Math.floor(phase)), part = phase - step;
-      x = -34; y = mix(a, b, (step + ease(part)) / 4); angle = 1.5 * Math.sin(part * Math.PI * 2); name = part < 0.48 ? 'grab' : 'compress';
-    } else {
-      const p = (q - 0.86) / 0.14; x = -34 * (1 - ease(p)); y = b - 8 * Math.sin(p * Math.PI); name = p < 0.70 ? 'launch' : 'land';
-    }
-    paint(y, x, angle, 1, 1, name);
-    const gx = name === 'compress' ? 22.1 : 30.2, gy = name === 'compress' ? -61.9 : -64.8;
-    const r = angle * Math.PI / 180, hx = x + gx * Math.cos(r) - gy * Math.sin(r), hy = gx * Math.sin(r) + gy * Math.cos(r) - 11;
-    const release = q > 0.86 ? (q - 0.86) / 0.14 : 0, alpha = q < 0.12 ? q / 0.12 : 1 - release;
-    hook.setAttribute('cx', '-10'); hook.setAttribute('cy', String(anchor - y)); hook.style.opacity = String(alpha);
-    tether.style.opacity = String(alpha);
-    const endY = release ? mix(hy, anchor - y, ease(release)) : hy;
-    tether.setAttribute('d', `M -10 ${anchor - y} L ${hx} ${endY}` + (release ? '' : ` M ${hx} ${hy} Q ${hx + 2 * Math.sin(q * Math.PI * 4)} ${mix(hy, b - y + 14, 0.6)} -10 ${b - y + 14}`));
-  }
-
-  function portalTravel(a, b, q, startX = 0) {
-    let x, y, name;
-    const reach = Math.min(60, Math.abs(startX) + 54);
-    if (q < 0.34) { const p = ease(q / 0.34); x = startX - reach * p; y = a; name = p < 0.3 ? 'grab' : 'tuck'; actor.dataset.portalPhase = 'enter'; }
-    else if (q < 0.48) { x = startX - reach; y = a; name = 'tuck'; sprite.style.opacity = '0'; actor.dataset.portalPhase = 'inside'; }
-    else { const p = ease(Math.min(1, (q - 0.48) / 0.45)); x = -54 * (1 - p); y = b; name = p < 0.45 ? 'launch' : 'land'; actor.dataset.portalPhase = 'exit'; }
-    paint(y, x, 0, 1, 1, name);
-    sprite.style.clipPath = `inset(0 0 0 ${(q < 0.48 ? 2 + startX : 16) - x}px)`;
-    hit.style.visibility = 'hidden';
-  }
-
-  function planeTravel(a, b, q, startX = 0) {
-    let x, y, angle = 0, name, alpha = 1, peel = 0;
-    if (q < 0.16) { x = 0; y = a; name = 'compress'; alpha = ease(q / 0.16); }
-    else if (q < 0.78) {
-      const p = (q - 0.16) / 0.62;
-      x = -26 * Math.sin(p * Math.PI);
-      y = mix(a, b, ease(p)) - 8 * Math.sin(p * Math.PI);
-      angle = -5 * Math.sin(p * Math.PI * 2);
-      name = p < 0.15 ? 'grab' : p < 0.4 ? 'rest' : p < 0.58 ? 'wave' : p < 0.82 ? 'rest' : 'crouch';
-    } else {
-      const p = (q - 0.78) / 0.22; x = 0; y = b - 10 * Math.sin(p * Math.PI); name = p < 0.70 ? 'launch' : 'land'; alpha = 1 - p; peel = p;
-    }
-    x += startX * (1 - ease(q));
-    paint(y, x, angle, 1, 1, name);
-    plane.style.opacity = String(alpha);
-    plane.style.transform = `translate(${x - 32 * peel}px,${-38 * peel}px) rotate(${angle - 15 * peel}deg) scale(${1 - 0.35 * peel})`;
-  }
-
-  function starTravel(a, b, q) {
-    const xs = [0, -16, -26, 0], phase = Math.min(2.99999, q * 3), step = Math.floor(phase), part = phase - step;
-    const start = mix(a, b, step / 3), end = mix(a, b, (step + 1) / 3);
-    steps.style.opacity = '1';
-    [...steps.children].forEach((star, index) => {
-      star.style.left = `${nav.clientWidth - 22 + xs[index + 1]}px`;
-      star.style.top = `${mix(a, b, (index + 1) / 3) - 5}px`;
-      star.style.transform = `translate(-50%,-50%) scale(${q > (index + 1) / 3 ? Math.max(0.15, 1 - (q - (index + 1) / 3) * 1.8) : 0.75})`;
-    });
-    if (part < 0.17) {
-      const sq = Math.sin((part / 0.17) * Math.PI);
-      paint(start, xs[step], 0, 1 + 0.03 * sq, 1 - 0.04 * sq, 'crouch');
-    }
-    else if (part < 0.80) {
-      const p = (part - 0.17) / 0.63;
-      paint(mix(start, end, ease(p)), mix(xs[step], xs[step + 1], ease(p)), -3 * Math.sin(p * Math.PI), 1, 1, p < 0.25 ? 'launch' : p < 0.7 ? 'tuck' : 'launch', 10 * Math.sin(p * Math.PI));
-    } else paint(end, xs[step + 1], 0, 1, 1, 'land');
-  }
-
-  function skateboardTravel(a, b, q, startX = 0) {
-    const p = ease(q);
-    const arc = Math.sin(q * Math.PI);
-    const env = q < 0.14 ? ease(q / 0.14) : q > 0.86 ? ease((1 - q) / 0.14) : 1;
-    const x = startX * (1 - p) - 24 * arc;
-    const y = mix(a, b, p);
-    const kickflip = q > 0.32 && q < 0.68 ? ((q - 0.32) / 0.36) * 360 : 0;
-    const kickLift = kickflip ? 18 * Math.sin(((q - 0.32) / 0.36) * Math.PI) : 0;
-    const lift = 5 * env + kickLift;
-    const name = q < 0.15 ? 'crouch' : kickflip ? 'launch' : q > 0.85 ? 'land' : 'push';
-    paint(y, x, -6 * Math.sin(q * Math.PI * 2), 1, 1, name, lift);
-    board.style.opacity = String(env);
-    board.style.transform = `translate(${x}px, ${-Math.max(0, lift - 6)}px) rotate(${kickflip ? kickflip : -8 * Math.sin(q * Math.PI)}deg)`;
-    if (q > 0.78 && !trip.fxMarks.has('sk')) { trip.fxMarks.add('sk'); spawnSparkBurst(4, -8); }
-  }
-
-  function jetpackTravel(a, b, q, startX = 0) {
-    const p = ease(q);
-    const arc = Math.sin(q * Math.PI);
-    const x = startX * (1 - p) - 22 * arc;
-    const y = mix(a, b, p);
-    const name = q < 0.14 ? 'crouch' : q > 0.88 ? 'land' : 'launch';
-    paint(y, x, -10 * arc, 1, 1, name, 14 * arc);
-    const stepKey = `jp-${Math.floor(q * 8)}`;
-    if (q > 0.1 && q < 0.84 && !trip.fxMarks.has(stepKey)) {
-      trip.fxMarks.add(stepKey);
-      spawnJetFlame();
-    }
-  }
-
-  function parachuteTravel(a, b, q) {
-    // Flip sx=-1 (LEFT raised fist) & glide inward left so canopy NEVER clips right viewport scrollbar!
-    // Canopy transform-origin sits right on the grip bar (48, 81) and tracks rotatedFist() to 0.0px!
-    const topSafe = -navRect().top + 168;
-    const apexY = Math.max(topSafe, Math.min(a, b) - 52);
-    const glideEndY = mix(apexY, b, 0.90);
-    const glideEndX = -14;
-    if (q < 0.24) {
-      const p = q / 0.24;
-      const ep = 1 - Math.pow(1 - p, 2.2);
-      const x = -28 * Math.sin(p * Math.PI * 0.5);
-      const y = mix(a, apexY, ep);
-      paint(y, x, -8 * Math.sin(p * Math.PI), -1, 1, p < 0.35 ? 'launch' : 'tuck', 6 * Math.sin(p * Math.PI));
-      chute.style.opacity = '0';
-    } else if (q < 0.78) {
-      const p = (q - 0.24) / 0.54;
-      const openP = Math.min(1, (q - 0.24) / 0.12);
-      const billow = openP < 1 ? ease(openP) * (1 + 0.14 * Math.sin(openP * Math.PI)) : 1;
-      const damp = 1 - p;
-      // Smoothly glides inside open left space and arrives continuously at (glideEndX, glideEndY, tilt=0, lift=3)!
-      const baseLeft = mix(-28, glideEndX, ease(p));
-      const sway = Math.sin(p * Math.PI * 2) * 14 * damp;
-      const x = Math.min(-10, baseLeft + sway);
-      const bodyTilt = -Math.sin(p * Math.PI * 2) * 5.5 * damp;
-      const y = mix(apexY, glideEndY, ease(p));
-      const glideLift = 3 * ease(openP);
-      paint(y, x, bodyTilt, -1, 1, 'grab', glideLift);
-      const fist = rotatedFist(x, bodyTilt, -1, glideLift);
-      if (!trip.fxMarks.has('pop')) {
-        trip.fxMarks.add('pop');
-        spawnSparkBurst(5, fist.y - 24, fist.x, '#fff2cc');
+      if (sleepy()) {
+        yield* nap(() => !sleepy());
+        continue;
       }
-      chute.style.opacity = String(Math.min(1, openP * 1.4));
-      chute.style.transform = `translate(${fist.x.toFixed(1)}px, ${fist.y.toFixed(1)}px) rotate(${bodyTilt.toFixed(1)}deg) scale(${0.28 + 0.72 * billow}, ${0.32 + 0.68 * billow})`;
-    } else if (q < 0.92) {
-      // Continuous release window: zero position/lift jump! Canopy detaches cleanly UP-LEFT & fades to 0 BEFORE switching to land!
-      const p = (q - 0.78) / 0.14;
-      const ep = ease(p);
-      const x = mix(glideEndX, 0, ep);
-      const y = mix(glideEndY, b, ep);
-      const lift = 3 * (1 - ep);
-      paint(y, x, 0, -1, 1, 'grab', lift);
-      const releaseFist = rotatedFist(glideEndX, 0, -1, 3);
-      const driftX = releaseFist.x - 56 * ep;
-      const driftY = releaseFist.y + (glideEndY - y) - 46 * ep;
-      chute.style.opacity = String(Math.max(0, 1 - p * 1.25));
-      chute.style.transform = `translate(${driftX.toFixed(1)}px, ${driftY.toFixed(1)}px) rotate(${(-24 * ep).toFixed(1)}deg) scale(${1 - 0.28 * ep}, ${1 - 0.34 * ep})`;
-    } else {
-      // Canopy is already 0% opacity; stay in 'land' so tick()'s shared landing block owns the single clean land -> rest settle!
-      paint(b, 0, 0, 1, 1, 'land', 0);
-      chute.style.opacity = '0';
+      if (p.calm) {
+        yield* p.calm(anchor);
+        continue;
+      }
+      if (p.sim && $(".sim-btn.is-running", anchor.el)) {
+        if (B.pose === "sit-dangle") swing();
+        else {
+          B.pose = "look-down";
+          B.rot = 0;
+        }
+        yield;
+        continue;
+      }
+      if (p.stands?.()) B.pose = "rest";
+      else {
+        yield* sitDown();
+        swing();
+      }
+      if (!noticed && canHover.matches && pointer.seen) {
+        const at = onScreen();
+        if (Math.hypot(pointer.x - at.x, pointer.y - (at.y - 34)) < 96) {
+          noticed = true;
+          yield* greet(900);
+          continue;
+        }
+      }
+      if (clock > nextBeat) {
+        yield* p.beat ? p.beat() : greet(900);
+        nextBeat = clock + rand(12000, 20000);
+        continue;
+      }
+      yield;
+    }
+  }
+  function* inhabitRail() {
+    B.pose = "rest";
+    let nextBeat = clock + rand(5000, 9000);
+    let round = Math.floor(rand(0, 3));
+    for (;;) {
+      if (sleepy()) {
+        yield* nap(() => !sleepy());
+        continue;
+      }
+      if (clock > nextBeat) {
+        round += 1;
+        if (round % 3 === 0) yield* type(3600);
+        else if (round % 3 === 1) {
+          yield* wait(3200, (q, t) => juggle(t));
+          B.rot = 0;
+        } else yield* greet(1000);
+        B.pose = "rest";
+        nextBeat = clock + rand(9000, 15000);
+        continue;
+      }
+      B.pose = "rest";
+      yield;
     }
   }
 
-  function trampolineTravel(a, b, q) {
-    const tOpacity = q < 0.08 ? ease(q / 0.08) : q < 0.44 ? 1 : Math.max(0, 1 - (q - 0.44) / 0.18);
-    tramp.style.opacity = String(tOpacity);
-    if (q < 0.21) {
-      const p = q / 0.21;
-      const comp = p < 0.36 ? Math.sin((p / 0.36) * Math.PI) : 0;
-      const hop = p >= 0.36 ? Math.sin(((p - 0.36) / 0.64) * Math.PI) : 0;
-      paint(a, 0, 0, 1 + 0.08 * comp, 1 - 0.08 * comp, hop > 0.2 ? 'launch' : 'crouch', 18 * hop);
-      tramp.style.transform = `translate(0, 0) scaleY(${(1 - 0.22 * comp).toFixed(3)})`;
-    } else if (q < 0.42) {
-      const p = (q - 0.21) / 0.21;
-      const comp = p < 0.38 ? Math.sin((p / 0.38) * Math.PI) : 0;
-      const hop = p >= 0.38 ? Math.sin(((p - 0.38) / 0.62) * Math.PI) : 0;
-      paint(a, 0, 0, 1 + 0.11 * comp, 1 - 0.11 * comp, hop > 0.18 ? 'launch' : 'crouch', 28 * hop);
-      tramp.style.transform = `translate(0, 0) scaleY(${(1 - 0.30 * comp).toFixed(3)})`;
-    } else {
-      const p = (q - 0.42) / 0.58;
-      const arc = Math.sin(p * Math.PI);
-      const y = mix(a, b, ease(p));
-      const x = -24 * arc;
-      paint(y, x, -360 * ease(p), 1, 1, p < 0.78 ? 'tuck' : 'land', 28 * arc);
-      tramp.style.transform = `translate(0, ${(a - y).toFixed(1)}px) scaleY(1)`;
+  /* ==========================================================================
+     The director: decides where he should be
+     ========================================================================== */
+  let script = null;
+  let after = null;
+  let overlay = null; // a second, short script that may run beside the main one
+  const interlude = (make) => { overlay = make(); };
+  function run(mode, generator, then = null) {
+    S.mode = mode;
+    script = generator;
+    after = then;
+    held = null;
+    actor.dataset.mode = mode;
+    wake();
+  }
+  // A reaction borrows the stage: whatever he was doing waits and carries on afterwards.
+  let held = null;
+  function interrupt(generator) {
+    if (!held) held = { script, keep: { pose: B.pose, lift: B.lift, rot: B.rot, flip: B.flip, ox: B.ox } };
+    const from = held;
+    script = (function* () {
+      if (from.keep.pose === "sit-dangle") yield* standUp();
+      straighten();
+      yield* generator;
+      if (from.keep.pose === "sit-dangle") yield* sitDown();
+      else {
+        straighten();
+        B.pose = "rest";
+        B.flip = 1;
+      }
+      held = null;
+      script = from.script;
+    })();
+    wake();
+  }
+  function advance() {
+    if (overlay && overlay.next().done) overlay = null;
+    if (!script) return;
+    const current = script;
+    const { done } = current.next();
+    if (!done || script !== current) return;
+    script = null;
+    const next = after;
+    after = null;
+    if (next) next();
+    else decide();
+  }
+
+  let lastScroll = -1e9;
+  let scrollSince = 0;
+  let decideTimer = 0;
+  const SETTLE = 260;
+  const soon = (ms = SETTLE) => {
+    clearTimeout(decideTimer);
+    decideTimer = setTimeout(decide, ms);
+  };
+  const shown = (el) => Number(getComputedStyle(el).opacity) > 0.93 && (!el.matches(".chrono,.facts") || el.classList.contains("in")) && (!el.matches(".skills-grid") || Boolean($(".skill-row.in", el)));
+
+  // Every perch he could stand on right now without covering anything, best one first.
+  function survey() {
+    const boxes = textBoxes();
+    const k = size();
+    const top = headerH() + (TALL + 8) * k;
+    const bottom = innerHeight - 30;
+    const found = [];
+    for (const p of PERCHES) {
+      const el = p.el();
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      const inset = p.inset ? p.inset() : 1;
+      const y = rect.top + inset;
+      if (y < top || y > bottom) continue;
+      const spot = p.spots.find((s) => {
+        const x = spotX(rect, s);
+        return x > rect.left + (p.id === "contact" ? 0 : 24) && x < rect.right - (p.id === "contact" ? 0 : 24) && roomAt(x, edgeAt(el, rect, x) + inset, p.id === "contact" ? boxes.filter((r) => r.bottom < rect.top + 6) : boxes);
+      });
+      if (spot) found.push({ perch: p, el, spot, inset, off: Math.abs(y - innerHeight * 0.42) });
     }
+    return found.sort((a, b) => a.off - b.off);
   }
-
-  function ziplineTravel(a, b, q) {
-    const p = ease(q);
-    // Anchor wire straight through his grabbed hands from start orb to target orb!
-    const x = -24 * Math.sin(p * Math.PI);
-    const y = mix(a, b, p);
-    const alpha = q < 0.12 ? q / 0.12 : q > 0.88 ? 1 - (q - 0.88) / 0.12 : 1;
-    const tilt = -6 * Math.sin(p * Math.PI);
-    paint(y, x, tilt, 1, 1, q < 0.1 ? 'crouch' : q > 0.88 ? 'land' : 'grab', 4 * Math.sin(q * Math.PI));
-    zipPath.style.opacity = String(alpha);
-    const midX = -32;
-    const midY = (a + b) / 2 - y - 62;
-    zipPath.setAttribute('d', `M 6 ${a - y - 64} Q ${midX} ${midY} 2 ${b - y - 64}`);
-    const k = `zp-${Math.floor(q * 6)}`;
-    if (q > 0.15 && q < 0.84 && !trip.fxMarks.has(k)) { trip.fxMarks.add(k); spawnSparkBurst(2, -64, x, '#ffcd85'); }
+  function settleIn(anchor) {
+    S.anchor = anchor;
+    actor.dataset.stage = anchor.perch.id;
+    run("perch", inhabit(anchor));
+    announceState();
+    soon(350);
   }
-
-  function boomerangTravel(a, b, q) {
-    boomer.style.opacity = String(q < 0.06 ? q / 0.06 : q > 0.9 ? 1 - (q - 0.9) / 0.1 : 1);
-    const spin = q * 1080;
-    if (q < 0.28) {
-      const p = ease(q / 0.28);
-      const bx = -48 * p;
-      const by = -28 * p;
-      paint(a, 0, -6 * Math.sin(p * Math.PI), 1, 1, p < 0.5 ? 'swat' : 'launch');
-      boomer.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px) rotate(${spin.toFixed(1)}deg)`;
-    } else {
-      const p = ease((q - 0.28) / 0.72);
-      const arc = Math.sin(p * Math.PI);
-      const x = -36 * arc;
-      const y = mix(a, b, p);
-      paint(y, x, -10 * arc, 1, 1, p < 0.78 ? 'tuck' : 'land', 14 * arc);
-      const bx = mix(-48, 0, p) - 18 * arc;
-      const by = mix(-28, -18, p) - 18 * arc;
-      boomer.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px) rotate(${spin.toFixed(1)}deg)`;
+  function settleOnRail() {
+    delete actor.dataset.stage;
+    run("rail", inhabitRail());
+    announceState();
+    if (S.want !== S.orb) soon(80);
+    else soon(500);
+  }
+  // Straight line of sight for a jump: sample his body along the arc and look for words.
+  function clearPath(from, to) {
+    if (Math.abs(to.x - from.x) > 640) return false;
+    const boxes = textBoxes();
+    const k = size();
+    const apex = Math.min(from.y, to.y) - 30;
+    const v0 = Math.sqrt(2 * G * (from.y - apex));
+    const T = v0 / G + Math.sqrt((2 * (to.y - apex)) / G);
+    for (let i = 1; i < 12; i += 1) {
+      const t = (T * i) / 12;
+      const x = mix(from.x, to.x, i / 12);
+      const y = from.y - v0 * t + (G * t * t) / 2;
+      if (boxes.some((r) => r.right > x - 18 * k && r.left < x + 18 * k && r.bottom > y - 50 * k && r.top < y - 4)) return false;
     }
+    return apex - 50 > headerH() - 30;
+  }
+  function goTo(anchor) {
+    const arrive = () => settleIn(anchor);
+    if (B.hidden || S.mode === "off") return run("move", popUp(anchor), arrive);
+    const from = onScreen();
+    const to = onScreen(pointOf(anchor));
+    if (clearPath(from, to)) return run("move", leap(anchor, { flips: Math.abs(to.x - from.x) > 240 ? 1 : 0 }), arrive);
+    const barelySeen = from.y - headerH() < TALL * 0.6 || from.y - TALL * 0.5 > innerHeight;
+    const exit = S.mode === "rail" ? dive() : duck();
+    return run("move", (function* () {
+      if (barelySeen && S.anchor?.el) B.hidden = true;
+      else yield* exit;
+      yield* wait(120);
+      yield* popUp(anchor);
+    })(), arrive);
+  }
+  function enterRail() {
+    const to = S.want;
+    const b = orbY(to);
+    const fromTop = S.from === "top";
+    const a = fromTop ? headerH() - 4 : innerHeight + 74;
+    run("move", alongRail(chooseMove(a, b, { enter: fromTop ? "top" : "bottom" }), a, b, to, true), settleOnRail);
+  }
+  function travel(to, name) {
+    const a = orbY(S.orb);
+    const b = orbY(to);
+    const steps = Math.abs(to - S.orb);
+    const hurried = performance.now() - lastScroll < 200 && steps === 1;
+    run("move", alongRail(name || (hurried ? "hop" : chooseMove(a, b)), a, b, to), settleOnRail);
+  }
+  function leave(side) {
+    straighten();
+    fxEl.replaceChildren();
+    bubble?.remove();
+    B.hidden = true;
+    S.from = side;
+    S.since = performance.now();
+    S.anchor = null;
+    delete actor.dataset.stage;
+    run("off", null);
+    soon();
   }
 
-  function waveSurfTravel(a, b, q) {
-    const p = ease(q);
-    const env = Math.sin(q * Math.PI);
-    const x = -22 * Math.sin(p * Math.PI * 2) * Math.sin(p * Math.PI);
-    const y = mix(a, b, p);
-    const alpha = q < 0.12 ? q / 0.12 : q > 0.88 ? 1 - (q - 0.88) / 0.12 : 1;
-    paint(y, x, -8 * Math.cos(p * Math.PI * 2) * env, 1, 1, q < 0.12 ? 'crouch' : q > 0.88 ? 'land' : 'push', 6 * env);
-    wavePath.style.opacity = String(alpha);
-    const midY = (a + b) / 2 - y;
-    wavePath.setAttribute('d', `M 0 ${a - y} C -30 ${mix(a - y, midY, 0.5)}, -30 ${midY}, 0 ${midY} C 30 ${midY}, 30 ${mix(midY, b - y, 0.5)}, 0 ${b - y}`);
-  }
-
-  function afterimageTravel(a, b, q, startX = 0) {
-    const p = ease(q);
-    const env = Math.sin(q * Math.PI);
-    const x = startX * (1 - p) - 28 * Math.sin(q * Math.PI * 3) * env;
-    const y = mix(a, b, p);
-    const tilt = -9 * Math.cos(q * Math.PI * 3) * env;
-    const name = q < 0.16 ? 'crouch' : q > 0.84 ? 'land' : 'launch';
-    paint(y, x, tilt, 1, 1, name, 8 * env);
-    const gKey = `gh-${Math.floor(q * 5)}`;
-    if (q > 0.12 && q < 0.82 && !trip.fxMarks.has(gKey)) {
-      trip.fxMarks.add(gKey);
-      spawnGhost(name, x, 0);
+  function decide() {
+    clearTimeout(decideTimer);
+    if (!live() || busy() || held || filmOpen || document.hidden || !ready) return;
+    const now = performance.now();
+    if (now - lastScroll < SETTLE - 20) return soon();
+    const found = survey();
+    const best = found[0];
+    if (S.mode === "perch") {
+      if (!S.anchor?.el.isConnected || !S.anchor.el.getClientRects().length) return leave("top");
+      const front = S.anchor.perch.el?.();
+      if (front && front !== S.anchor.el) return goTo({ ...S.anchor, el: front }); // the deck moved on without him
+      const at = onScreen();
+      const whole = at.y - TALL * size() > headerH() - 6 && at.y < innerHeight - 10;
+      const here = found.find((c) => c.perch === S.anchor.perch);
+      if (S.anchor.perch.id === "ledge") {
+        if (whole) return;
+      } else if (here && !(here.off > innerHeight * 0.34 && best.off < here.off - innerHeight * 0.2)) return;
+      else if (whole && !best) return;
     }
-  }
-
-  function cannonTravel(a, b, q) {
-    // Barrel always points LEFT-OUTWARD into open space; true high-velocity ballistic exit (zero muzzle stall!)
-    const goingDown = b > a;
-    const aimDeg = goingDown ? 26 : 48;
-    const cAlpha = q < 0.08 ? ease(q / 0.08) : q < 0.40 ? 1 : Math.max(0, 1 - (q - 0.40) / 0.18);
-    cannon.style.opacity = String(cAlpha);
-    const curAim = q < 0.16 ? mix(12, aimDeg, ease(q / 0.16)) : aimDeg;
-    const recoil = q > 0.22 && q < 0.38 ? 8 * Math.sin(((q - 0.22) / 0.16) * Math.PI) : 0;
-    if (cannonBarrel) {
-      cannonBarrel.setAttribute('transform', `rotate(${curAim.toFixed(1)} 32 22) translate(${recoil.toFixed(1)} 0)`);
-    }
-    if (cannonFlash) {
-      const fAlpha = q > 0.21 && q < 0.34 ? Math.sin(((q - 0.21) / 0.13) * Math.PI) : 0;
-      cannonFlash.setAttribute('opacity', fAlpha.toFixed(2));
-    }
-    const rad = (aimDeg * Math.PI) / 180;
-    const tipX = -24 * Math.cos(rad);
-    const compEndX = tipX * 0.55;
-    const compEndLift = 6;
-    if (q < 0.22) {
-      const p = ease(q / 0.22);
-      paint(a, mix(0, compEndX, p), 0, 1 - 0.28 * p, 1 - 0.28 * p, 'tuck', compEndLift * p);
-      cannon.style.transform = `translate(0, 0)`;
-    } else {
-      const p = (q - 0.22) / 0.78;
-      // Fast ease-out ballistic curve starting from EXACT compression transform (0.0px & 0.0deg discontinuity at q=0.22!)
-      const u = 1 - Math.pow(1 - p, 1.85);
-      const topSafe = -navRect().top + 150;
-      const sx = compEndX, sy = a - compEndLift;
-      const cx = -104;
-      const cy = Math.max(topSafe, Math.min(a, b) - 120);
-      const ex = 0, ey = b;
-      const omt = 1 - u;
-      const x = omt * omt * sx + 2 * omt * u * cx + u * u * ex;
-      const y = omt * omt * sy + 2 * omt * u * cy + u * u * ey;
-      const scalePop = p < 0.14 ? mix(0.72, 1, ease(p / 0.14)) : 1;
-      const spin = -24 * Math.sin(p * Math.PI);
-      const poseName = p < 0.82 ? 'tuck' : 'land';
-      paint(y, x, spin, scalePop, scalePop, poseName, 0);
-      cannon.style.transform = `translate(0, ${a - y}px)`;
-    }
-  }
-
-  /* ---------- 10 Brand-New Silky-Smooth Travel Moves ---------- */
-  function grappleSwingTravel(a, b, q) {
-    // Anchors on the rail strictly ABOVE his highest raised fist on ALL 30 directed orb pairs (1-orb to 5-orb, up & down)!
-    // Picks the closest real rail orb strictly above (min(a,b) - 96px) when available, else rail-axis cap at min(a,b) - 104px.
-    // Guaranteed inward-left arc (x <= 0 strictly), rope ALWAYS points upward from fist to hook, 0.0px continuity at q=0.16 & q=0.86!
-    const fRest = rotatedFist(0, 0, -1, 0);
-    const startHandY = a + fRest.y;
-    const endHandY = b + fRest.y;
-    const span = Math.abs(b - a);
-    const swingDepth = Math.min(70, Math.max(38, span * 0.24));
-    const pivotX = 0;
-    const minEnd = Math.min(a, b);
-    const upperOrbs = links.map((_, i) => position(i)).filter((oy) => oy <= minEnd - 96);
-    const pivotY = upperOrbs.length ? upperOrbs[upperOrbs.length - 1] : (minEnd - 104);
-    if (q < 0.16) {
-      const p = ease(q / 0.16);
-      paint(a, 0, 0, -1, 1, 'grab', 0);
-      const hx = mix(fRest.x, pivotX, p);
-      const hy = mix(fRest.y, pivotY - a, p);
-      grappleLine.style.opacity = '1';
-      grappleHook.style.opacity = String(p);
-      grappleLine.setAttribute('d', `M ${fRest.x.toFixed(1)} ${fRest.y.toFixed(1)} L ${hx.toFixed(1)} ${hy.toFixed(1)}`);
-      grappleHook.setAttribute('cx', hx.toFixed(1));
-      grappleHook.setAttribute('cy', hy.toFixed(1));
-    } else if (q < 0.86) {
-      const p = ease((q - 0.16) / 0.70);
-      const swingOut = Math.sin(p * Math.PI);
-      const handTargetX = fRest.x - swingDepth * swingOut;
-      const handTargetY = mix(startHandY, endHandY, p) + 16 * swingOut;
-      const swingTilt = clamp((b >= a ? 1 : -1) * 12 * Math.sin(p * Math.PI * 2), -12, 12);
-      const f0 = rotatedFist(0, swingTilt, -1, 0);
-      const x = Math.min(0, handTargetX - f0.x);
-      const y = handTargetY - f0.y;
-      paint(y, x, swingTilt, -1, 1, 'grab', 0);
-      const fist = rotatedFist(x, swingTilt, -1, 0);
-      const ropeAlpha = p > 0.86 ? Math.max(0, 1 - (p - 0.86) / 0.14) : 1;
-      grappleLine.style.opacity = String(ropeAlpha);
-      grappleHook.style.opacity = String(ropeAlpha);
-      grappleLine.setAttribute('d', `M ${fist.x.toFixed(1)} ${fist.y.toFixed(1)} L ${pivotX} ${(pivotY - y).toFixed(1)}`);
-      grappleHook.setAttribute('cx', String(pivotX));
-      grappleHook.setAttribute('cy', (pivotY - y).toFixed(1));
-      if (p > 0.45 && !trip.fxMarks.has('gp')) { trip.fxMarks.add('gp'); spawnSparkBurst(3, pivotY - y, pivotX, '#ffcd85'); }
-    } else {
-      grappleLine.style.opacity = '0';
-      grappleHook.style.opacity = '0';
-      paint(b, 0, 0, 1, 1, 'land', 0);
-    }
-  }
-
-  function pogoTravel(a, b, q) {
-    // Bounce squarely ON real rail orbs ONLY; grounded spring compression (x=0, hopArc=0) happens ON the orb before launch!
-    // Uses compact 'crouch' (grounded compression) & 'tuck' (airborne hop) poses — NEVER arms-up rope-climb 'compress.png'!
-    const allYs = links.map((_, i) => position(i));
-    const lo = Math.min(a, b), hi = Math.max(a, b);
-    const mids = allYs.filter((v) => v > lo + 8 && v < hi - 8);
-    if (b < a) mids.reverse();
-    const stops = [a, ...mids, b];
-    const hops = Math.max(1, stops.length - 1);
-    const phase = Math.min(hops - 0.0001, q * hops);
-    const idx = Math.floor(phase);
-    const part = phase - idx;
-    const startY = stops[idx];
-    const endY = stops[idx + 1];
-    const compFrac = 0.24;
-    const squash = part < compFrac ? Math.sin((part / compFrac) * Math.PI) : 0;
-    const airP = part < compFrac ? 0 : (part - compFrac) / (1 - compFrac);
-    const hopArc = Math.sin(airP * Math.PI);
-    const mountEnv = q < 0.14 ? ease(q / 0.14) : q > 0.86 ? ease((1 - q) / 0.14) : 1;
-    const x = -22 * hopArc;
-    const y = mix(startY, endY, ease(airP));
-    const pogoLift = 26 * hopArc;
-    const charLift = pogoLift + 16 * (1 - 0.30 * squash) * mountEnv;
-    const tilt = -9 * Math.cos(airP * Math.PI) * hopArc;
-    const poseName = q > 0.90 ? 'land' : squash > 0.16 ? 'crouch' : 'tuck';
-    paint(y, x, tilt, 1 + 0.05 * squash, 1 - 0.06 * squash, poseName, charLift);
-    pogo.style.opacity = String(mountEnv);
-    pogo.style.transform = `translate(${x.toFixed(1)}px, ${(-pogoLift).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scaleY(${(1 - 0.28 * squash).toFixed(2)})`;
-    const hk = `pg-${idx}`;
-    if (part < 0.14 && !trip.fxMarks.has(hk)) { trip.fxMarks.add(hk); spawnSparkBurst(4, -9, 0, '#ffb454'); }
-  }
-
-  function hoverboardTravel(a, b, q, startX = 0) {
-    const p = ease(q);
-    const arc = Math.sin(q * Math.PI);
-    const env = q < 0.14 ? ease(q / 0.14) : q > 0.86 ? ease((1 - q) / 0.14) : 1;
-    const x = startX * (1 - p) - 26 * arc + 10 * Math.sin(q * Math.PI * 2) * arc;
-    const y = mix(a, b, p);
-    const lean = -10 * Math.cos(q * Math.PI * 2) * arc;
-    const hoverBob = (10 + 3 * Math.sin(q * Math.PI * 6)) * env;
-    paint(y, x, lean, 1, 1, q < 0.12 ? 'crouch' : q > 0.88 ? 'land' : 'push', hoverBob);
-    hoverboard.style.opacity = String(env);
-    hoverboard.style.transform = `translate(${x}px, ${-hoverBob + 6}px) rotate(${lean * 0.85}deg)`;
-    const hk = `hb-${Math.floor(q * 8)}`;
-    if (q > 0.12 && q < 0.86 && !trip.fxMarks.has(hk)) { trip.fxMarks.add(hk); spawnDataMote(x, -hoverBob + 2, 12, '#7fe0b0'); }
-  }
-
-  function ufoBeamTravel(a, b, q) {
-    // Saucer hovers cleanly ABOVE his hair (ufoY=-156 -> saucer bottom -124px vs head top -111px), zero balloon sprite!
-    // Exact C0 continuity in position, tilt, lift & beam opacity across q=0.22 and q=0.78!
-    let x = 0, y = a, ufoX = 0, ufoY = -156, ufoTilt = 0, bodyTilt = 0, beamAlpha = 0, ufoAlpha = 1, lift = 0, poseName = 'rest';
-    if (q < 0.22) {
-      const p = ease(q / 0.22);
-      ufoAlpha = p;
-      ufoX = mix(-58, 0, p);
-      ufoY = mix(-196, -156, p);
-      ufoTilt = mix(14, -12, p);
-      const beamFrac = Math.max(0, (p - 0.45) / 0.55);
-      beamAlpha = 0.85 * beamFrac;
-      lift = 12 * beamFrac;
-      bodyTilt = -12 * 0.35 * beamFrac;
-      poseName = beamFrac > 0.2 ? 'launch' : 'surprise';
-    } else if (q < 0.78) {
-      const p = ease((q - 0.22) / 0.56);
-      const arc = Math.sin(p * Math.PI);
-      x = -24 * arc;
-      y = mix(a, b, p);
-      ufoX = x;
-      ufoY = -156 - 6 * arc;
-      ufoTilt = -12 * Math.cos(p * Math.PI);
-      bodyTilt = ufoTilt * 0.35;
-      beamAlpha = 0.85;
-      lift = 12 + 4 * Math.sin(p * Math.PI * 4);
-      poseName = 'tuck';
-      const uk = `uf-${Math.floor(p * 6)}`;
-      if (!trip.fxMarks.has(uk)) { trip.fxMarks.add(uk); spawnDataMote(x, -42, -26, '#7fe0b0'); }
-    } else {
-      const p = ease((q - 0.78) / 0.22);
-      y = b;
-      beamAlpha = Math.max(0, 0.85 * (1 - p * 2.2));
-      const dropP = Math.min(1, p * 1.5);
-      lift = 12 * (1 - dropP);
-      ufoX = mix(0, -68, p);
-      ufoY = mix(-156, -204, p);
-      ufoTilt = mix(12, -18, p);
-      bodyTilt = 12 * 0.35 * (1 - dropP);
-      ufoAlpha = 1 - p;
-      poseName = p < 0.5 ? 'launch' : 'land';
-    }
-    paint(y, x, bodyTilt, 1, 1, poseName, lift);
-    ufo.style.opacity = String(ufoAlpha);
-    ufo.style.transform = `translate(${ufoX.toFixed(1)}px, ${ufoY.toFixed(1)}px) rotate(${ufoTilt.toFixed(1)}deg)`;
-    if (ufoBeamCone) ufoBeamCone.style.opacity = String((beamAlpha * 0.75).toFixed(3));
-  }
-
-  function slingshotTravel(a, b, q) {
-    const forkAlpha = q < 0.1 ? q / 0.1 : q < 0.52 ? 1 : Math.max(0, 1 - (q - 0.52) / 0.2);
-    slingshot.style.opacity = String(forkAlpha);
-    if (q < 0.32) {
-      const p = ease(q / 0.32);
-      const pullX = -4 * p;
-      const pullY = 18 * p;
-      paint(a + pullY, pullX, 5 * p, 1 - 0.05 * p, 1 - 0.05 * p, 'crouch', 0);
-      slingshot.style.transform = `translate(0, ${-pullY}px)`;
-      slingBand.style.opacity = String(forkAlpha);
-      // Wide prongs at (-36, -54) & (+36, -54) cradle his waist from BEHIND body (zero strokes crossing his chest/face!)
-      slingBand.setAttribute('d', `M -36 ${-54 - pullY} L ${pullX - 10} -28 L ${pullX + 10} -28 L 36 ${-54 - pullY}`);
-    } else {
-      if (!trip.fxMarks.has('snap')) { trip.fxMarks.add('snap'); spawnSparkBurst(6, -42, -6, '#ffcd85'); }
-      const p = (q - 0.32) / 0.68;
-      const ep = 1 - Math.pow(1 - p, 1.9);
-      const arc = Math.sin(p * Math.PI);
-      const blend = Math.min(1, p / 0.14);
-      const x = mix(-4, 0, ep) - 56 * arc;
-      const y = mix(a + 18, b, ep) - 34 * arc;
-      const sc = mix(0.95, 1, ease(blend));
-      const ang = mix(5, 0, ease(blend)) - 16 * arc;
-      paint(y, x, ang, sc, sc, p < 0.18 ? 'launch' : p < 0.82 ? 'tuck' : 'land', 0);
-      const dy = a - y;
-      slingshot.style.transform = `translate(0, ${dy}px)`;
-      const vib = Math.sin(p * Math.PI * 10) * Math.exp(-p * 5) * 16;
-      slingBand.style.opacity = String(forkAlpha);
-      slingBand.setAttribute('d', `M -36 ${dy - 54} Q 0 ${dy - 54 + vib} 36 ${dy - 54}`);
-    }
-  }
-
-  function ribbonSpiralTravel(a, b, q) {
-    const p = ease(q);
-    const turns = 2.5 * Math.PI;
-    const env = Math.sin(q * Math.PI);
-    const x = -24 * Math.sin(p * turns) * env;
-    const z = Math.cos(p * turns);
-    const scale = 1 + 0.1 * z * env;
-    const y = mix(a, b, p);
-    actor.dataset.depth = z < -0.25 ? 'behind' : 'front';
-    paint(y, x, -8 * z * env, scale, scale, q < 0.14 ? 'launch' : q > 0.86 ? 'land' : 'tuck', 6 * env);
-    const alpha = q < 0.12 ? q / 0.12 : q > 0.88 ? 1 - (q - 0.88) / 0.12 : 0.85;
-    ribbonA.style.opacity = String(alpha);
-    ribbonB.style.opacity = String(alpha * 0.8);
-    let dA = '', dB = '';
-    for (let i = 0; i <= 14; i++) {
-      const f = i / 14;
-      const py = mix(a, b, f) - y - 24;
-      const px = -26 * Math.sin(f * turns) * Math.sin(f * Math.PI);
-      dA += (i === 0 ? 'M ' : 'L ') + `${px.toFixed(1)} ${py.toFixed(1)} `;
-      dB += (i === 0 ? 'M ' : 'L ') + `${(-px * 0.85).toFixed(1)} ${py.toFixed(1)} `;
-    }
-    ribbonA.setAttribute('d', dA);
-    ribbonB.setAttribute('d', dB);
-    const rk = `rb-${Math.floor(q * 6)}`;
-    if (q > 0.1 && q < 0.88 && !trip.fxMarks.has(rk)) { trip.fxMarks.add(rk); spawnDataMote(x, -36, -12, '#ffcd85'); }
-  }
-
-  function cloudHopTravel(a, b, q) {
-    const xs = [0, -24, -36, -18, 0];
-    const phase = Math.min(3.9999, q * 4);
-    const idx = Math.floor(phase);
-    const part = phase - idx;
-    const startY = mix(a, b, idx / 4);
-    const endY = mix(a, b, (idx + 1) / 4);
-    clouds.style.opacity = String(q < 0.1 ? q / 0.1 : q > 0.9 ? 1 - (q - 0.9) / 0.1 : 1);
-    [...clouds.children].forEach((cl, ci) => {
-      const stepPos = (ci + 1) / 4;
-      const cx = nav.clientWidth - 22 + xs[ci + 1];
-      const cy = mix(a, b, stepPos) - 13;
-      const hitNow = idx === ci + 1 && part < 0.25 ? Math.sin((part / 0.25) * Math.PI) : 0;
-      const fade = q > stepPos + 0.26 ? Math.max(0.15, 1 - (q - stepPos - 0.26) * 2.5) : 1;
-      cl.style.left = `${cx}px`;
-      cl.style.top = `${cy}px`;
-      cl.style.opacity = String(fade);
-      cl.style.transform = `translate(-50%, -50%) scale(${1 + 0.16 * hitNow}, ${1 - 0.22 * hitNow})`;
-    });
-    const arc = Math.sin(part * Math.PI);
-    const x = mix(xs[idx], xs[idx + 1], ease(part));
-    const y = mix(startY, endY, ease(part));
-    paint(y, x, -4 * arc, 1, 1, part < 0.18 ? 'crouch' : part < 0.78 ? 'launch' : 'land', 18 * arc);
-  }
-
-  function meteorDropTravel(a, b, q, startX = 0) {
-    const p = ease(q);
-    const env = Math.sin(q * Math.PI);
-    const arc = Math.sin(p * Math.PI);
-    const x = startX * (1 - p) - 46 * arc;
-    const y = mix(a, b, p) - 24 * arc;
-    const dx = -46 * Math.PI * Math.cos(p * Math.PI);
-    const dy = (b - a) - 24 * Math.PI * Math.cos(p * Math.PI);
-    const deg = (Math.atan2(dy, dx) * 180) / Math.PI + 180;
-    paint(y, x, clamp(dx * 0.08, -16, 16) * env, 1, 1, q < 0.14 ? 'launch' : q > 0.86 ? 'land' : 'tuck', 0);
-    const cAlpha = q < 0.12 ? q / 0.12 : q > 0.88 ? 1 - (q - 0.88) / 0.12 : 1;
-    comet.style.opacity = String(cAlpha);
-    comet.style.transform = `translate(${x}px, -36px) rotate(${deg.toFixed(1)}deg)`;
-    const mk = `mt-${Math.floor(q * 8)}`;
-    if (q > 0.1 && q < 0.85 && !trip.fxMarks.has(mk)) { trip.fxMarks.add(mk); spawnSparkBurst(2, -34, x, '#fff2cc'); }
-    if (q > 0.86 && !trip.fxMarks.has('mimp')) { trip.fxMarks.add('mimp'); spawnSparkBurst(6, -6, 0, '#ffb454'); }
-  }
-
-  function umbrellaGustTravel(a, b, q) {
-    // Flip sx=-1 (LEFT raised fist) & bias inward left so umbrella canopy NEVER clips right viewport scrollbar!
-    // Keep 'grab' for the ENTIRE visible umbrella duration; close & fade umbrella to 0 BEFORE switching to 'land'!
-    const p = ease(q);
-    const arch = Math.sin(q * Math.PI);
-    const sway = -24 * arch + Math.sin(p * Math.PI * 2) * 14 * arch;
-    const x = Math.min(0, sway);
-    const bodyTilt = -Math.cos(p * Math.PI * 2) * 5 * arch;
-    const y = mix(a, b, p);
-    const lift = 8 * arch;
-    const open = q < 0.14 ? ease(q / 0.14) : q < 0.76 ? 1 : q < 0.88 ? 1 - ease((q - 0.76) / 0.12) : 0;
-    const isLanding = q >= 0.88;
-    paint(y, x, isLanding ? 0 : bodyTilt, isLanding ? 1 : -1, 1, isLanding ? 'land' : 'grab', lift);
-    const fist = rotatedFist(x, isLanding ? 0 : bodyTilt, -1, lift);
-    umbrella.style.opacity = String(open);
-    umbrella.style.transform = `translate(${fist.x.toFixed(1)}px, ${fist.y.toFixed(1)}px) rotate(${(bodyTilt * 1.1).toFixed(1)}deg) scale(${0.45 + 0.55 * open}, ${0.5 + 0.5 * open})`;
-    const gAlpha = arch * 0.72;
-    gustPath.style.opacity = String(gAlpha);
-    const gy = -12 + 12 * Math.sin(q * Math.PI * 3);
-    gustPath.setAttribute('d', `M ${(x - 34).toFixed(1)} ${(gy + 16).toFixed(1)} C ${(x - 12).toFixed(1)} ${(gy + 26).toFixed(1)}, ${(x + 14).toFixed(1)} ${(gy + 14).toFixed(1)}, ${(x + 18).toFixed(1)} ${(gy - 4).toFixed(1)}`);
-  }
-
-  function teleportScanTravel(a, b, q, startX = 0) {
-    if (q < 0.32) {
-      const p = ease(q / 0.32);
-      const sx = startX * (1 - p);
-      paint(a, sx, 0, 1, 1, 'rest');
-      sprite.style.clipPath = `inset(${(p * 100).toFixed(1)}% 0 0 0)`;
-      scanline.style.opacity = String(q < 0.05 ? q / 0.05 : 1);
-      scanline.style.transform = `translate(${sx.toFixed(1)}px, ${(-92 + p * 84).toFixed(1)}px) scaleX(1)`;
-      const sk = `ts1-${Math.floor(p * 4)}`;
-      if (!trip.fxMarks.has(sk)) { trip.fxMarks.add(sk); spawnDataMote(sx, -92 + p * 84, -26, '#ffcd85'); }
-    } else if (q < 0.64) {
-      const p = ease((q - 0.32) / 0.32);
-      const y = mix(a, b, p);
-      paint(y, 0, 0, 1, 1, 'rest');
-      sprite.style.opacity = '0';
-      const narrow = 1 - 0.45 * Math.sin(p * Math.PI);
-      scanline.style.opacity = String((0.85 + 0.15 * Math.cos(p * Math.PI * 2)).toFixed(3));
-      scanline.style.transform = `translate(0px, -8px) scaleX(${narrow.toFixed(3)})`;
-      const sk = `ts2-${Math.floor(p * 5)}`;
-      if (!trip.fxMarks.has(sk)) { trip.fxMarks.add(sk); spawnDataMote(0, -8, (b > a ? -16 : 16), '#7fe0b0'); }
-    } else {
-      const p = ease((q - 0.64) / 0.36);
-      paint(b, 0, 0, 1, 1, p > 0.72 ? 'land' : 'rest');
-      sprite.style.opacity = '1';
-      sprite.style.clipPath = `inset(${((1 - p) * 100).toFixed(1)}% 0 0 0)`;
-      scanline.style.opacity = String((1 - Math.max(0, (p - 0.85) / 0.15)).toFixed(3));
-      scanline.style.transform = `translate(0px, ${(-8 - p * 82).toFixed(1)}px) scaleX(1)`;
-    }
-  }
-
-  function startIdle() {
-    if (!frame) syncClock();
-    if (simNow < idleDeadline) { scheduleIdle(); return; }
-    if (trip || reaction || stageVisit || drag || toss || balloonRide || touching || wanted !== current || motion.matches || !desktop.matches || document.hidden || snapshotMode) {
-      scheduleIdle(450);
-      return;
-    }
-    const now = simNow;
-    if (now - lastActivityAt > 30000) {
-      idleScene = { name: 'sleep', start: now, duration: 16000, lastZzz: 0 };
-      actor.dataset.action = 'sleep';
-      wake();
-      return;
-    }
-    const best = findBestVisibleStage();
     if (best) {
-      startStage(best);
+      if (!shown(best.el)) return soon(200);
+      return goTo({ el: best.el, spot: best.spot, inset: best.inset, perch: best.perch });
+    }
+    if (S.mode === "rail") {
+      if (S.want !== S.orb) travel(S.want);
       return;
     }
-    const pool = ['typing', 'surprise', 'juggle'];
-    const name = pool[(pool.indexOf(previousScene) + 1) % pool.length];
-    previousScene = name;
-    idleScene = { name, start: now, duration: name === 'typing' ? 4000 : name === 'juggle' ? 3600 : 2200 };
-    actor.dataset.action = name;
-    wake();
+    if (!railReady()) return;
+    if (S.mode === "perch") {
+      // His card is slipping away and nothing better is in sight.
+      const at = onScreen();
+      const to = { x: railX(), y: orbY(S.want) };
+      if (clearPath(at, to)) return run("move", leap({ orb: S.want }), () => { S.orb = S.want; settleOnRail(); });
+      S.from = at.y < innerHeight / 2 ? "top" : "bottom";
+      return run("move", duck(), () => { S.mode = "off"; enterRail(); });
+    }
+    if (S.mode === "off" && now - S.since > 380) return enterRail();
+    if (S.mode === "off") soon(400);
   }
 
-  /* ---------- Main Tick Loop ---------- */
-  function tick(realNow) {
-    const now = advanceClock(realNow);
-    if (motion.matches || !desktop.matches || document.hidden || snapshotMode) {
-      settle();
-      return;
+  // Runs every frame: notices when the page has carried him out of view.
+  function watch() {
+    const now = performance.now();
+    if ((S.mode === "perch" || S.mode === "move") && B.space === "page" && !B.hidden) {
+      const y = onScreen().y;
+      if (y < headerH() - 1) return leave("top");
+      if (y - (TALL + 14) * size() > innerHeight) return leave("bottom");
+      if (S.anchor?.el && !S.anchor.el.getClientRects().length) return leave("top");
     }
-    if (drag?.active) {
-      const n = navRect();
-      paint(drag.y - n.top, drag.x - (n.right - 22), drag.angle, 1, 1, 'grab', 4);
-      frame = requestAnimationFrame(tick);
-      return;
-    }
-    if (toss) {
-      animateToss(now);
-      frame = requestAnimationFrame(tick);
-      return;
-    }
-    if (balloonRide) {
-      const q = Math.min(1, (now - balloonRide.start) / balloonRide.duration);
-      const eq = ease(q);
-      const a = balloonRide.startY, b = position(0);
-      const baseX = (balloonRide.startX || 0) * (1 - eq);
-      const baseLift = (balloonRide.startLift || 0) * (1 - eq);
-      const sway = 4 * Math.sin(q * Math.PI * 3) * Math.sin(q * Math.PI);
-      const x = baseX - 14 * Math.sin(q * Math.PI) + sway;
-      paint(mix(a, b, eq), x, -3 * Math.sin(q * Math.PI * 2), 1, 1, q < 0.78 ? 'balloon-pull' : q < 0.92 ? 'balloon-arrive' : 'release', baseLift + 8 * Math.sin(q * Math.PI));
-      if (q === 1) {
-        balloonRide = null;
-        current = wanted;
-        actor.dataset.action = 'rest';
-        paint(position(current));
-        scheduleIdle(4500);
-      }
-      frame = requestAnimationFrame(tick);
-      return;
-    }
-    if (reaction && now - reaction.start >= reaction.duration) {
-      reaction = null;
-      actor.dataset.reaction = '';
-      clearProps();
-    }
-
-    // Active Scroll-Persistent Page Stage
-    if (stageVisit) {
-      const v = stageVisit;
-      const t = v.def.findTarget(v);
-      if (!t || !t.element) {
-        leaveStage(0);
-        frame = requestAnimationFrame(tick);
-        return;
-      }
-      const n = navRect();
-      const targetX = t.px - (n.right - 22);
-      const targetY = t.py - n.top;
-      const rect = t.element.getBoundingClientRect();
-
-      if (v.phase === 'flight') {
-        const q = Math.min(1, (now - v.start) / v.flightDuration);
-        const p = ease(q), arc = Math.sin(p * Math.PI);
-        const poseName = q < 0.14 ? 'crouch' : q < 0.35 ? 'launch' : q < 0.8 ? 'tuck' : 'land';
-        paint(mix(v.fromY, targetY, p), mix(v.fromX, targetX, p), -5 * arc, 1, 1, poseName, 32 * arc);
-        if (q === 1) {
-          v.phase = 'stay';
-          v.landedAt = now;
-          dipElement(t.element);
-          if (v.def.onLand) v.def.onLand(v);
-          emitState();
-        }
-        frame = requestAnimationFrame(tick);
-        return;
-      }
-
-      if (v.phase === 'stay') {
-        clearProps();
-        const elapsed = now - v.landedAt;
-        // Trigger edge return BEFORE his visible head ever reaches the 72px sticky header!
-        const edgeSide = rect.top < 144 ? -1 : rect.top > innerHeight + 28 ? 1 : 0;
-        if (edgeSide !== 0) {
-          v.phase = 'edge-react';
-          v.leavingAt = now;
-          v.edgeSide = edgeSide;
-        } else if (elapsed >= v.stayDuration) {
-          leaveStage(0);
-          frame = requestAnimationFrame(tick);
-          return;
-        }
-        const out = v.def.update ? v.def.update(v, elapsed, targetX) : { pose: 'sit-dangle', lift: -16 };
-        paint(targetY, targetX + (out.ox || 0), out.angle || 0, (out.sx || 1) * (t.flip || 1), out.sy || 1, out.pose || 'sit-dangle', out.lift || 0);
-        frame = requestAnimationFrame(tick);
-        return;
-      }
-
-      if (v.phase === 'edge-react') {
-        clearProps();
-        const elapsed = now - v.leavingAt;
-        if (rect.top >= 152 && rect.top <= innerHeight - 60) {
-          v.phase = 'stay';
-          frame = requestAnimationFrame(tick);
-          return;
-        }
-        // Keep his entire silhouette strictly below the 72px sticky header while kicking off!
-        const clampedY = clamp(targetY, -n.top + 158, innerHeight - n.top - 12);
-        paint(clampedY, targetX, elapsed < 180 ? -5 : 4, 1, 1, elapsed < 220 ? 'recoil' : 'push', elapsed > 220 ? 8 : 0);
-        if (elapsed >= 320) leaveStage(0);
-        frame = requestAnimationFrame(tick);
-        return;
-      }
-    }
-
-    if (reaction && !trip) {
-      clearProps();
-      const elapsed = now - reaction.start;
-      const q = elapsed / reaction.duration;
-      if (reaction.name === 'backflip') {
-        const arc = Math.sin(q * Math.PI);
-        paint(position(current), 0, -360 * ease(q), 1, 1, q < 0.14 ? 'crouch' : q < 0.8 ? 'tuck' : 'land', 34 * arc);
-      } else if (reaction.name === 'juggle') {
-        paintJuggleOrbs(0, elapsed);
-        paint(position(current), 0, Math.sin(elapsed / 280) * 2.5, 1, 1, Math.floor(elapsed / 360) % 2 ? 'launch' : 'wave');
-      } else if (reaction.name === 'moonwalk') {
-        const glide = q < 0.42 ? -24 * ease(q / 0.42) : q < 0.82 ? mix(-24, 0, ease((q - 0.42) / 0.4)) : 0;
-        const step = Math.floor(elapsed / 210) % 2;
-        const tilt = q < 0.82 ? (step ? -4 : 4) : 0;
-        paint(position(current), glide, tilt, q < 0.42 ? -1 : 1, 1, q > 0.82 ? 'wave' : step ? 'push' : 'crouch', step && q < 0.82 ? 2 : 0);
-      } else if (reaction.name === 'confetti-pop') {
-        const hop = Math.sin(Math.min(1, q * 1.8) * Math.PI);
-        paint(position(current), 0, -4 * hop, 1, 1, q < 0.18 ? 'crouch' : q < 0.5 ? 'launch' : 'wave', 22 * hop);
-      } else {
-        paint(position(current), 0, 0, reaction.facing, 1, q < 0.16 ? 'crouch' : q < 0.72 ? reaction.name : q < 0.88 ? 'recover' : 'rest');
-      }
-      frame = requestAnimationFrame(tick);
-      return;
-    }
-
-    if (idleScene && wanted === current) {
-      const elapsed = now - idleScene.start;
-      clearProps();
-      if (idleScene.name === 'sleep') {
-        if (elapsed - (idleScene.lastZzz || 0) > 1700) { idleScene.lastZzz = elapsed; spawnZzz(); }
-        paint(position(current), 0, Math.sin(elapsed / 1200) * 1.5, 1, 1 + 0.025 * Math.sin(elapsed / 700), 'sleep');
-      } else if (idleScene.name === 'juggle') {
-        paintJuggleOrbs(0, elapsed);
-        paint(position(current), 0, Math.sin(elapsed / 320) * 2, 1, 1, Math.floor(elapsed / 380) % 2 ? 'launch' : 'wave');
-      } else {
-        paint(position(current), 0, 0, 1, 1, elapsed < 160 ? 'crouch' : elapsed > idleScene.duration - 180 ? 'recover' : idleScene.name === 'typing' ? (Math.floor(elapsed / 360) % 2 ? 'typing-a' : 'typing-b') : 'surprise');
-      }
-      if (elapsed >= idleScene.duration) {
-        idleScene = null;
-        idleStart = now;
-        clearProps();
-        actor.dataset.action = 'rest';
-        scheduleIdle(6000 + Math.random() * 3500);
-      }
-      frame = requestAnimationFrame(tick);
-      return;
-    }
-
-    if (!trip && wanted !== current && now >= restUntil) {
-      beginTrip(wanted, choose(now));
-    }
-
-    if (trip) {
-      if (!trip.executed) { trip.executed = true; travelEvent('executed'); }
-      const { from, to, start, action } = trip;
-      const t = Math.min(1, (now - start) / action.duration), a = trip.startY ?? position(from), b = position(to), down = b > a;
-      clearProps();
-      if (action.name === 'portal') {
-        const open = t < 0.13 ? ease(t / 0.13) : t > 0.86 ? 1 - ease((t - 0.86) / 0.14) : 1;
-        portals.style.opacity = String(open);
-        portals.style.setProperty('--portal-open', String(open));
-        portalRings[0].style.right = `${58 - clamp(trip.startX ?? 0, -24, 10)}px`;
-        portalRings[0].style.top = `${a - 45}px`;
-        portalRings[1].style.right = '52px';
-        portalRings[1].style.top = `${b - 45}px`;
-      }
-      const source = links[from].querySelector('.dot');
-      if (action.mode === 'catchup') {
-        if (t < 0.82) {
-          const p = t / 0.82, ep = ease(p), arc = Math.sin(p * Math.PI);
-          const x = (trip.startX ?? 0) * (1 - ep);
-          if (action.name === 'portal') portalTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'paper-plane') planeTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'skateboard') skateboardTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'hoverboard') hoverboardTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'meteor-drop') meteorDropTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'teleport-scan') teleportScanTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'jetpack') jetpackTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'afterimage-dash') afterimageTravel(a, b, p, trip.startX ?? 0);
-          else if (action.name === 'wings') paint(mix(a, b, ep), x - 14 * arc, -3 * arc, 1, 1, p < 0.12 ? 'launch' : p > 0.9 ? 'land' : 'wings', 6 * arc);
-          else if (action.name === 'orb-wrap') { actor.dataset.depth = p > 0.15 && p < 0.45 ? 'behind' : 'front'; paint(mix(a, b, ep), x + 14 * Math.sin(p * Math.PI * 2), 0, 1, 1, p < 0.3 ? 'push' : p > 0.7 ? 'land' : 'launch', 5 * arc); }
-          else paint(mix(a, b, ep), x - 8 * arc, -3 * arc, 1, 1, p < 0.2 ? 'launch' : p < 0.6 ? 'tuck' : 'land', 9 * arc);
-        } else {
-          const p = (t - 0.82) / 0.18;
-          paint(b, 0, 0, 1 + 0.05 * Math.sin(p * Math.PI), 1 - 0.05 * Math.sin(p * Math.PI), p < 0.6 ? 'land' : 'rest');
-        }
-      } else if (t < 0.13) {
-        const q = ease(t / 0.13);
-        const bell = Math.sin(q * Math.PI);
-        paint(a, 0, -3 * bell, 1 + 0.08 * bell, 1 - 0.08 * bell, q < 0.15 ? 'rest' : 'crouch');
-        if (action.name === 'springboard') { source.style.transition = 'none'; source.style.transform = `scale(${1 + 0.22 * bell},${1 - 0.18 * bell})`; }
-      } else if (t < 0.82) {
-        const q = (t - 0.13) / 0.69;
-        if (action.name === 'edge-vault') {
-          if (q < 0.23) { const p = ease(q / 0.23); paint(a, 12 * p, 0, 1, 1, 'grab', 3 * p); edge.style.opacity = String(p); edge.style.top = '-77px'; }
-          else if (q < 0.40) { const p = ease((q - 0.23) / 0.17); paint(a - 3 - 2 * p, 12 + 9 * p, 0, 1, 1, 'compress'); edge.style.opacity = '1'; edge.style.top = `${-74 + 2 * p}px`; }
-          else { const p = (q - 0.4) / 0.6; const travel = down ? p * p : 1 - (1 - p) * (1 - p); paint(mix(a - 5, b, travel), 21 * (1 - p) - 15 * Math.sin(Math.PI * p), -6 * Math.sin(Math.PI * p), 1, 1, p < 0.34 ? 'push' : p < 0.74 ? 'tuck' : 'launch', 22 * Math.sin(Math.PI * p)); }
-        } else if (action.name === 'springboard') {
-          const travel = down ? q * q : 1 - (1 - q) * (1 - q);
-          paint(mix(a, b, travel), -6 * Math.sin(Math.PI * q), -4 * Math.sin(Math.PI * q), 1 - 0.025 * Math.sin(Math.PI * q), 1 + 0.04 * Math.sin(Math.PI * q), q < 0.25 ? 'launch' : q < 0.68 ? 'tuck' : 'launch', 24 * Math.sin(Math.PI * q));
-        } else if (action.name === 'rope-climb') ropeClimb(a, b, q);
-        else if (action.name === 'portal') portalTravel(a, b, q);
-        else if (action.name === 'paper-plane') planeTravel(a, b, q);
-        else if (action.name === 'star-steps') starTravel(a, b, q);
-        else if (action.name === 'skateboard') skateboardTravel(a, b, q);
-        else if (action.name === 'jetpack') jetpackTravel(a, b, q);
-        else if (action.name === 'parachute') parachuteTravel(a, b, q);
-        else if (action.name === 'trampoline') trampolineTravel(a, b, q);
-        else if (action.name === 'zipline') ziplineTravel(a, b, q);
-        else if (action.name === 'boomerang-dash') boomerangTravel(a, b, q);
-        else if (action.name === 'wave-surf') waveSurfTravel(a, b, q);
-        else if (action.name === 'afterimage-dash') afterimageTravel(a, b, q);
-        else if (action.name === 'cannon-launch') cannonTravel(a, b, q);
-        else if (action.name === 'grapple-swing') grappleSwingTravel(a, b, q);
-        else if (action.name === 'pogo-bounce') pogoTravel(a, b, q);
-        else if (action.name === 'hoverboard') hoverboardTravel(a, b, q);
-        else if (action.name === 'ufo-beam') ufoBeamTravel(a, b, q);
-        else if (action.name === 'slingshot') slingshotTravel(a, b, q);
-        else if (action.name === 'ribbon-spiral') ribbonSpiralTravel(a, b, q);
-        else if (action.name === 'cloud-hop') cloudHopTravel(a, b, q);
-        else if (action.name === 'meteor-drop') meteorDropTravel(a, b, q);
-        else if (action.name === 'umbrella-gust') umbrellaGustTravel(a, b, q);
-        else if (action.name === 'teleport-scan') teleportScanTravel(a, b, q);
-        else if (action.name === 'orb-wrap') {
-          const y = mix(a, b, ease(q)), depth = Math.sin(q * Math.PI * 2), x = 18 * Math.sin(q * Math.PI * 2), size = 1 - 0.13 * Math.max(0, depth);
-          actor.dataset.depth = q > 0.10 && q < 0.48 ? 'behind' : 'front';
-          paint(y, x, -5 * Math.sin(q * Math.PI), size, size, q < 0.26 ? 'push' : q < 0.72 ? 'tuck' : 'launch', 10 * Math.sin(Math.PI * q));
-        } else if (action.name === 'balloon') {
-          const y = mix(a, b, ease(q)), sway = 3 * Math.sin(q * Math.PI * 2) * Math.sin(q * Math.PI);
-          paint(y, -5 * Math.sin(Math.PI * q) + sway, -3 * Math.sin(q * Math.PI * 2), 1, 1, q < 0.72 ? 'balloon-pull' : 'balloon-arrive', 4 * Math.sin(Math.PI * q));
-        } else {
-          const arc = Math.sin(Math.PI * q);
-          paint(mix(a, b, ease(q)), -17 * arc, -5 * Math.sin(q * Math.PI * 2), 1, 1 + 0.02 * Math.sin(q * Math.PI * 8), q < 0.12 || q > 0.91 ? 'launch' : 'wings', 10 * arc);
-        }
-      } else {
-        const q = (t - 0.82) / 0.18;
-        const squash = Math.sin(q * Math.PI) * Math.exp(-2 * q);
-        paint(b, 0, 2 * squash, 1 + 0.11 * squash, 1 - 0.1 * squash, q < 0.45 ? 'land' : action.name === 'balloon' && q < 0.85 ? 'release' : 'rest', 0, q < 0.40 ? 1 - q / 0.40 : 0);
-        if (action.name === 'balloon' && q > 0.24) {
-          const release = (q - 0.24) / 0.76;
-          balloon.style.opacity = String(1 - release);
-          balloon.style.transform = `translate(${8 * release}px,${-50 * release}px) scale(${1 - 0.2 * release})`;
-        }
-      }
-      if (t === 1) {
-        travelEvent('completed');
-        lastCompleted = action.name;
-        current = to;
-        trip = null;
-        clearProps();
-        actor.dataset.action = 'rest';
-        restUntil = now + 260;
-        idleStart = now;
-        paint(position(current));
-        emitState();
-        scheduleIdle(520);
-      }
-    } else {
-      const idle = now - idleStart;
-      paint(position(current));
-      if (now >= restUntil && wanted === current && idle > 1150 && !forcedPose) {
-        frame = 0;
-        return;
-      }
-    }
-    frame = requestAnimationFrame(tick);
+    // On a long scroll he does not vanish for good: he comes along on the rail.
+    if (S.mode === "off" && railReady() && ready && now - lastScroll < 120 && now - scrollSince > 700 && now - S.since > 650 && !filmOpen) enterRail();
   }
 
-  function wake() {
-    if (!frame) {
-      syncClock();
-      frame = requestAnimationFrame(tick);
+  /* ==========================================================================
+     Drag him, drop him, poke him
+     ========================================================================== */
+  const pointer = { x: 0, y: 0, seen: false };
+  let lastActive = performance.now();
+  const active = () => {
+    lastActive = performance.now();
+    if (!raf) wake();
+  };
+
+  const LEDGES = ".shot.is-lead .shot-card, .shelf-media, .diagram-frame, .chrono, .minis, .facts, .skills-grid, .outcomes, .btn, .sim-btn, .collage-tabs, .exp-switcher, .skill, .site-footer, .display .w, .display-2 .w";
+  const wordInset = (el) => (el.matches(".w") ? parseFloat(getComputedStyle(el).fontSize) * ($("em", el) ? 0.44 : 0.25) : 1);
+  function ledgesNow() {
+    const out = [];
+    for (const el of document.querySelectorAll(LEDGES)) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 40 || r.top < headerH() + 6 || r.top > innerHeight - 6 || (el.closest(".site-header") && true)) continue;
+      out.push({ el, r });
     }
+    return out;
   }
-
-  function target(index, manual = false) {
-    if (!frame) syncClock();
-    const now = simNow, changed = index !== wanted;
-    if (!manual && now < clickGrace && trip) return;
-    if (manual && !changed && (stageVisit || toss)) {
-      if (stageVisit) leaveStage(0); else hurry(index);
-      return;
+  // First real surface under a point.
+  function ledgeUnder(x, y) {
+    let best = null;
+    for (const { el, r } of ledgesNow()) {
+      const pad = Math.min(14, r.width * 0.12);
+      if (x < r.left + pad || x > r.right - pad) continue;
+      const top = edgeAt(el, r, x) + wordInset(el) - 1;
+      if (top >= y - 3 && (!best || top < best.top)) best = { el, r, top };
     }
-    if (!changed) return;
-    wanted = index;
-    idleScene = null;
-    reaction = null;
-    const rough = now - fastScrollAt < 650 && now > clickGrace;
-    if (drag?.active || toss || balloonRide) { lastTargetChange = now; scheduleIdle(); return; }
-    if (stageVisit && !manual) { lastTargetChange = now; scheduleIdle(); return; }
-    if (stageVisit && manual) { leaveStage(0); lastTargetChange = now; return; }
-    if (trip && trip.to !== index && (manual || rough || now - lastTargetChange < 350)) hurry(index);
-    lastTargetChange = now;
-    if (motion.matches || !desktop.matches) settle(); else wake();
-    scheduleIdle();
+    return best;
   }
-
-  function activeTarget() { target(Math.max(0, links.findIndex((link) => link.classList.contains('active')))); }
-
-  new MutationObserver((records) => {
-    if (!records.some((record) => links.includes(record.target))) return;
-    clearTimeout(debounce);
-    debounce = setTimeout(activeTarget, 90);
-  }).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
-
-  nav.addEventListener('click', (event) => {
-    const index = links.indexOf(event.target.closest('a'));
-    if (index >= 0) { clickGrace = simNow + 1500; target(index, true); }
+  let drag = null;
+  let suppressClick = 0;
+  hit.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || !live() || event.pointerType === "touch") return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, on: false, track: [], angle: 0, spin: 0 };
   });
-
-  /* ---------- Interactive Page Event Listeners ---------- */
-  window.addEventListener('portfolio:hero-shot', (e) => {
-    if (stageVisit?.id === 'hero-welcome') {
-      if (e.detail?.id === 'clipvault') {
-        stageVisit.pulseBlaster = simNow + 640;
-        setTimeout(() => { if (stageVisit?.id === 'hero-welcome') fireBlasterVfx(false); }, 320 / speed);
-      } else {
-        stageVisit.pulseSurprise = simNow + 720;
+  addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "touch") {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      pointer.seen = true;
+    }
+    active();
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.on) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+      drag.on = true;
+      hit.setPointerCapture(drag.id);
+      layer.classList.add("is-dragging");
+      bubble?.remove();
+      toSpace("rail");
+      straighten();
+      B.flip = 1;
+      S.anchor = null;
+      delete actor.dataset.stage;
+      statusEl.textContent = "Picked up. He will land on whatever is under him.";
+      run("drag", dangle());
+    }
+    event.preventDefault();
+    drag.track.push({ x: event.clientX, y: event.clientY, t: performance.now() });
+    if (drag.track.length > 6) drag.track.shift();
+  }, { passive: false });
+  // He hangs from the cursor by one hand and swings with it.
+  function* dangle() {
+    let last = clock;
+    let px = pointer.x;
+    for (;;) {
+      const dt = Math.max(1, clock - last);
+      last = clock;
+      const vx = (pointer.x - px) / dt;
+      px = pointer.x;
+      const target = clamp(vx * 34, -46, 46);
+      drag.spin += ((target - drag.angle) * 0.00016 - drag.spin * 0.007) * dt;
+      drag.angle += drag.spin * dt;
+      B.pose = "grab";
+      B.rot = clamp(drag.angle, -60, 60);
+      const f = fist(B.rot);
+      B.x = pointer.x - f.x + 2;
+      B.y = pointer.y - f.y + 4;
+      const under = ledgeUnder(B.x, B.y);
+      if (under) prop("mark", { x: B.x, y: under.top, world: true });
+      yield;
+    }
+  }
+  function* fall(vx, vy) {
+    straighten();
+    B.pose = "launch";
+    let last = clock;
+    let bounced = 0;
+    let spin = 0;
+    for (;;) {
+      const dt = Math.min(32, clock - last);
+      last = clock;
+      vy += G * dt;
+      const fromY = B.y;
+      B.x += vx * dt;
+      B.y += vy * dt;
+      if (B.x < 24 || B.x > innerWidth - 24) {
+        vx *= -0.45;
+        B.x = clamp(B.x, 24, innerWidth - 24);
       }
-    }
-  });
-
-  // Hovering/clicking any featured product card invites him straight onto that product's signature scene!
-  const productStageMap = [
-    ['[data-product-stage="clipvault"]', 'clipvault-blaster'],
-    ['[data-product-stage="showtracker"]', 'showtracker-popcorn'],
-    ['[data-product-stage="nestor"]', 'nestor-inspect'],
-  ];
-  productStageMap.forEach(([sel, stageId]) => {
-    const el = document.querySelector(sel);
-    if (!el) return;
-    const invite = () => {
-      if (!desktop.matches || motion.matches || snapshotMode || drag?.active || toss || balloonRide) return;
-      if (stageVisit?.id === stageId) {
-        if (stageId === 'clipvault-blaster') {
-          stageVisit.bonusShotUntil = simNow + 340;
-          fireBlasterVfx(true);
+      spin += vx * dt * 0.5;
+      B.spin = bounced ? 0 : spin;
+      B.pose = vy < 0 ? "launch" : bounced ? "launch" : Math.abs(vy) > 0.55 ? "tuck" : "launch";
+      if (vy > 0) {
+        const under = ledgeUnder(B.x, fromY - 1);
+        if (under && B.y >= under.top) {
+          B.y = under.top;
+          if (vy > 0.85 && !bounced) {
+            bounced = vy;
+            vy *= -0.3;
+            vx *= 0.35;
+            jolt(0.005);
+            burst(5, 0, 0, "#c2bdb4", 22);
+          } else {
+            const p = PERCHES.find((item) => item.el() === under.el);
+            const perch = p || { id: "ledge", label: "Dropped here", spots: [] };
+            const rect = under.el.getBoundingClientRect();
+            S.anchor = { el: under.el, spot: ["left", B.x - rect.left], inset: wordInset(under.el), perch };
+            toSpace("page");
+            yield* land(1);
+            if (bounced > 1.35) {
+              sparkles(3);
+              yield* hold("ouch", 900);
+              yield* hold("recover", 320);
+              B.pose = "rest";
+            }
+            S.dropped = S.anchor;
+            return;
+          }
         }
-        return;
       }
-      if (!isRectVisible(el.getBoundingClientRect())) return;
-      startStage(stageById(stageId), { manual: true });
-    };
-    if (hover.matches) el.addEventListener('pointerenter', invite);
-    el.addEventListener('click', invite);
-  });
-
-  window.addEventListener('portfolio:diagram-sim', (e) => {
-    const kind = e.detail?.kind;
-    if (!desktop.matches || motion.matches || snapshotMode) return;
-    if (kind === 'orderific') {
-      const orderNum = e.detail?.orderNum || 408;
-      const ms = e.detail?.ms || 340;
-      if (stageVisit?.id === 'orderific-kitchen') {
-        stageVisit.ticketFired = true;
-        setTimeout(() => { if (stageVisit?.id === 'orderific-kitchen') spawnKitchenTicket(orderNum, ms); }, 620 / speed);
-      } else if (startStage(stageById('orderific-kitchen'), { manual: true })) {
-        stageVisit.ticketFired = true;
-        setTimeout(() => { if (stageVisit?.id === 'orderific-kitchen') spawnKitchenTicket(orderNum, ms); }, 620 / speed);
-      }
-    } else if (kind === 'testingmill') {
-      if (stageVisit?.id === 'testingmill-bug') spawnSwattedBug();
-      else if (startStage(stageById('testingmill-bug'), { manual: true })) {
-        stageVisit.bugFired = true;
-        setTimeout(() => { if (stageVisit?.id === 'testingmill-bug') spawnSwattedBug(); }, 900 / speed);
-      }
+      if (B.y > innerHeight + 96) return;
+      yield;
     }
-  });
-
-  window.addEventListener('portfolio:timeline-select', () => {
-    if (!desktop.matches || motion.matches || snapshotMode) return;
-    startStage(stageById('timeline-skate'), { manual: true });
-  });
-
-  window.addEventListener('portfolio:exp-view-change', (e) => {
-    if (e.detail?.view === 'roles' && stageVisit?.id === 'timeline-skate') {
-      // Cleanly return to rail immediately without lingering flames over the role list copy!
-      settle();
-    }
-  });
-
-  window.addEventListener('portfolio:email-copied', () => {
-    if (!desktop.matches || motion.matches || snapshotMode) return;
-    if (stageVisit?.id === 'contact-email') {
-      stageVisit.planeUntil = simNow + 1300;
-      launchEmailPaperPlane();
-      spawnSparkles(2, '#7fe0b0');
-    } else {
-      startStage(stageById('contact-email'), { manual: true });
-      setTimeout(() => {
-        if (stageVisit?.id === 'contact-email') stageVisit.planeUntil = simNow + 1300;
-        launchEmailPaperPlane();
-        spawnSparkles(2, '#7fe0b0');
-      }, 650 / speed);
-    }
-  });
-
-  window.addEventListener('portfolio:back-to-top', () => {
-    if (!desktop.matches || motion.matches || snapshotMode) return;
-    cancelTrip('balloon-ride');
-    stageVisit = null;
-    idleScene = null;
-    delete actor.dataset.stage;
-    actor.dataset.anchor = '';
-    clearProps();
-    clearFx();
-    balloonRide = { start: simNow, startY: drawn.y, startX: drawn.x || 0, startLift: drawn.lift || 0, duration: 1550 };
-    actor.dataset.action = 'balloon-ride';
-    wake();
-  });
-
-  const aboutCues = [...document.querySelectorAll('[data-about-cue]')];
-  const syncAboutCueA11y = () => {
-    const interactive = desktop.matches && !motion.matches;
-    aboutCues.forEach((el) => {
-      if (interactive) {
-        el.setAttribute('tabindex', '0');
-        el.setAttribute('role', 'button');
-      } else {
-        el.removeAttribute('tabindex');
-        el.removeAttribute('role');
-      }
+  }
+  const release = (event) => {
+    if (!drag || (event && event.pointerId !== drag.id)) return;
+    const old = drag;
+    drag = null;
+    if (!old.on) return;
+    layer.classList.remove("is-dragging");
+    if (hit.hasPointerCapture?.(old.id)) hit.releasePointerCapture(old.id);
+    suppressClick = performance.now() + 350;
+    const now = performance.now();
+    const track = old.track.filter((p) => now - p.t < 110);
+    const first = track[0];
+    const last = track[track.length - 1];
+    const dt = first ? Math.max(16, last.t - first.t) : 1;
+    const vx = first ? clamp((last.x - first.x) / dt, -1.5, 1.5) : 0;
+    const vy = first ? clamp((last.y - first.y) / dt, -1.5, 1.2) : 0;
+    S.dropped = null;
+    run("fall", fall(vx, vy), () => {
+      const spot = S.dropped;
+      if (spot) return settleIn(spot);
+      return leave("bottom");
     });
   };
-  syncAboutCueA11y();
-  desktop.addEventListener?.('change', syncAboutCueA11y);
-  motion.addEventListener?.('change', syncAboutCueA11y);
-  aboutCues.forEach((el) => {
-    const trigger = () => {
-      if (!desktop.matches || motion.matches || snapshotMode) return;
-      startStage(stageById(el.dataset.aboutCue === 'grill' ? 'about-grill' : 'about-yuna'), { manual: true });
-    };
-    el.addEventListener('click', trigger);
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        trigger();
-      }
-    });
-    if (hover.matches) el.addEventListener('pointerenter', () => {
-      const want = el.dataset.aboutCue === 'grill' ? 'about-grill' : 'about-yuna';
-      if (stageVisit?.id === want) {
-        if (el.dataset.aboutCue === 'grill') spawnSmokePuff(-30, -34);
-        else spawnSparkles(2);
-      } else trigger();
-    });
-  });
+  addEventListener("pointerup", release);
+  addEventListener("pointercancel", release);
+  addEventListener("blur", () => release());
 
-  const filmDialog = document.getElementById('film');
-  if (filmDialog) {
-    const syncFilmCameo = () => {
-      if (filmDialog.open && !motion.matches) {
-        if (!filmCameo) {
-          filmCameo = document.createElement('span');
-          filmCameo.className = 'film-companion-cameo';
-          filmCameo.setAttribute('aria-hidden', 'true');
-          filmCameo.innerHTML = '<img src="/assets/companion/popcorn-watch.png" alt="" width="84" height="72" />';
-          Object.assign(filmCameo.style, {
-            position: 'absolute', right: '68px', top: '-64px', zIndex: '10', pointerEvents: 'none',
-            filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.65))',
+  const REACTIONS = {
+    wave: { label: "Wave", *go() { sparkles(2); yield* hold("wave", 1000, (q, t) => { B.rot = 2.5 * Math.sin(t / 110) * arc(q); }); } },
+    dodge: { label: "Sidestep", *go() { yield* hold("dodge", 620, (q) => { B.ox = -16 * arc(q); }); } },
+    startle: { label: "Startled hop", *go() { jolt(-0.005); yield* hold("recoil", 640, (q) => { B.lift = 22 * arc(q * 1.7) * (q < 0.59 ? 1 : 0); }); } },
+    swat: { label: "Swat", *go() { yield* hold("crouch", 90); poke(); yield* hold("swat", 520); } },
+    kick: { label: "High kick", *go() { yield* hold("crouch", 90); poke(); jolt(-0.003); yield* hold("kick", 540); } },
+    backflip: {
+      label: "Backflip",
+      *go() {
+        yield* hold("crouch", 120, (q) => { squash = 0.13 * q; });
+        jolt(-0.006);
+        yield* wait(640, (q) => {
+          B.pose = q < 0.16 ? "launch" : q < 0.84 ? "tuck" : "launch";
+          B.lift = 58 * 4 * q * (1 - q);
+          B.spin = -360 * smooth(clamp((q - 0.1) / 0.78, 0, 1));
+        });
+        B.spin = 0;
+        B.lift = 0;
+        yield* land(1);
+      },
+    },
+    juggle: { label: "Juggling", *go() { yield* wait(2200, (q, t) => juggle(t)); } },
+    moonwalk: {
+      label: "Moonwalk",
+      *go() {
+        for (const [from, to] of [[0, -26], [-26, 0]]) {
+          B.flip = to < from ? -1 : 1;
+          yield* wait(720, (q, t) => {
+            B.ox = mix(from, to, smooth(q));
+            const step = Math.floor(t / 180) % 2;
+            B.pose = step ? "crouch" : "rest";
+            B.rot = step ? -3 : 3;
           });
-          filmDialog.append(filmCameo);
-          let munch = false;
-          filmCameo._timer = setInterval(() => {
-            munch = !munch;
-            const img = filmCameo?.querySelector('img');
-            if (img) img.src = cache[munch ? 'popcorn-munch' : 'popcorn-watch'].src;
-          }, 1500);
         }
-      } else if (filmCameo) {
-        clearInterval(filmCameo._timer);
-        filmCameo.remove();
-        filmCameo = null;
-      }
-    };
-    new MutationObserver(syncFilmCameo).observe(filmDialog, { attributes: true, attributeFilter: ['open'] });
+        B.flip = 1;
+        B.ox = 0;
+        B.rot = 0;
+        yield* hold("wave", 400);
+      },
+    },
+    confetti: { label: "Party popper", *go() { yield* hold("crouch", 120); confetti(); jolt(-0.005); yield* hold("launch", 420, (q) => { B.lift = 24 * arc(q); }); B.lift = 0; yield* hold("wave", 700); } },
+    surprise: { label: "Jack in the box", *go() { jolt(-0.004); yield* hold("surprise", 1300); } },
+    tumble: { label: "Tumble", *go() { sparkles(3); jolt(0.006); yield* hold("ouch", 900); yield* hold("recover", 340); } },
+    nap: { label: "Nap", *go() { const until = clock + 5200; yield* nap(() => clock > until); } },
+  };
+  let poked = null;
+  function poke() {
+    const at = poked || onScreen();
+    const ring = document.createElement("span");
+    ring.className = "cp-poke";
+    ring.style.left = `${at.x}px`;
+    ring.style.top = `${at.y}px`;
+    document.body.append(ring);
+    ring.animate([{ opacity: 0.9, transform: "scale(.4)" }, { opacity: 0, transform: "scale(2)" }], { duration: 420, easing: "ease-out" }).onfinish = () => ring.remove();
   }
-
-  /* ---------- Browsing & Resize Listeners ---------- */
-  addEventListener('scroll', () => {
-    const now = performance.now();
-    if (Math.abs(scrollY - previousScroll) / Math.max(16, now - scrollTime) > 1.6) fastScrollAt = simNow;
-    previousScroll = scrollY;
-    scrollTime = now;
-    browsingActivity();
-  }, { passive: true });
-  addEventListener('wheel', () => { clickGrace = -Infinity; browsingActivity(); }, { passive: true });
-  addEventListener('touchstart', () => { touching = true; clickGrace = -Infinity; browsingActivity(); }, { passive: true });
-  addEventListener('touchmove', browsingActivity, { passive: true });
-  for (const type of ['touchend', 'touchcancel']) addEventListener(type, (e) => { touching = e.touches.length > 0; browsingActivity(); }, { passive: true });
-  document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) browsingActivity(); }, { capture: true });
-  addEventListener('keydown', (e) => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key) && !e.target.closest('input,textarea,select,button,[contenteditable]')) { clickGrace = -Infinity; browsingActivity(); } });
-  addEventListener('resize', () => {
-    ensureMobileCameo();
-    hit.disabled = !desktop.matches || innerHeight < 461;
-    if (releaseDrag()?.active) suppressClickUntil = performance.now() + 600;
-    toss = null;
-    browsingActivity();
-    if (trip || ['drag', 'toss', 'drop-perch'].includes(actor.dataset.action)) hurry(wanted);
-    else paint(position(current));
-    wake();
-  });
-  motion.addEventListener('change', () => { settle(); wake(); scheduleIdle(); });
-  desktop.addEventListener('change', () => { ensureMobileCameo(); hit.disabled = !desktop.matches || innerHeight < 461; settle(); wake(); scheduleIdle(); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { settle(); clearTimeout(idleTimer); }
-    else {
-      wake();
-      if (!motion.matches && desktop.matches && !snapshotMode) {
-        reaction = { name: 'wave', start: simNow, duration: 900, facing: 1 };
-        actor.dataset.action = 'welcome-back';
-      }
-      scheduleIdle(3000);
-    }
-  });
-
-  /* ---------- Drag & Toss Physics with Glowing Drop Ledges ---------- */
-  const dropSelector = '.shot-card, .shelf-media, main .diagram-frame, main .big-email, main .btn';
-  let highlightedDrops = [];
-  function showDropTargets(on) {
-    highlightedDrops.forEach((el) => el.classList.remove('companion-drop-glow'));
-    highlightedDrops = [];
-    if (!on) return;
-    [...document.querySelectorAll(dropSelector)].forEach((el) => {
-      const r = el.getBoundingClientRect();
-      if (r.width > 64 && r.height > 22 && r.top > 72 && r.top < innerHeight - 40) {
-        el.classList.add('companion-drop-glow');
-        highlightedDrops.push(el);
-      }
-    });
+  let lastReaction = "";
+  let lastPoke = 0;
+  function react(name) {
+    if (!live() || busy()) return;
+    const asleep = B.pose === "sleep";
+    lastActive = performance.now();
+    if (asleep) return;
+    const options = ["wave", "dodge", "startle", "swat", "kick", "backflip", "juggle", "moonwalk", "confetti"].filter((n) => n !== lastReaction);
+    const chosen = name || pick(options);
+    lastReaction = chosen;
+    actor.dataset.reaction = chosen;
+    statusEl.textContent = REACTIONS[chosen].label;
+    interrupt(REACTIONS[chosen].go());
   }
-
-  function releaseDrag() {
-    const old = drag; drag = null;
-    showDropTargets(false);
-    if (old && hit.hasPointerCapture(old.id)) hit.releasePointerCapture(old.id);
-    hit.style.removeProperty('cursor');
-    return old;
-  }
-
-  function dropAnchor(x, y) {
-    const copy = copyRects();
-    return [...document.querySelectorAll(dropSelector)].map((element) => {
-      const r = element.getBoundingClientRect();
-      const hang = element.matches('.btn');
-      const grip = clamp(x, r.left + 26, r.right - 26);
-      const px = hang ? grip - 30.2 : grip;
-      const py = hang ? r.bottom + 75.8 : r.top + 10;
-      return { element, x: px, y: py, hang, offset: px - r.left, distance: Math.hypot(x - px, y - py), rect: r };
-    })
-      .filter((a) => a.rect.width > 64 && a.rect.height > 22 && a.rect.top > 85 && a.rect.top < innerHeight - 50 && a.distance < 170 && Number(getComputedStyle(a.element).opacity) > 0.92)
-      .filter((a) => !copy.some((c) => c.width && c.height && c.right > a.x - 28 && c.left < a.x + 28 && c.bottom > a.y - 78 && c.top < a.y - 6))
-      .sort((a, b) => a.distance - b.distance)[0];
-  }
-
-  function returnFromToss(side = 0) {
-    const n = navRect();
-    const y = side ? (side < 0 ? -n.top - 20 : innerHeight - n.top + 94) : drawn.y;
-    const x = side ? clamp(drawn.x, -80, 20) : drawn.x;
-    toss = null;
-    actor.dataset.anchor = '';
-    beginTrip(wanted, choose(simNow, true, wanted, y, Boolean(side)), y, x);
-    wake();
-  }
-
-  function animateToss(now) {
-    clearProps();
-    const n = navRect(), center = n.right - 22;
-    if (toss.stage === 'flight') {
-      const q = Math.min(1, (now - toss.start) / toss.duration), p = ease(q), arc = Math.sin(q * Math.PI);
-      paint(mix(toss.from.y, toss.to.y, p) - toss.lift * arc - n.top, mix(toss.from.x, toss.to.x, p) - center, toss.angle * arc, 1, 1, q < 0.15 ? 'release' : q < 0.55 ? 'launch' : q < 0.85 ? 'land' : 'recover');
-      if (q === 1) {
-        toss.stage = 'perch'; toss.start = now;
-        if (toss.anchor) {
-          dipElement(toss.anchor.element);
-          actor.dataset.action = 'drop-perch';
-          actor.dataset.anchor = toss.anchor.element.matches('.btn') ? 'button' : toss.anchor.element.matches('.shelf-media,.shot-card') ? 'card' : 'frame';
-        } else {
-          actor.dataset.action = 'tumble';
-          actor.dataset.anchor = 'miss';
-          spawnSparkles(3, '#ffcd85');
-        }
-      }
-    } else {
-      let x = toss.to.x, y = toss.to.y;
-      if (toss.anchor) {
-        const r = toss.anchor.element.getBoundingClientRect();
-        x = r.left + clamp(toss.anchor.offset, toss.anchor.hang ? -6.2 : 24, r.width - (toss.anchor.hang ? 54.2 : 24));
-        y = toss.anchor.hang ? r.bottom + 75.8 : r.top + 10;
-        const elapsed = now - toss.start;
-        const perchedPose = toss.anchor.hang ? 'grab' : elapsed < 200 ? 'recover' : 'sit-dangle';
-        paint(y - n.top, x - center, Math.sin(elapsed / 700) * 1.2, 1, 1, perchedPose, perchedPose === 'sit-dangle' ? -16 : 0);
-        const side = y < 22 ? -1 : y - 78 > innerHeight ? 1 : 0;
-        if (side || elapsed > 12000) returnFromToss(side);
-      } else {
-        const elapsed = now - toss.start;
-        paint(y - n.top, x - center, 0, 1, 1, elapsed < 520 ? 'ouch' : 'recover');
-        if (elapsed > 860) returnFromToss(0);
-      }
-    }
-  }
-
-  function describeControls() {
-    hit.title = motion.matches ? 'Click or press Space to say hello.' : 'Click to play. Drag to pick him up and drop him onto any card or button.';
-  }
-  describeControls();
-  motion.addEventListener('change', describeControls);
-
-  hit.addEventListener('pointerdown', (event) => {
-    if (!event.isPrimary || event.button !== 0 || motion.matches || !desktop.matches || hit.disabled) return;
-    const n = navRect();
-    drag = {
-      id: event.pointerId, originX: event.clientX, originY: event.clientY,
-      fromX: n.right - 22 + drawn.x, fromY: n.top + drawn.y,
-      x: n.right - 22 + drawn.x, y: n.top + drawn.y, angle: 0, active: false,
-      samples: [{ x: event.clientX, y: event.clientY, time: performance.now() }],
-    };
-  });
-
-  addEventListener('pointermove', (event) => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.originX, dy = event.clientY - drag.originY;
-    if (!drag.active && Math.hypot(dx, dy) > 6) {
-      drag.active = true; hit.setPointerCapture(drag.id);
-      cancelTrip('drag'); stageVisit = null; delete actor.dataset.stage;
-      toss = null; balloonRide = null; idleScene = null; reaction = null;
-      clearProps(); clearFx(); clearImpact(); clearTimeout(idleTimer);
-      showDropTargets(true);
-      actor.dataset.action = 'drag'; hit.style.cursor = 'grabbing';
-      status.textContent = 'Picked up. Release over a card, diagram, or button to perch him there.';
-    }
-    if (!drag.active) return;
-    event.preventDefault();
-    drag.x = clamp(drag.fromX + dx, -70, innerWidth + 70);
-    drag.y = clamp(drag.fromY + dy, 20, innerHeight + 90);
-    drag.angle = clamp(dx * 0.025, -9, 9);
-    const now = performance.now();
-    drag.samples.push({ x: event.clientX, y: event.clientY, time: now });
-    drag.samples = drag.samples.filter((sample) => now - sample.time < 120);
-    wake();
-  }, { passive: false });
-
-  addEventListener('pointerup', (event) => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const old = releaseDrag();
-    if (!old.active) return;
-    event.preventDefault();
-    suppressClickUntil = performance.now() + 600;
-    const first = old.samples[0], last = old.samples[old.samples.length - 1], dt = Math.max(16, last.time - first.time);
-    const damping = clamp(1 - (performance.now() - last.time) / 100, 0, 1);
-    const vx = clamp((last.x - first.x) / dt, -1.1, 1.1) * damping, vy = clamp((last.y - first.y) / dt, -0.9, 0.9) * damping, strength = Math.hypot(vx, vy);
-    const x = clamp(old.x + vx * 190, -45, innerWidth + 45), y = clamp(old.y + vy * 150 + Math.min(30, strength * 25), 90, innerHeight + 94);
-    const anchor = dropAnchor(x, y);
-    toss = { from: { x: old.x, y: old.y }, to: anchor ? { x: anchor.x, y: anchor.y } : { x, y }, anchor, start: simNow, duration: 480, lift: 12 + Math.min(25, strength * 20), angle: clamp(vx * 12, -12, 12), stage: 'flight' };
-    actor.dataset.action = 'toss';
-    status.textContent = anchor?.hang ? 'He grabs the button edge and hangs out.' : anchor ? 'He lands and hangs out there as you scroll.' : 'Ouch! He tumbles and hops back.';
-    idleDeadline = simNow + 4500;
-    wake();
-    scheduleIdle();
-  }, { passive: false });
-
-  function cancelPickup() {
-    const old = releaseDrag();
-    if (old?.active) {
-      suppressClickUntil = performance.now() + 600;
-      idleDeadline = simNow + 3500;
-      if (motion.matches || !desktop.matches) settle(); else { hurry(wanted); scheduleIdle(); }
-    }
-  }
-  addEventListener('pointercancel', cancelPickup);
-  hit.addEventListener('lostpointercapture', () => { if (drag?.active) cancelPickup(); });
-  addEventListener('blur', cancelPickup);
-
-  hit.addEventListener('click', (event) => {
+  hit.addEventListener("click", (event) => {
     event.stopPropagation();
     const now = performance.now();
-    if (now < suppressClickUntil) { event.preventDefault(); return; }
-    if (now - lastClick < 700) return;
-    lastClick = now;
-    const choices = ['swat', 'kick', 'dodge', 'recoil', 'backflip', 'juggle', 'wave', 'moonwalk', 'confetti-pop'].filter((name) => name !== lastReaction);
-    const name = choices[Math.floor(Math.random() * choices.length)];
-    lastReaction = name;
-    const box = hit.getBoundingClientRect(), facing = event.detail && event.clientX > box.left + box.width / 2 ? -1 : 1;
-    const attack = ['swat', 'kick'].includes(name) && !trip && !stageVisit;
-    const point = { x: event.detail ? event.clientX : box.left + box.width / 2 - 14, y: event.detail ? event.clientY : box.top + box.height * 0.35 };
-    status.textContent = { swat: 'Playful swat.', kick: 'Kung-fu kick.', dodge: 'Smooth sidestep.', recoil: 'Surprised hop!', backflip: 'Midair backflip!', juggle: 'Orb juggling trick!', wave: 'Friendly wave!', moonwalk: 'Smooth moonwalk slide!', 'confetti-pop': 'Party popper burst!' }[name];
-    clearImpact();
-    if (motion.matches) {
-      if (attack) strikeImpact(point, -facing, false);
-      pose('wave'); setTimeout(() => pose('rest'), 700); return;
+    if (now < suppressClick || now - lastPoke < 500) return;
+    lastPoke = now;
+    if (calmMotion.matches) {
+      B.pose = "wave";
+      render();
+      setTimeout(() => { B.pose = "rest"; render(); }, 900);
+      return;
     }
-    idleScene = null;
-    idleDeadline = simNow + 3500;
-    const duration = name === 'juggle' ? 2100 : name === 'moonwalk' ? 1650 : name === 'confetti-pop' ? 1450 : name === 'backflip' ? 880 : 680;
-    reaction = { name: trip || stageVisit ? 'recoil' : name, start: simNow, duration, facing };
-    if (name === 'backflip' || name === 'wave') spawnSparkles(3);
-    if (name === 'moonwalk') spawnSparkles(2, '#7fe0b0');
-    if (name === 'confetti-pop') spawnConfettiBurst(16);
-    if (attack) impactTimer = setTimeout(() => strikeImpact(point, -facing, hover.matches && event.detail > 0 && event.pointerType !== 'touch'), 120);
-    actor.dataset.reaction = name;
-    wake();
-    scheduleIdle();
+    poked = event.detail ? { x: event.clientX, y: event.clientY } : null;
+    react();
   });
 
-  let lookTime = 0;
-  addEventListener('pointermove', (event) => {
-    if (!hover.matches || motion.matches || !desktop.matches || performance.now() - lookTime < 90) return;
-    lookTime = performance.now();
-    const r = navRect(), x = r.right - 22, y = r.top + drawn.y - 48;
-    const dx = event.clientX - x, dy = event.clientY - y;
-    gaze = dy > 100 ? 'look-down' : dx < -60 ? 'look-left' : dx > 18 ? 'look-right' : 'rest';
-    attentionLayer.src = cache[gaze].src;
-    attentionLayer.style.transform = `translate(${dx < -60 ? -0.35 : dx > 18 ? 0.35 : 0}px,${dy > 100 ? 0.35 : dy < -95 ? -0.25 : 0}px) rotate(${dy > 100 ? 1 : dy < -95 ? -1 : dx < -60 ? -1.5 : dx > 18 ? 1.5 : 0}deg)`;
-    actor.dataset.gaze = gaze;
-  }, { passive: true });
+  /* ==========================================================================
+     The page talks to him
+     ========================================================================== */
+  addEventListener("portfolio:section", (event) => {
+    S.want = clamp(event.detail.index, 0, Math.max(0, orbs.length - 1));
+    if (S.mode === "rail" && live()) soon(performance.now() - lastScroll < 200 ? 110 : 40);
+    if (S.mode === "rail" && live() && S.want !== S.orb) {
+      clearTimeout(decideTimer);
+      decideTimer = setTimeout(() => { if (S.mode === "rail" && S.want !== S.orb && !held) travel(S.want); else decide(); }, 120);
+    }
+    if (!live()) still();
+  });
+  addEventListener("portfolio:hero-shot", (event) => {
+    if (!live() || S.anchor?.perch?.id !== "hero" || S.mode !== "perch") return;
+    const perch = perchById("hero");
+    const el = perch.el();
+    if (!el) return;
+    // The card is pulled out from under him, so he jumps and comes down on the new one.
+    const anchor = { el, spot: S.anchor.spot, inset: 1, perch };
+    held = null;
+    run("move", (function* () {
+      yield* leap(anchor, { above: 58, flips: Math.random() < 0.4 ? -1 : 0 });
+    })(), () => {
+      S.anchor = anchor;
+      run("perch", (function* () {
+        yield* perch.shot(event.detail.id);
+        yield* inhabit(anchor);
+      })());
+    });
+  });
+  addEventListener("portfolio:diagram-sim", (event) => {
+    if (!live()) return;
+    if (S.mode === "perch" && S.anchor?.perch?.sim === event.detail.kind) cues.push(event.detail);
+  });
+  addEventListener("portfolio:email-copied", () => {
+    if (!live()) return;
+    const mail = () => {
+      const perch = S.anchor?.perch;
+      if (S.mode === "perch" && perch?.id === "contact") interrupt(perch.mail());
+      else throwPlaneFromButton();
+    };
+    if (S.mode === "perch" && S.anchor?.perch?.id === "contact") mail();
+    else throwPlaneFromButton();
+  });
+  function throwPlaneFromButton() {
+    const at = $("[data-email-at]")?.getBoundingClientRect();
+    if (!at) return;
+    const keep = { x: B.x, y: B.y, space: B.space };
+    Object.assign(B, { x: at.left + at.width / 2, y: at.top + 60, space: "rail" });
+    throwPlane();
+    Object.assign(B, keep);
+  }
+  addEventListener("portfolio:back-to-top", () => {
+    if (!live() || S.mode === "drag" || S.mode === "fall") return;
+    if (B.hidden) return;
+    // Up and away on a balloon, wherever he happens to be.
+    straighten();
+    toSpace("rail");
+    S.anchor = null;
+    delete actor.dataset.stage;
+    const from = { x: B.x, y: B.y };
+    run("ride", (function* () {
+      yield* hold("crouch", 90);
+      yield* wait(1500, (q, t) => {
+        B.pose = "balloon-pull";
+        B.x = from.x + 9 * Math.sin(t / 260) * clamp(t / 400, 0, 1);
+        B.y = from.y - (from.y + 40) * easeIn(q) * 1.02;
+        B.rot = -4 * Math.sin(t / 260);
+      });
+    })(), () => {
+      leave("top");
+    });
+  });
+  addEventListener("portfolio:exp-view-change", () => { if (ready) soon(700); });
 
-  /* ---------- Public Lab & Verification API ---------- */
-  function setOutlines(on) {
-    debugOutlines = Boolean(on);
-    document.querySelectorAll('.companion-debug-outline').forEach((el) => el.classList.remove('companion-debug-outline'));
-    if (!debugOutlines) return;
-    STAGES.forEach((s) => { const t = s.findTarget(); t?.element?.classList.add('companion-debug-outline'); });
+  let filmOpen = false;
+  let cameo = null;
+  addEventListener("portfolio:film", (event) => {
+    filmOpen = event.detail.open;
+    if (calmMotion.matches) return;
+    if (filmOpen) {
+      // He watches too, from the top edge of the player.
+      cameo = document.createElement("span");
+      cameo.className = "cp-cameo";
+      cameo.setAttribute("aria-hidden", "true");
+      event.detail.film.prepend(cameo);
+      setSprite(cameo, "popcorn-watch");
+      let munch = false;
+      cameo.timer = setInterval(() => {
+        munch = !munch;
+        setSprite(cameo, munch ? "popcorn-munch" : "popcorn-watch");
+      }, 1700);
+    } else if (cameo) {
+      clearInterval(cameo.timer);
+      cameo.remove();
+      cameo = null;
+      soon(300);
+    }
+  });
+
+  document.querySelectorAll("[data-about-cue]").forEach((el) => {
+    const go = () => {
+      if (!live() || !canHover.matches || S.mode !== "perch" || S.anchor?.perch?.id !== "about") return;
+      if (el.dataset.aboutCue === "grill") {
+        if (!held) interrupt(perchById("about").grill());
+      } else fx("cp-glyph", "♥", -24, -44, float(-6, -30), 1000, { color: "#ff7b72" });
+    };
+    el.addEventListener("pointerenter", go);
+  });
+
+  /* ---------- the visitor ---------- */
+  let lastY = scrollY;
+  addEventListener("scroll", () => {
+    const now = performance.now();
+    if (now - lastScroll > 260) scrollSince = now;
+    lastScroll = now;
+    lastActive = now;
+    if (S.mode === "off" && Math.abs(scrollY - lastY) > 2) S.from = scrollY > lastY ? "top" : "bottom";
+    lastY = scrollY;
+    if (!live()) return;
+    if (!raf) wake();
+    if (!busy()) soon();
+  }, { passive: true });
+  addEventListener("keydown", active, { passive: true });
+  addEventListener("touchstart", active, { passive: true });
+  let resizeTimer = 0;
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!live()) return still();
+      hit.disabled = false;
+      if (S.mode === "rail" && !railReady()) leave("top");
+      else if (S.mode === "perch") {
+        // The layout may have moved under him: check that his spot still works.
+        const same = survey().find((c) => c.perch === S.anchor?.perch);
+        if (same) S.anchor.spot = same.spot;
+        else if (S.anchor?.perch.id !== "ledge") leave("top");
+      }
+      soon(80);
+    }, 160);
+  }, { passive: true });
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      cancelAnimationFrame(raf);
+      raf = 0;
+      release();
+    } else {
+      lastActive = performance.now();
+      lastReal = performance.now();
+      wake();
+      soon(200);
+      if (performance.now() - hiddenAt > 15000 && !busy() && !B.hidden && live()) react("wave");
+    }
+  });
+  calmMotion.addEventListener("change", () => (live() ? decide() : still()));
+  wide.addEventListener("change", () => { if (live()) leave("top"); else still(); });
+
+  /* ==========================================================================
+     Drawing
+     ========================================================================== */
+  function setSprite(el, pose) {
+    const i = Math.max(0, POSES.indexOf(pose));
+    el.style.backgroundImage = `url("${SHEET}")`;
+    el.style.backgroundPosition = `${((i % COLS) / (COLS - 1)) * 100}% ${(Math.floor(i / COLS) / (ROWS - 1)) * 100}%`;
+  }
+  let drawnPose = "";
+  let drawnGaze = "";
+  function gazeNow() {
+    if (B.pose !== "rest" || B.lift || B.behind || !pointer.seen || !canHover.matches || (S.mode !== "rail" && S.mode !== "perch")) return "";
+    const at = onScreen();
+    const dx = pointer.x - at.x;
+    const dy = pointer.y - (at.y - 48);
+    return dy > 110 && Math.abs(dx) < 260 ? "look-down" : dx < -56 ? "look-left" : dx > 18 ? "look-right" : "";
+  }
+  function render() {
+    layer.classList.toggle("on-page", B.space === "page");
+    layer.classList.toggle("is-off", B.hidden);
+    if (B.hidden) {
+      dropStaleProps();
+      return;
+    }
+    const k = size();
+    const resting = (S.mode === "perch" || S.mode === "rail") && !B.ox;
+    const x = resting ? Math.round(B.x) : B.x;
+    const y = resting ? Math.round(B.y) : B.y;
+    actor.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${k})`;
+    if (B.pose !== drawnPose) {
+      // a change of pose always carries a little weight
+      if (drawnPose && !B.lift && !B.depth) jolt(0.0007);
+      setSprite(spriteEl, B.pose);
+      drawnPose = B.pose;
+      actor.dataset.pose = B.pose;
+    }
+    const gaze = gazeNow();
+    if (gaze !== drawnGaze) {
+      if (gaze) setSprite(gazeEl, gaze);
+      bodyEl.classList.toggle("is-gazing", Boolean(gaze));
+      drawnGaze = gaze;
+    }
+    const breath = B.lift > 0 || B.depth || B.spin ? 0 : 0.011 * Math.sin(clock / 760);
+    const sy = 1 - squash + breath;
+    const sx = (1 + squash * 0.8 - breath * 0.5) * B.flip;
+    const drop = (FOOT_GAP[B.pose] || 0) + B.depth - B.lift;
+    clipEl.classList.toggle("is-behind", B.behind);
+    // spin turns around his middle, rot leans from the feet
+    bodyEl.style.transform = `translate(${B.ox.toFixed(2)}px, ${drop.toFixed(2)}px) rotate(${B.rot.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})${B.spin ? ` translateY(-32px) rotate(${(B.spin * B.flip).toFixed(1)}deg) translateY(32px)` : ""}`;
+    bodyEl.style.opacity = String(B.alpha);
+    bodyEl.style.clipPath = B.wipe ? `inset(${(28 + B.wipe * 72).toFixed(1)}% -20px 0 -20px)` : "";
+    hit.style.transform = `translate(${B.ox.toFixed(1)}px, ${(-Math.max(-SIT, B.lift)).toFixed(1)}px)`;
+    const grounded = S.anchor && !B.behind && B.alpha > 0.5;
+    const near = clamp(1 - B.lift / 60, 0.25, 1);
+    shadowEl.style.opacity = grounded && B.lift > -4 ? (0.8 * near).toFixed(2) : "0";
+    shadowEl.style.transform = `translateX(${B.ox.toFixed(1)}px) scale(${near.toFixed(2)})`;
+    dropStaleProps();
   }
 
+  function tick(real) {
+    raf = -1; // busy: a script that starts another one mid-frame must not start a second loop
+    const dt = paused ? 0 : clamp(real - lastReal, 0, 50) * speed;
+    lastReal = real;
+    if (!live()) return still();
+    clock += dt;
+    watch();
+    if (dt) {
+      stamp += 1;
+      // On a card or an orb his position is simply the position of that surface.
+      if (S.anchor) {
+        const p = pointOf(S.anchor);
+        B.space = p.space;
+        B.x = p.x;
+        B.y = p.y;
+      }
+      advance();
+      settleSpring(dt);
+    }
+    render();
+    // Off stage there is nothing to animate, so nothing runs.
+    raf = S.mode !== "off" || overlay || performance.now() - lastScroll < 1200 ? requestAnimationFrame(tick) : 0;
+  }
+  function wake() {
+    if (raf || document.hidden) return;
+    lastReal = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  // Reduced motion: he is there, he just stands still.
+  function still() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    script = null;
+    straighten();
+    squash = 0;
+    B.pose = "rest";
+    B.flip = 1;
+    if (SNAPSHOT) B.hidden = true;
+    else if (railReady()) {
+      Object.assign(B, { space: "rail", x: railX(), y: orbY(S.want), hidden: false });
+    } else {
+      const perch = perchById("contact");
+      const el = perch.el();
+      if (!el) B.hidden = true;
+      else {
+        const p = pointOf({ el, spot: perch.spots[0], inset: perch.inset() });
+        Object.assign(B, { ...p, hidden: false, pose: "sit-dangle", lift: -SIT });
+      }
+    }
+    stamp += 1;
+    render();
+  }
+
+  /* ==========================================================================
+     Lab: every move, scene and reaction on a button (local only, see scripts/review-ui)
+     ========================================================================== */
+  function announceState() {
+    actor.dispatchEvent(new CustomEvent("companionstate", { bubbles: true, detail: window.__companionLab.getState() }));
+  }
   window.__companionLab = {
-    listMoves: () => actions.map((a) => ({ name: a.name, label: a.label, duration: a.duration })),
-    listScenes: () => STAGES.map((s) => ({ id: s.id, label: s.label, section: s.section })),
-    listReactions: () => [
-      { name: 'swat', label: 'Swat Cursor' },
-      { name: 'kick', label: 'Kung-Fu Kick' },
-      { name: 'dodge', label: 'Sidestep Dodge' },
-      { name: 'recoil', label: 'Surprised Hop' },
-      { name: 'backflip', label: '360° Backflip' },
-      { name: 'juggle', label: 'Orb Juggling' },
-      { name: 'moonwalk', label: 'Smooth Moonwalk' },
-      { name: 'confetti-pop', label: 'Party Popper' },
-      { name: 'wave', label: 'Happy Wave' },
-      { name: 'ouch', label: 'Tumble & Stars' },
-      { name: 'surprise', label: 'Startled Double-Take' },
-      { name: 'recover', label: 'Heroic Dust-Off' },
-      { name: 'sleep', label: 'Cozy Nap (Zzz)' },
-      { name: 'balloon-ride', label: 'Back-to-Top Balloon' },
-    ],
-    listPoses: () => [...poses],
-    getState: () => ({
-      action: actor.dataset.action || 'rest',
-      pose: drawn.pose,
-      stage: stageVisit?.id || '',
-      phase: stageVisit?.phase || (trip ? 'travel' : 'rail'),
-      videoTime: actor.dataset.videoTime || '',
-      current, wanted, speed, paused,
-    }),
-    setSpeed(mult) { speed = clamp(Number(mult) || 1, 0.2, 2.5); emitState(); },
-    setPaused(val) { paused = Boolean(val); lastReal = performance.now(); if (!paused) wake(); emitState(); },
-    setDebugOutlines: setOutlines,
+    listMoves: () => Object.entries(MOVES).map(([name, m]) => ({ name, label: m.label, dir: m.dir, enter: m.enter || "" })),
+    listScenes: () => PERCHES.map((p) => ({ id: p.id, label: p.label, section: p.at })),
+    listReactions: () => Object.entries(REACTIONS).map(([name, r]) => ({ name, label: r.label })),
+    listPoses: () => [...POSES],
+    getState: () => ({ action: actor.dataset.move || S.mode, mode: S.mode, pose: B.pose, stage: actor.dataset.stage || "", phase: S.mode, videoTime: actor.dataset.videoTime || "", current: S.orb, wanted: S.want, speed, paused, ...onScreen(), space: B.space, hidden: B.hidden, lift: B.lift, depth: B.depth, ox: B.ox }),
+    setSpeed(value) { speed = clamp(Number(value) || 1, 0.1, 2.5); },
+    setPaused(value) { paused = Boolean(value); wake(); },
+    survey: () => survey().map((c) => ({ id: c.perch.id, spot: c.spot })),
+    setDebugOutlines(on) {
+      document.querySelectorAll(".cp-outline").forEach((el) => el.classList.remove("cp-outline"));
+      if (on) PERCHES.forEach((p) => p.el()?.classList.add("cp-outline"));
+    },
     forcePose(name) {
-      forcedPose = name && cache[name] ? name : null;
-      if (forcedPose) {
-        cancelTrip('lab'); stageVisit = null; idleScene = null; clearProps(); clearFx();
-        paint(position(current), 0, 0, 1, 1, forcedPose);
-      } else settle();
-      emitState();
-    },
-    goHome() {
-      forcedPose = null;
-      if (stageVisit) leaveStage(0); else hurry(wanted);
-    },
-    snapHome(orbIdx = 0) {
-      forcedPose = null;
-      cancelTrip('lab');
-      stageVisit = null;
-      idleScene = null;
-      reaction = null;
-      clearProps();
-      clearFx();
-      current = wanted = Math.max(0, Math.min(links.length - 1, Number(orbIdx) || 0));
-      paint(position(current), 0, 0, 1, 1, 'rest');
-      actor.dataset.action = 'rest';
-      emitState();
-    },
-    playMove(name, catchup = false, targetOrb = null) {
-      forcedPose = null; stageVisit = null; idleScene = null; reaction = null;
-      clearProps(); clearFx();
-      const found = actions.find((a) => a.name === name) || actions[0];
-      const next = targetOrb !== null && Number.isFinite(Number(targetOrb)) ? Math.max(0, Math.min(links.length - 1, Number(targetOrb))) : (current + 2) % links.length;
-      wanted = next;
-      const act = { ...found, mode: catchup ? 'catchup' : 'normal', duration: catchup ? Math.round(found.duration * 0.5) : found.duration };
-      beginTrip(next, act, drawn.y, drawn.x);
-      wake();
-      emitState();
-    },
-    playReaction(name) {
-      forcedPose = null; clearFx(); clearProps();
-      if (name === 'sleep') {
-        cancelTrip('lab'); stageVisit = null;
-        idleScene = { name: 'sleep', start: simNow, duration: 10000, lastZzz: -2000 };
-        actor.dataset.action = 'sleep';
-        wake(); emitState(); return;
-      }
-      if (name === 'balloon-ride') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        window.dispatchEvent(new CustomEvent('portfolio:back-to-top'));
-        return;
-      }
-      cancelTrip('lab'); stageVisit = null;
-      const duration = name === 'juggle' ? 2800 : name === 'moonwalk' ? 1850 : name === 'confetti-pop' ? 1550 : name === 'ouch' ? 1100 : name === 'backflip' ? 920 : 900;
-      reaction = { name: (cache[name] || ['backflip', 'juggle', 'moonwalk', 'confetti-pop'].includes(name)) ? name : 'wave', start: simNow, duration, facing: 1 };
-      if (['ouch', 'backflip', 'wave', 'surprise', 'recover'].includes(name)) spawnSparkles(3, '#ffcd85');
-      if (name === 'moonwalk') spawnSparkles(2, '#7fe0b0');
-      if (name === 'confetti-pop') spawnConfettiBurst(16);
-      actor.dataset.action = name;
-      actor.dataset.reaction = name;
-      wake(); emitState();
-    },
-    playScene(id, { scroll = true } = {}) {
-      forcedPose = null;
-      const def = stageById(id);
-      if (!def) return false;
-      if (id === 'timeline-skate') document.querySelector('[data-exp-view="timeline"]')?.click();
-      const anchor = document.querySelector(def.section);
-      if (scroll && anchor) {
-        const top = anchor.getBoundingClientRect().top + window.scrollY - 196;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
-      }
-      if (['clipvault-blaster', 'clipvault-hype', 'showtracker-popcorn', 'showtracker-vibe', 'nestor-inspect'].includes(id)) {
-        const vid = anchor?.querySelector('video.shelf-loop');
-        if (vid) {
-          if (!vid.dataset.loaded && vid.dataset.src) {
-            vid.dataset.loaded = '1';
-            const s = document.createElement('source'); s.src = vid.dataset.src; s.type = 'video/mp4';
-            vid.append(s); vid.load();
-          }
-          vid.currentTime = 0;
-          vid.play?.().catch?.(() => {});
-          anchor.querySelector('.shelf-media')?.classList.add('playing');
+      run(S.mode === "off" ? "rail" : S.mode, (function* () {
+        straighten();
+        for (;;) {
+          B.pose = POSES.includes(name) ? name : "rest";
+          yield;
         }
+      })());
+    },
+    goHome() { if (railReady()) leave("top"); },
+    snapHome(index = 0) {
+      straighten();
+      S.orb = S.want = clamp(Number(index) || 0, 0, orbs.length - 1);
+      S.anchor = { orb: S.orb };
+      B.space = "rail";
+      B.hidden = false;
+      B.pose = "rest";
+      run("rail", inhabitRail());
+    },
+    playMove(name, enter = false, to = null) {
+      let target = Number(to);
+      if (to === null) {
+        // start from a sensible orb for the direction this move belongs to
+        const { dir, max = 999 } = MOVES[name];
+        const up = dir === "up" || (dir === "both" && S.orb > 2);
+        this.snapHome(up ? 4 : 1);
+        target = max < 200 ? S.orb + (up ? -1 : 1) : up ? 1 : 4;
       }
-      requestAnimationFrame(() => startStage(def, { manual: true }));
+      S.want = target;
+      if (enter) {
+        const fromTop = MOVES[name].enter !== "bottom";
+        const a = fromTop ? headerH() - 4 : innerHeight + 74;
+        run("move", alongRail(name, a, orbY(target), target, true), settleOnRail);
+      } else travel(target, name);
+    },
+    playReaction: (name) => react(name),
+    playScene(id, { scroll = true } = {}) {
+      const perch = perchById(id);
+      if (!perch) return false;
+      if (id === "timeline") $('[data-exp-view="timeline"]')?.click();
+      if (id === "roles") $('[data-exp-view="roles"]')?.click();
+      const el = perch.el();
+      if (!el) return false;
+      if (scroll) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - innerHeight * 0.42), behavior: "instant" });
+      S.visits[id] = 0;
+      leave("top");
+      clearTimeout(decideTimer);
+      setTimeout(() => {
+        const spot = survey().find((c) => c.perch === perch);
+        goTo({ el, spot: spot?.spot || perch.spots[0], inset: perch.inset ? perch.inset() : 1, perch });
+      }, 700);
       return true;
     },
     demoScrollCarry() {
-      this.playScene('showtracker-popcorn', { scroll: true });
-      setTimeout(() => window.scrollBy({ top: 320, behavior: 'smooth' }), 1800);
-      setTimeout(() => window.scrollBy({ top: 440, behavior: 'smooth' }), 3700);
+      this.playScene("showtracker");
+      setTimeout(() => window.scrollBy({ top: 320, behavior: "smooth" }), 3200);
+      setTimeout(() => window.scrollBy({ top: 440, behavior: "smooth" }), 5200);
     },
   };
 
-  Promise.all(Object.values(cache).map((img) => img.decode().catch(() => {}))).then(() => {
-    current = wanted = Math.max(0, links.findIndex((link) => link.classList.contains('active')));
-    actor.classList.add('ready');
-    actor.dataset.action = 'rest';
-    hit.disabled = !desktop.matches || innerHeight < 461;
-    paint(position(current));
-
-    if (!desktop.matches || motion.matches || snapshotMode) {
-      if (desktop.matches && (motion.matches || snapshotMode)) {
-        actor.classList.add('ready');
-        paint(position(current), 0, 0, 1, 1, 'rest');
-      }
-      return;
-    }
-
-    wake();
-    if (!labParam && !reviewAction && scrollY < 160 && !heroGreeted) {
-      heroGreeted = true;
-      setTimeout(() => {
-        if (scrollY < 160 && !drag && !trip && !stageVisit) startStage(stageById('hero-welcome'));
-        else scheduleIdle(600);
-      }, 950);
-    } else {
-      scheduleIdle(1200);
-    }
+  /* ---------- hello ---------- */
+  let ready = false;
+  const sheet = new Image();
+  sheet.src = SHEET;
+  const pageReady = document.readyState === "complete" ? Promise.resolve() : new Promise((resolve) => addEventListener("load", resolve, { once: true }));
+  Promise.all([sheet.decode().catch(() => {}), pageReady]).then(() => {
+    S.want = S.orb = Math.max(0, orbs.findIndex((a) => a.classList.contains("active")));
+    layer.classList.add("is-ready");
+    hit.disabled = false;
+    hit.title = canHover.matches ? "Click him, or pick him up and drop him somewhere" : "";
+    if (!live()) return still();
+    // Let the page arrive first.
+    setTimeout(() => {
+      ready = true;
+      S.since = performance.now();
+      decide();
+    }, LAB ? 100 : 1100);
   });
 })();
