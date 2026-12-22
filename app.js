@@ -886,13 +886,13 @@
         await send(run, from, "svc", label);
         if (run !== running) return;
         mark("svc", "pulse");
-        say(`${label} queued, then pushed over the venue’s WebSocket`);
+        say(`${label} is queued, then pushed over the venue’s WebSocket`);
         await wait(260);
         await Promise.all([send(run, "svc", "kds", label), send(run, "svc", "mgmt", label)]);
         if (run !== running) return;
         mark("kds", "pass");
         mark("mgmt", "pass");
-        say(`${label} is on the kitchen display, in under a second`);
+        say(`${label} is on the kitchen screen in under a second`);
         step("ticket", { number });
         await wait(2800);
       },
@@ -907,31 +907,31 @@
         await send(run, "api", "run", "batch");
         if (run !== running) return;
         mark("run", "pulse");
-        say("Batch running, results streaming in");
+        say("The batch is running and results come in");
         for (const ok of [true, true, true, false]) {
           await send(run, "run", "res", ok ? "✓" : "✕", { ms: 330, kind: ok ? "pass" : "fail" });
           if (run !== running) return;
           mark("res", ok ? "pass" : "fail");
           if (!ok) step("fail");
         }
-        say("One assertion failed, so a ticket opens itself");
+        say("One test failed, so a ticket opens");
         await wait(420);
         await send(run, "res", "tkt", "trace", { kind: "fail" });
         if (run !== running) return;
         mark("tkt", "pulse");
-        say("Ticket created, with the run trace attached");
+        say("The ticket has the trace of that run attached");
         step("ticket");
         await wait(2600);
       },
       async figma(run, step) {
         mark("fig", "pulse");
-        say("Reading nested frames from the Figma file");
+        say("Reading the nested frames from the Figma file");
         step("start");
         await wait(480);
         await send(run, "fig", "map", "frames");
         if (run !== running) return;
         mark("map", "pulse");
-        say("The generation stage maps structure to components");
+        say("Turning them into components");
         await wait(420);
         for (const name of ["<Page/>", "<Grid/>", "<Card/>"]) {
           await send(run, "map", "tree", name, { ms: 400 });
@@ -939,13 +939,13 @@
           step("component", { name });
         }
         mark("tree", "pass");
-        say("A React / Next.js component tree, ready for an engineer to finish");
+        say("React and Next.js components, ready for a developer to finish");
         step("done");
         await wait(2600);
       },
       async serving(run, step) {
         mark("team", "pulse");
-        say("A coding agent sends an OpenAI-compatible request");
+        say("A coding agent sends a request in the OpenAI format");
         step("start");
         await wait(480);
         await send(run, "team", "rt", "POST");
@@ -959,7 +959,7 @@
         await send(run, "gw", target, "POST", { ms: 360 });
         if (run !== running) return;
         mark(target, "pass");
-        say(`${target === "m1" ? "vLLM on GPU node A" : "llama.cpp on GPU node B"} streams tokens back`);
+        say(`${target === "m1" ? "vLLM on GPU node A" : "llama.cpp on GPU node B"} sends the answer back`);
         step("tokens");
         const hops = [["gw", target], ["rt", "gw"], ["team", "rt"]];
         const stream = async () => { for (const [a, b] of hops) await send(run, a, b, "", { ms: 300, kind: "pass", back: true }); };

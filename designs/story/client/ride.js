@@ -588,7 +588,7 @@
     const minute = Math.round(t ? mix(span(i)[1], span(next)[0], way(i, t)) : mix(...span(i), at.stay));
     const hour = `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
     if (hour !== clocked) { clocked = hour; clocks.forEach((el) => { el.textContent = hour; }); }
-    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "Not stopping before 2019" : `Next stop: ${name(next)}`);
+    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "First stop: 2019" : `Next stop: ${name(next)}`);
     stale = intro < 1;
   }
   let light = null;

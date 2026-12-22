@@ -109,6 +109,11 @@
   margin-top: 24px;
 }
 
+/* a word on a large screen, a round button on a phone */
+.repo > .icon:first-child {
+  display: none;
+}
+
 .stats {
   display: grid;
   grid-auto-flow: column;
@@ -3137,6 +3142,43 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
     translate: 0 0;
   }
 
+  /* a product's three links share one line */
+  .riding .stop-product .actions {
+    flex-wrap: nowrap;
+    gap: 9px;
+  }
+
+  .riding .stop-product .actions .btn-sm {
+    padding-inline: 14px;
+  }
+
+  .riding .stop-product .actions .dim {
+    display: none;
+  }
+
+  .riding .stop-product .repo {
+    flex: none;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--line-2);
+    border-radius: 50%;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .riding .stop-product .repo > .icon:first-child {
+    display: block;
+    width: 17px;
+    height: 17px;
+  }
+
+  .riding .stop-product .repo .icon-arrow,
+  .riding .stop-product .repo::after {
+    display: none;
+  }
+
   /* the two profiles shrink to their icons, so everything stays on one line */
   .riding #contact .actions {
     flex-wrap: nowrap;
@@ -3579,6 +3621,15 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 @media (max-width: 388px) {
+  .riding .stop-product .actions {
+    gap: 7px;
+  }
+
+  .riding .stop-product .actions .btn-sm {
+    padding-inline: 11px;
+    font-size: 12.5px;
+  }
+
   .riding #contact .actions {
     gap: 6px;
   }
@@ -3598,6 +3649,14 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 
 /* the narrowest */
 @media (max-width: 350px) {
+  .riding .stop-product .actions .btn-sm {
+    padding-inline: 9px;
+  }
+
+  .riding .stop-product .actions .icon-arrow {
+    display: none;
+  }
+
   .story-header .brand-last,
   .ex-bar span {
     display: none;

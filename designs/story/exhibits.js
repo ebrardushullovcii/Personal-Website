@@ -19,8 +19,8 @@ const lane = (kind, title, time, sql, text) => `<div class="seek is-${kind}" dat
 export const lookup = () =>
   frame(
     "lookup", "Parts lookup", "real time, sample data",
-    `<div class="seeks">${lane("before", "Before", "15.0 s", "SELECT * FROM Parts", "Load the whole catalog, then filter it on the desktop.")}${lane("after", "After", "2.0 s", "WHERE Name LIKE @term", "Ask an index, fetch one page, keep the rest cached.")}</div>${run("Search again")}`,
-    "One search at a repair-shop counter. Both clocks run in real time.",
+    `<div class="seeks">${lane("before", "Before", "15.0 s", "SELECT * FROM Parts", "Load the whole catalog, then filter it on the desktop.")}${lane("after", "After", "2.0 s", "WHERE Name LIKE @term", "Search the index, fetch one page and keep the rest cached.")}</div>${run("Search again")}`,
+    "The same parts search at a repair-shop counter. Both clocks run in real time.",
   );
 
 /* polling next to pushing */
@@ -36,7 +36,7 @@ export const orders = () =>
         <div class="o-wire" data-wire="out"><i></i><em data-wire-note>open socket</em></div>
         <div class="o-node o-kitchen"><strong>Kitchen screen</strong><ol data-tickets>${ticket(411, ["1 flatbread", "2 lemonade"])}${ticket(412, ["2 skewers", "1 lemonade"])}</ol></div>
       </div>${run("Send an order", "data-run")}`,
-    "Before, every screen kept asking for news. Now the order is pushed the moment it’s placed.",
+    "Before, every screen kept checking for new orders. Now each order is pushed the moment it’s placed.",
   );
 
 /* a batch of checks, and what happens to the ones that fail */
@@ -46,7 +46,7 @@ export const tests = () =>
     "tests", "Regression batch", "sample data",
     `<div class="t-grid"><ul class="t-names" aria-hidden="true">${suites.map((name) => `<li>${name}</li>`).join("")}</ul><canvas data-matrix width="420" height="186" aria-hidden="true"></canvas></div>
       <div class="t-foot"><p class="t-count"><span><b data-passed>298</b>passed</span><span><b data-failed class="bad">2</b>failed</span></p><ul class="t-tickets" data-found><li><b>Ticket opened</b>Payments: refund rounding</li><li><b>Ticket opened</b>Menus: hidden item still orderable</li></ul></div>${run("Run the batch")}`,
-    "Results stream in while the batch runs. Failures file their own tickets.",
+    "Results come in while the batch runs. Each failed test opens a ticket.",
   );
 
 /* a frame, its structure, and the code that comes out */
@@ -92,7 +92,6 @@ export const job = () =>
       <ul class="j-offers" data-offers>${[["Marc", "0.8 km away", "CHF 90"], ["Sofia", "1.4 km away", "CHF 75"], ["Luan", "2.1 km away", "CHF 110"]].map(offer).join("")}</ul>
       <ol class="j-steps" data-steps><li class="on">Posted</li><li class="on">Offers</li><li class="on">Booked</li><li class="on">Done</li><li class="on">Paid</li></ol>
       <p class="j-note" data-note aria-live="polite">Sofia has been paid.</p>${run("Post another job")}`,
-    "People post a job, workers nearby send a price, and Nordri holds the payment until it’s done.",
   );
 
 /* my own products, on a trackside screen */

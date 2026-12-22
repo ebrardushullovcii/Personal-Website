@@ -27,8 +27,8 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   .still{position:absolute;left:0;bottom:-14px;width:1300px;height:auto;-webkit-mask-image:linear-gradient(transparent,#000 46%)}
   .copy{position:absolute;left:72px;top:58px;width:1010px}
   .eyebrow{font-family:"JetBrains Mono";font-size:18px;letter-spacing:.1em;text-transform:uppercase;color:#d0cbc2}
-  h1{margin:20px 0 0;font-family:"Inter Tight";font-size:80px;line-height:1;letter-spacing:-.03em;font-weight:700}
-  h1 em{font-family:"Instrument Serif";font-weight:400;font-size:1.07em;letter-spacing:0;color:#ffcd85}
+  h1{margin:20px 0 0;font-family:"Inter Tight";font-size:80px;line-height:1;letter-spacing:-.03em;font-weight:700;text-wrap:balance}
+  h1 em{font-family:"Instrument Serif";font-weight:400;font-size:1.07em;letter-spacing:0;color:#ffcd85;white-space:nowrap}
   .name{margin-top:26px;font-family:"Inter Tight";font-size:30px;font-weight:700;letter-spacing:-.02em}
   .name span{font-weight:500;color:#d0cbc2}
   .meta{margin-top:7px;font-family:"JetBrains Mono";font-size:17px;color:#b9b3a9}

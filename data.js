@@ -7,8 +7,9 @@ export const profile = {
   "lastName": "Dushullovci",
   "name": "Ebrar Dushullovci",
   "role": "Senior Full-Stack Software Engineer",
-  "tagline": "I build the software that runs real *operations*.",
-  "pitch": "**7+ years** shipping web, mobile, and desktop software in **TypeScript, React/Next.js, Node.js, and C#/.NET**. At AutomatedPros I **lead teams of 3–5** on Orderific (serving **thousands of restaurants**) and internal QA and frontend tools, while supporting self-hosted LLM serving. Also part-time Technical Lead at Nordri.",
+  "tagline": "I build software people use *at work*.",
+  "description": "I’m Ebrar Dushullovci, a senior full-stack engineer in Prishtina, Kosovo. I’ve worked on .NET software, restaurant kitchen screens, testing platforms, self-hosted models and a Swiss services marketplace.",
+  "pitch": "I’ve been building web, mobile and desktop software for **more than seven years**, mostly in **TypeScript, React/Next.js, Node.js and C#/.NET**. At AutomatedPros I **lead teams of 3–5** on Orderific, which serves **thousands of restaurants**, and on our internal QA and frontend tools, and I help run our self-hosted models. Since August 2026 I’ve also been part-time technical lead at Nordri.",
   "email": "ebrar.dushullovci@gmail.com",
   "github": "https://github.com/ebrardushullovcii",
   "linkedin": "https://www.linkedin.com/in/ebrar-dushullovci/",
@@ -144,27 +145,27 @@ export const workProjects = [
     "name": "Orderific",
     "url": "https://orderific.com",
     "mark": "/assets/projects/orderific-mark.webp",
-    "tag": "Real-time operations",
+    "tag": "Live in restaurants",
     "title": "Restaurant ordering and kitchen platform",
-    "summary": "Ordering and kitchen-display work on Orderific, AutomatedPros’ restaurant platform, which serves thousands of restaurants. I lead engineers across architecture, code review and delivery, and work directly with the people using the software.",
+    "summary": "I lead the engineers who work on ordering and kitchen screens for Orderific, AutomatedPros’ platform for thousands of restaurants. I help design the system, review code and work directly with the people who use it.",
     "points": [
       {
-        "result": "Kitchen tickets in under a second.",
-        "how": "Replaced polling with per-venue WebSockets and queued order writes so kitchen tickets arrive in under a second, and rebuilt tablet screens in React and shadcn/ui for staff."
+        "result": "Orders reach the kitchen in under a second.",
+        "how": "We replaced polling with one WebSocket per venue and queued the order writes."
       },
       {
-        "result": "Reusable adapters for delivery and payment integrations.",
-        "how": "Replaced one-off partner wiring with a shared internal order contract and reusable partner adapters."
+        "result": "One order format for delivery and payment partners.",
+        "how": "Each partner used to be wired in separately. Now they share one format, with adapters we can reuse."
       },
       {
-        "result": "Field visits in Dubai drove the kitchen UI redesign.",
-        "how": "Across my customer-experience and engineering roles, I visited prospective restaurants in Dubai. Watching chefs use the screens exposed touch controls that were too small and information they did not need."
+        "result": "What I saw in Dubai.",
+        "how": "I visited prospective restaurants there and watched chefs use our kitchen screens. The buttons were too small, and the screens showed information they didn’t need. We rebuilt them in React and shadcn/ui."
       }
     ],
     "outcomes": [
       {
         "value": "<1s",
-        "label": "placement to kitchen"
+        "label": "from order to kitchen"
       },
       {
         "value": "83% → 98%",
@@ -172,7 +173,7 @@ export const workProjects = [
       },
       {
         "value": "~40%",
-        "label": "less new-integration effort"
+        "label": "less work per new integration"
       }
     ],
     "stack": "React · Next.js · TypeScript · Node.js · shadcn/ui · WebSockets · SQL",
@@ -187,7 +188,7 @@ export const workProjects = [
           "w": 124,
           "label": "Customer app",
           "sub": "web · kiosk",
-          "note": "Web menus and in-store kiosks submit structured order payloads directly to the order service."
+          "note": "Web menus and kiosks send orders straight to the order service."
         },
         {
           "id": "pos",
@@ -196,7 +197,7 @@ export const workProjects = [
           "w": 124,
           "label": "POS / service",
           "sub": "staff screens",
-          "note": "Counter and floor staff enter table and pickup tickets on rebuilt React + shadcn/ui tablets."
+          "note": "Staff enter table and pickup orders on the rebuilt tablet screens."
         },
         {
           "id": "svc",
@@ -206,7 +207,7 @@ export const workProjects = [
           "label": "Order service",
           "sub": "queued · WS",
           "core": true,
-          "note": "Shared internal order contract with queued writes and per-venue WebSocket fan-out."
+          "note": "All orders share one format. Writes are queued, and every venue has its own WebSocket."
         },
         {
           "id": "kds",
@@ -215,7 +216,7 @@ export const workProjects = [
           "w": 124,
           "label": "Kitchen display",
           "sub": "<1s tickets",
-          "note": "High-contrast tablet tickets sized for busy kitchens after observing chefs in Dubai."
+          "note": "High-contrast tickets, sized for a busy kitchen after I watched chefs use them in Dubai."
         },
         {
           "id": "mgmt",
@@ -224,7 +225,7 @@ export const workProjects = [
           "w": 124,
           "label": "Management",
           "sub": "dashboards",
-          "note": "Live sales, venue telemetry, and partner delivery status synced from the same event stream."
+          "note": "Sales, venue status and partner deliveries, all from the same stream of events."
         }
       ],
       "edges": [
@@ -252,11 +253,11 @@ export const workProjects = [
     "index": "02",
     "tag": "Internal platform",
     "title": "TestingMill",
-    "summary": "I proposed and led TestingMill, our internal end-to-end testing platform used by ~20 developers and 5–10 QA staff. I built the core backend and contributed across the Next.js frontend.",
+    "summary": "I proposed and led TestingMill, our internal end-to-end testing platform. About 20 developers and 5 to 10 QA staff use it. I built the core backend and worked on the Next.js frontend.",
     "points": [
       {
         "result": "Regression runs went from days to hours.",
-        "how": "API-based test templates and datasets support individual and batch runs, streamed results, run history and automatic failure tickets."
+        "how": "QA sets up test templates and datasets. Developers run them one at a time or in batches, see results as they come in and can look back at past runs. Each failed test opens a ticket."
       }
     ],
     "outcomes": [
@@ -285,7 +286,7 @@ export const workProjects = [
           "w": 116,
           "label": "Test templates",
           "sub": "defined by QA",
-          "note": "QA authors reusable API test flows and datasets without touching harness boilerplate."
+          "note": "QA defines reusable API tests and datasets here, without writing the setup code."
         },
         {
           "id": "api",
@@ -295,7 +296,7 @@ export const workProjects = [
           "label": "API test cases",
           "sub": "executable",
           "core": true,
-          "note": "Typed test definitions compiled with environment datasets for repeatable runs."
+          "note": "A template plus a dataset makes a test that can be repeated."
         },
         {
           "id": "run",
@@ -304,7 +305,7 @@ export const workProjects = [
           "w": 116,
           "label": "Batch runs",
           "sub": "on demand",
-          "note": "Parallel single or full-suite batches kicked off by developers and QA before releases."
+          "note": "Developers and QA run one test or a whole suite before a release."
         },
         {
           "id": "res",
@@ -313,7 +314,7 @@ export const workProjects = [
           "w": 116,
           "label": "Results",
           "sub": "streamed live",
-          "note": "Step-by-step pass/fail telemetry streamed live with persistent run history."
+          "note": "Every step shows as passed or failed while the run is going, and past runs are kept."
         },
         {
           "id": "tkt",
@@ -322,7 +323,7 @@ export const workProjects = [
           "w": 112,
           "label": "Ticket",
           "sub": "auto-created",
-          "note": "Failing assertions automatically open reproducible failure tickets with run traces."
+          "note": "A failed test opens a ticket with the trace of that run."
         }
       ],
       "edges": [
@@ -348,21 +349,15 @@ export const workProjects = [
   {
     "id": "figma-to-next",
     "index": "03",
-    "tag": "Internal developer tooling",
+    "tag": "Internal tool",
     "title": "Figma-to-React / Next.js generation",
-    "summary": "With a small team, I built the frontend-generation stage of a Laravel-orchestrated pipeline that turns Figma designs into React and Next.js interfaces.",
+    "summary": "With a small team, I built the part of our pipeline that turns nested Figma frames into React and Next.js component trees. Laravel coordinates the steps around it.",
     "points": [
       {
-        "result": "Roughly halved delivery time on design-heavy pages.",
-        "how": "Generates React and Next.js component trees from nested Figma structures within the wider generation system."
+        "result": "Design-heavy pages now take about half as long to deliver."
       }
     ],
-    "outcomes": [
-      {
-        "value": "~Half",
-        "label": "delivery time on design-heavy pages"
-      }
-    ],
+    "outcomes": [],
     "stack": "React · Next.js · TypeScript · Figma · Laravel",
     "diagram": {
       "sim": "figma",
@@ -375,7 +370,7 @@ export const workProjects = [
           "w": 124,
           "label": "Figma file",
           "sub": "nested structure",
-          "note": "Reads nested layout frames, tokens, and hierarchy directly from source Figma trees."
+          "note": "Nested frames, design tokens and layers are read straight from the Figma file."
         },
         {
           "id": "map",
@@ -385,7 +380,7 @@ export const workProjects = [
           "label": "Generation",
           "sub": "Laravel pipeline",
           "core": true,
-          "note": "Frontend-generation stage inside the Laravel orchestration pipeline."
+          "note": "The part I built with a small team. It runs inside a larger Laravel pipeline."
         },
         {
           "id": "tree",
@@ -394,7 +389,7 @@ export const workProjects = [
           "w": 132,
           "label": "Component tree",
           "sub": "React / Next.js",
-          "note": "Outputs composable React and Next.js component trees ready for engineering polish."
+          "note": "React and Next.js components come out, ready for a developer to finish."
         }
       ],
       "edges": [
@@ -412,9 +407,9 @@ export const workProjects = [
   {
     "id": "ai-infrastructure",
     "index": "04",
-    "tag": "Additional engineering work",
+    "tag": "Infrastructure",
     "title": "Self-hosted model serving",
-    "summary": "Diagnosed timeouts and API failures on the team’s self-hosted vLLM and llama.cpp model servers (OpenAI-compatible LiteLLM routing to GPU servers behind NGINX, with hosted-API fallback). Evaluated GPU capacity, worked with DevOps on configuration fixes, and wrote agent and tool-calling guidelines.",
+    "summary": "We run vLLM and llama.cpp on GPU servers behind NGINX. LiteLLM routes requests to them through an OpenAI-compatible API, with a hosted API to fall back on. I tracked down timeouts and API failures, assessed GPU capacity, worked with DevOps on configuration fixes and wrote guidelines for agents and tool calls.",
     "points": [],
     "outcomes": [],
     "stack": "vLLM · LiteLLM · llama.cpp · Docker · NGINX · Linux",
@@ -429,7 +424,7 @@ export const workProjects = [
           "w": 104,
           "label": "Engineers",
           "sub": "IDEs · agents",
-          "note": "Developers and coding agents sending OpenAI-compatible requests."
+          "note": "Developers and coding agents send requests in the OpenAI format."
         },
         {
           "id": "rt",
@@ -439,7 +434,7 @@ export const workProjects = [
           "label": "LiteLLM",
           "sub": "routing",
           "core": true,
-          "note": "OpenAI-compatible model routing with hosted-API fallback when local GPUs saturate."
+          "note": "Picks a model server, and falls back to a hosted API when our GPUs are full."
         },
         {
           "id": "gw",
@@ -448,7 +443,7 @@ export const workProjects = [
           "w": 114,
           "label": "NGINX gateway",
           "sub": "auth · TLS",
-          "note": "Reverse proxy in front of GPU servers: TLS, auth, and tuned stream timeouts."
+          "note": "Sits in front of the GPU servers and handles TLS, auth and stream timeouts."
         },
         {
           "id": "m1",
@@ -457,7 +452,7 @@ export const workProjects = [
           "w": 106,
           "label": "vLLM",
           "sub": "GPU node A",
-          "note": "Self-hosted inference node tuned for team concurrency."
+          "note": "One of our own model servers, set up for a whole team using it at once."
         },
         {
           "id": "m2",
@@ -466,7 +461,7 @@ export const workProjects = [
           "w": 106,
           "label": "llama.cpp",
           "sub": "GPU node B",
-          "note": "Secondary model server backed by capacity and tool-calling benchmarks."
+          "note": "The second model server, tested for capacity and tool calls."
         }
       ],
       "edges": [
@@ -517,7 +512,7 @@ export const personalProjects = [
       "poster": "/assets/projects/clipvault-film.jpg",
       "seconds": 38
     },
-    "summary": "A Windows game-clipping app I built for my own use. A replay buffer saves a clip on a hotkey, with separate game and microphone audio tracks, ready to trim and export.",
+    "summary": "A Windows app I built for myself to save game clips. Press a hotkey and it saves what just happened, with game and microphone audio on separate tracks, ready to trim and export.",
     "points": [
       "C++/libobs capture with NVENC hardware encoding and x264 software fallback; an Electron/React editor for trimming and FFmpeg export.",
       "Installer and portable releases on GitHub. Friends and I have used it daily for months."
@@ -546,10 +541,10 @@ export const personalProjects = [
       "poster": "/assets/projects/showtracker-film.jpg",
       "seconds": 40
     },
-    "summary": "A TV, anime, and movie tracker for web and mobile. Tracks progress and upcoming episodes across four media providers with shared watchlists and imports—used daily with friends.",
+    "summary": "A TV, anime and movie tracker for web and mobile. It follows your progress and upcoming episodes across four media providers, with imports and shared watchlists. My friends and I use it every day.",
     "points": [
       "Live on the web with Expo/React Native, TypeScript, and Convex; iOS and Android are built as mobile targets (not app-store releases).",
-      "Reconciles episode identities across providers. Compact indexed projections cut data read by about 84% in a 203-title release-sync replay test."
+      "It recognizes the same episode across providers. Smaller indexed records cut the data it reads by about 84% in a 203-title replay test."
     ],
     "stack": "Expo · React Native · TypeScript · Convex · NativeWind"
   },
@@ -577,7 +572,7 @@ export const personalProjects = [
       "poster": "/assets/projects/nestor-film.jpg",
       "seconds": 38
     },
-    "summary": "A local-first desktop workspace for finding, scoring, and tracking job applications—currently in active development.",
+    "summary": "A desktop app for finding, scoring and tracking job applications. Still in development.",
     "points": [
       "Electron and React desktop app over local SQLite storage with typed IPC boundaries.",
       "Resumable Playwright browser workflows built inside a TypeScript monorepo."
@@ -588,15 +583,15 @@ export const personalProjects = [
 
 // One line under each section heading, so the page reads as a single story.
 export const sectionIntros = {
-  "work": "The day job. At AutomatedPros I lead teams of 3–5 engineers across a restaurant platform, an internal QA platform, and the tooling around them.",
-  "products": "After hours. Two are out and in daily use, and one is still in development.",
-  "experience": "Support first, then .NET, then running customer experience, and back to engineering by choice."
+  "work": "At AutomatedPros I lead teams of 3–5 engineers on a restaurant platform, an internal testing platform and the tools around them.",
+  "products": "Two are out and in daily use. One is still in development.",
+  "experience": "I started in sales and support, became a .NET developer in 2019, ran customer experience at Orderific and chose to go back to engineering."
 };
 
 // The short version of the career, told in About. Every step also exists in `experience` or `milestones`.
 export const path = [
-  { "year": "2016", "label": "Call centre and sales", "note": "Learned to listen for the real problem." },
-  { "year": "2017", "label": "Technical support", "note": "Customer problem-solving, then projects and digital marketing." },
+  { "year": "2016", "label": "Call centre and sales", "note": "My first job, at Tregi Kosovo." },
+  { "year": "2017", "label": "Technical support", "note": "Support at Bit by Bit, then projects and digital marketing at Beautyque." },
   { "year": "2019", "label": ".NET developer", "note": "An ERP migration, then desktop software for around 1,000 businesses." },
   { "year": "2021", "label": "Chief Experience Officer", "note": "Led customer experience and QA for Orderific." },
   { "year": "2023", "label": "Back to engineering", "note": "Senior full-stack, leading teams of 3–5." },
@@ -659,7 +654,7 @@ export const smallProjects = [
   {
     "name": "global-agent-skills",
     "url": "https://github.com/ebrardushullovcii/global-agent-skills",
-    "summary": "Reusable review, prototyping, and handoff workflows for AI coding agents, with install and sync scripts."
+    "summary": "Skills I reuse with AI coding agents for reviews, prototypes and handoffs, with scripts to install and sync them."
   },
   {
     "name": "Arcane Survivors",
@@ -774,14 +769,14 @@ export const milestones = [
     "date": "2016-05",
     "label": "First job: call centre and sales",
     "short": "Call centre and sales",
-    "detail": "Tregi Kosovo. Learned to listen for the real problem.",
+    "detail": "At Tregi Kosovo.",
     "kind": "earlier"
   },
   {
     "date": "2017-06",
     "label": "Technical support, Bit by Bit",
     "short": "Technical support",
-    "detail": "Technical support and customer problem-solving.",
+    "detail": "Helped customers with technical problems.",
     "kind": "earlier"
   },
   {
@@ -860,27 +855,27 @@ export const milestones = [
   }
 ];
 
-export const earlierRoles = "Before engineering: project management and digital marketing at Beautyque (2017–2018) and technical support at Bit by Bit (2017). Those years are why I care about the people who operate the software.";
+export const earlierRoles = "Before engineering I worked in project management and digital marketing at Beautyque (2017–2018) and in technical support at Bit by Bit (2017).";
 
 export const workflow = [
   {
-    "title": "Watch the real workflow",
-    "body": "Start with the people operating the software, the actual code, and where real friction shows up."
+    "title": "Watch people use it",
+    "body": "I look at how people use the software today and read the code before I change anything."
   },
   {
-    "title": "Build fast, own the calls",
-    "body": "Use coding agents to speed up implementation and review while keeping product and architecture decisions hands-on."
+    "title": "Build it",
+    "body": "Coding agents help me write and review code. Product and architecture decisions stay with me."
   },
   {
-    "title": "Verify in the running app",
-    "body": "Check the shipped behavior end to end, document the tradeoffs, and leave clean context for the next change."
+    "title": "Try it in the running app",
+    "body": "I go through the finished feature from start to end and write down the tradeoffs for whoever works on it next."
   }
 ];
 
 export const about = {
-  "quote": "I understand the *workflow* before I abstract the software.",
-  "lead": "I started in technical support and project work, moved into .NET development in 2019, then led customer experience and QA. I came back to hands-on engineering because building is where I do my best work.",
-  "body": "That path made me comfortable with users, edge cases, and problems that cross team boundaries. I am most useful when the brief is incomplete, the workflow has real constraints, and the product needs someone who can move between the interface and the implementation.",
+  "quote": "I like to see how people *work* before I build for them.",
+  "lead": "I started in sales and technical support, became a .NET developer in 2019, then led customer experience and QA. In 2023 I went back to engineering, because building is what I do best.",
+  "body": "So I’m used to talking with users, and to problems that don’t belong to one team. I’m most useful when the brief still has gaps, and when one person needs to handle both the interface and the code behind it.",
   "facts": [
     {
       "label": "Languages",
@@ -902,8 +897,8 @@ export const about = {
 };
 
 export const contact = {
-  "heading": "Tell me what you’re building.",
-  "body": "Open to senior full-stack and product engineering roles, working remotely from Prishtina. A few lines about the product, the team and what you need is the best way to start.",
+  "heading": "I’m looking for my next *role*.",
+  "body": "Open to senior full-stack and product engineering roles, working remotely from Prishtina. Tell me about the product, the team and what you need.",
   "fit": [
     "Full-stack product engineering",
     "Internal tools and QA automation",

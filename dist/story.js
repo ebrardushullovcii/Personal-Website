@@ -520,11 +520,11 @@ const Exhibits = (() => {
     // The old way: the kitchen asks, mostly for nothing.
     async function poll() {
       if (mode !== "poll") return;
-      note.textContent = "anything new?";
+      note.textContent = "any orders?";
       await bead(wires.out, true, 460, "ask");
       if (mode !== "poll") return;
       const news = waiting;
-      note.textContent = news ? "yes" : "nothing yet";
+      note.textContent = news ? "yes" : "not yet";
       await bead(wires.out, false, 460, news ? "" : "ask");
       for (let i = 0; i < news && mode === "poll"; i += 1) { waiting -= 1; land(); }
       fill();
@@ -1357,7 +1357,7 @@ const Exhibits = (() => {
     const minute = Math.round(t ? mix(span(i)[1], span(next)[0], way(i, t)) : mix(...span(i), at.stay));
     const hour = `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
     if (hour !== clocked) { clocked = hour; clocks.forEach((el) => { el.textContent = hour; }); }
-    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "Not stopping before 2019" : `Next stop: ${name(next)}`);
+    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "First stop: 2019" : `Next stop: ${name(next)}`);
     stale = intro < 1;
   }
   let light = null;

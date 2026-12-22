@@ -110,7 +110,7 @@ function work() {
   return `
     <section id="work" class="section section-work" aria-labelledby="work-title">
       <div class="wrap">
-        ${sectionHead("01", "Selected work", "Production systems", "and internal tools.", sectionIntros.work)}
+        ${sectionHead("01", "Selected work", "What I build", "at work.", sectionIntros.work)}
       </div>
       ${workProjects
         .map(
@@ -153,7 +153,7 @@ function products() {
   return `
     <section id="products" class="section section-products" aria-labelledby="products-title">
       <div class="wrap">
-        ${sectionHead("02", "Personal products", "Built, shipped,", "and used daily.", sectionIntros.products)}
+        ${sectionHead("02", "Personal products", "What I build", "after hours.", sectionIntros.products)}
         <div class="shelf">
           ${personalProjects
             .map(
@@ -215,7 +215,7 @@ function experienceSection() {
     <section id="experience" class="section section-experience" aria-labelledby="experience-title">
       <div class="wrap">
         <div class="exp-header">
-          ${sectionHead("03", "Experience", "Seven years across", "engineering, QA, and CX.", sectionIntros.experience)}
+          ${sectionHead("03", "Experience", "Where I’ve", "worked.", sectionIntros.experience)}
           <div class="exp-switcher reveal" role="tablist" aria-label="Experience view">
             <span class="exp-pill" aria-hidden="true"></span>
             <button class="exp-tab active" type="button" role="tab" id="tab-timeline" aria-controls="panel-timeline" aria-selected="true" data-exp-view="timeline">Timeline</button>
@@ -247,12 +247,12 @@ function experienceSection() {
       </div>
       <div class="wrap work-method" aria-labelledby="loop-title">
         <p class="kicker reveal">How I work</p>
-        <h3 id="loop-title" class="display-3 reveal-words">${words("From understanding the problem to checking the result.")}</h3>
+        <h3 id="loop-title" class="display-3 reveal-words">${words("Three things I do on every project.")}</h3>
         <ol class="method-steps">${workflow.map((step, i) => `<li class="reveal" style="--i:${i * 2}"><span class="method-num mono">0${i + 1}</span><h4>${escapeHtml(step.title)}</h4><p>${escapeHtml(step.body)}</p></li>`).join("")}</ol>
       </div>
       <div class="wrap skills-block" aria-labelledby="skills-title">
         <p class="kicker reveal">Skills</p>
-        <h3 id="skills-title" class="display-3 reveal-words">${words("The tools I ship with.")}</h3>
+        <h3 id="skills-title" class="display-3 reveal-words">${words("What I work with.")}</h3>
         <div class="skills-grid">
           ${skillTiers.map((tier) => `<div class="skill-row reveal-items"><h4 class="mono skill-cat">${escapeHtml(tier.name)}</h4><div class="skill-chips">${brandsFirst(tier.items).map((item, i) => skill(item, "skill", { order: i, used: usedIn(item) })).join("")}</div></div>`).join("")}
         </div>
@@ -380,14 +380,13 @@ const filmDialog = () => `
     </dialog>`;
 
 export function renderIndex({ version, cssHref = "/styles.css" }) {
-  const description = `${profile.name} is a senior full-stack software engineer building real-time operational products, QA automation, desktop tools, and internal developer tools. React, Next.js, TypeScript, Node.js, and .NET.`;
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta name="color-scheme" content="dark" />
     ${head({
       profile,
-      description,
+      description: profile.description,
       version,
       cssHref,
       themeColor: "#0b0b0d",

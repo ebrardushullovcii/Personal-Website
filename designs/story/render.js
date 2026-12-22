@@ -18,7 +18,7 @@ const stats = (id) => `<dl class="stats">${work(id).outcomes.map((o) => `<div><d
 const made = (stack) => `<p class="mono stack">${stackLine(stack)}</p>`;
 const product = (id) => {
   const item = project(id);
-  return `${made(item.stack)}<div class="actions">${btn(item.primary.href, escapeHtml(item.primary.label), "btn btn-solid btn-sm")}<a class="btn btn-sm" href="${item.film.src}" target="_blank" rel="noreferrer" data-film data-poster="${item.film.poster}" data-title="${escapeHtml(item.name)} in ${item.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${item.film.seconds} s</span></a>${btn(item.repo, "GitHub", "textlink")}</div>`;
+  return `${made(item.stack)}<div class="actions">${btn(item.primary.href, escapeHtml(item.primary.label), "btn btn-solid btn-sm")}<a class="btn btn-sm" href="${item.film.src}" target="_blank" rel="noreferrer" data-film data-poster="${item.film.poster}" data-title="${escapeHtml(item.name)} in ${item.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${item.film.seconds} s</span></a>${btn(item.repo, `${icon("github")}GitHub`, "textlink repo")}</div>`;
 };
 
 /* The line. `sky` names the light at that stop, `sign` is the name on the platform. Facts come from data.js. */
@@ -27,13 +27,13 @@ export const stops = [
     id: "start", label: "Start", sign: "Prishtina", sky: "predawn",
     kicker: `${escapeHtml(profile.role)} <br /><i class="dot">· </i>${escapeHtml(profile.location)} · Remote`,
     title: profile.tagline,
-    body: "Kitchen screens, repair-shop counters, test runs, payouts. This line goes through all of it, from my first code in production to what I’m building now.",
+    body: "Since 2019 I’ve built software for repair shops, restaurant kitchens, test teams and a Swiss marketplace. This trip goes through it in order, from my first code in production to what I’m building now.",
     more: `<div class="actions">${btn(`mailto:${profile.email}`, "Get in touch", "btn btn-solid")}${resume}<a class="textlink" href="/facts/">Just the facts${arrow}</a></div>`,
   },
   {
     id: "dotnet", label: "2019", board: ".NET and SQL Server", remark: "2019", sign: "Infotech", sky: "sunrise",
     kicker: "2019 to 2022 · CREA-KO, then Infotech",
-    title: "First stop, *.NET*.",
+    title: "I started with *.NET*.",
     body: "I started in January 2019, helping move an ERP from .NET Framework to ASP.NET Core. Then came C# desktop software for around 1,000 businesses: tills, stock, invoicing, repair shops, even fuel pumps.",
     more: made("C# · WPF · SQL Server · ASP.NET MVC"),
     show: ex.lookup(),
@@ -41,8 +41,8 @@ export const stops = [
   {
     id: "orderific", label: "Orderific", board: "Orderific", remark: "Live in restaurants", sign: "Orderific", sky: "golden",
     kicker: "Since July 2023 · AutomatedPros",
-    title: "So I came back to *build* it.",
-    body: "I lead engineers on Orderific, a platform that serves thousands of restaurants. We replaced polling with a WebSocket per venue, queued the order writes and rebuilt the kitchen screens for the people in front of them.",
+    title: "So I went back to *engineering*.",
+    body: "I lead engineers on Orderific, a platform that serves thousands of restaurants. We replaced polling with a WebSocket per venue, queued the order writes and rebuilt the kitchen screens for the chefs who use them.",
     more: `${stats("orderific")}<div class="actions">${notes("orderific")}${btn(work("orderific").url, "orderific.com", "textlink")}</div>`,
     show: ex.orders(),
   },
@@ -58,51 +58,51 @@ export const stops = [
     id: "figma-to-next", label: "Figma", board: "Figma to React", remark: "Half the time", sign: "Figma to React", sky: "evening",
     kicker: "Developer tooling · AutomatedPros",
     title: "Figma in, *React* out.",
-    body: "With a small team, I built the stage that turns nested Figma structures into React and Next.js component trees. Design-heavy pages now take roughly half as long to deliver.",
+    body: "With a small team, I built the part that turns nested Figma frames into React and Next.js component trees. Design-heavy pages now take about half as long to deliver.",
     more: `${made("React · Next.js · TypeScript · Figma · Laravel")}<div class="actions">${notes("figma-to-next")}</div>`,
     show: ex.figma(),
   },
   {
-    id: "ai-infrastructure", label: "Models", board: "Model serving", remark: "vLLM, llama.cpp", sign: "Model serving", sky: "bluehour",
+    id: "ai-infrastructure", label: "Models", board: "Model serving", remark: "vLLM and llama.cpp", sign: "Model serving", sky: "bluehour",
     kicker: "Infrastructure · AutomatedPros",
-    title: "Keeping our own *models* up.",
-    body: "The team runs its own vLLM and llama.cpp servers behind LiteLLM and NGINX, with a hosted API to fall back on. I tracked down the timeouts and API failures, evaluated GPU capacity and wrote the guidelines for agents and tool calls.",
+    title: "Keeping our own *AI models* running.",
+    body: "We run vLLM and llama.cpp behind LiteLLM and NGINX, with a hosted API as a fallback. I tracked down timeouts and API failures, assessed GPU capacity and wrote guidelines for agents and tool calls.",
     more: `${made(work("ai-infrastructure").stack)}<div class="actions">${notes("ai-infrastructure")}</div>`,
     show: ex.models(),
   },
   {
     id: "clipvault", label: "ClipVault", board: "ClipVault", remark: "Released", sign: "ClipVault", sky: "night",
     kicker: "ClipVault · Released Windows application", mark: "clipvault",
-    title: "Press a key, *keep* the moment.",
+    title: "Press a key to save a *clip*.",
     body: "A clipping app for PC games, with a C++ capture engine and an Electron editor. My friends and I have used it daily for months.",
     more: product("clipvault"), show: ex.screen("clipvault"),
   },
   {
     id: "showtracker", label: "ShowTracker", board: "ShowTracker", remark: "Live on the web", sign: "ShowTracker", sky: "snownight",
     kicker: "ShowTracker · Live on the web", mark: "showtracker",
-    title: "What are we *watching* tonight?",
-    body: "A TV, anime and movie tracker with shared watchlists. Reworking how it reads data cut the volume by about 84% in a 203-title replay test.",
+    title: "Watchlists you can *share*.",
+    body: "A TV, anime and movie tracker with shared watchlists. I reworked how it reads data, and in a 203-title replay test it read about 84% less.",
     more: product("showtracker"), show: ex.screen("showtracker"),
   },
   {
     id: "nestor", label: "Nestor", board: "Nestor", remark: "In development", sign: "Nestor", sky: "latenight",
     kicker: "Nestor · In development", mark: "nestor",
-    title: "A job hunt that stays on *your* machine.",
-    body: "A local-first desktop workspace for finding, scoring and tracking job applications, with browser runs that can stop and pick up where they left off.",
+    title: "A desktop app for the *job hunt*.",
+    body: "I’m still building this one. It finds jobs, scores how well they fit and tracks your applications. Your records are stored on your own computer, and a browser run can stop and pick up where it left off.",
     more: product("nestor"), show: ex.screen("nestor"),
   },
   {
-    id: "nordri", label: "Nordri", board: "Nordri", remark: "Invite-only testing", sign: "Nordri", sky: "alps",
+    id: "nordri", label: "Nordri", board: "Nordri", remark: "Swiss marketplace", sign: "Nordri", sky: "alps",
     kicker: "Since August 2026 · Part-time technical lead",
-    title: "Every payout, *once*.",
-    body: "Nordri is a Swiss services marketplace, now in invite-only user testing. I’m its only engineer: web, mobile, admin, and the payments underneath. When Stripe and our records disagree, it’s built to recover.",
+    title: "A marketplace for jobs *around the house*.",
+    body: "Nordri is Swiss and in invite-only testing. You post what needs doing, people nearby send a price, and Nordri holds the money until it’s done. I’m the only engineer: web, mobile, admin and payments.",
     more: made("TypeScript · Next.js · Expo · Convex · Stripe Connect"),
     show: ex.job(),
   },
   {
-    id: "contact", label: "You", board: "Your product", remark: "Boarding", sign: "Your stop", sky: "finale",
-    kicker: "End of the line, for now",
-    title: "Next stop: what *you’re* building.",
+    id: "contact", label: "Contact", board: "Contact", remark: "Open to roles", sign: "Contact", sky: "finale",
+    kicker: "Prishtina · Remote",
+    title: "I’m looking for my next *role*.",
     body: "Open to senior full-stack and product engineering roles, working remotely from Prishtina. Tell me about the product, the team and what you need.",
     more: `<button class="big-email" type="button" data-copy="${profile.email}" aria-label="Copy email address ${profile.email}"><span class="big-email-text">${escapeHtml(profile.email.split("@")[0])}<span class="email-at" data-email-at>@</span>${escapeHtml(profile.email.split("@")[1])}</span><span class="big-email-hint mono" aria-live="polite">${icon("copy")}<span data-copy-label>Copy email address</span></span></button>
         <div class="actions">${btn(`mailto:${profile.email}`, "Send an email", "btn btn-solid")}${btn(profile.linkedin, `${icon("linkedin")}LinkedIn`, "btn btn-icon", "")}${btn(profile.github, `${icon("github")}GitHub`, "btn btn-icon", "")}${resume}</div>`,
@@ -113,20 +113,20 @@ export const stops = [
 /* The way to the next stop. len: how much scrolling it takes, far: how much country goes by (both in screens),
    text: what is said on the way. Most of the time, nothing. */
 export const between = [
-  { len: 1.9, far: 3.6, text: "2016 to 2018: a sales desk, a help desk, project plans. Good years for learning how people work. *We’re not stopping there.*", passing: [["Sales desk", "2016"], ["Help desk", "2017"], ["Marketing", "2018"]] },
-  { len: 1.8, far: 3.5, via: "desert", text: "In 2021 I crossed to the other side of the screen and ran customer experience and QA for Orderific. In Dubai I watched chefs use our kitchen displays. *The buttons were too small.*" },
+  { len: 1.9, far: 3.6, text: "From 2016 to 2018 I worked in sales, at a help desk and in marketing. I also helped plan projects.", passing: [["Sales desk", "2016"], ["Help desk", "2017"], ["Marketing", "2018"]] },
+  { len: 1.8, far: 3.5, via: "desert", text: "In 2021 I ran customer experience and QA for Orderific. In Dubai I watched chefs use our kitchen screens. *The buttons were too small.*" },
   { len: 1, far: 2 },
   { len: 1, far: 2 },
   { len: 1, far: 2 },
-  { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "All that time, a second train on the upper line: *more than four years of .NET consulting for Infotech.*", dark: "After hours, I build things *I want to use*." },
+  { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "Alongside that work, I spent *more than four years* consulting on .NET for Infotech.", dark: "After hours, I build things *I want to use*." },
   { len: 2.5, far: 3, change: [0.36, 0.7, 0.45] },
   { len: 1, far: 2 },
-  { len: 1.7, far: 3.3, via: "alpsnight", text: "In August 2026 a new road opened. *This one runs to Switzerland.*" },
-  { len: 1.6, far: 3.1, text: "That’s the trip so far. *The next stop hasn’t been built yet.*" },
+  { len: 1.7, far: 3.3, via: "alpsnight", text: "In August 2026 I joined *Nordri*, part time." },
+  { len: 1.6, far: 3.1 },
 ];
 // After the tunnel there are no rails any more.
 const ROAD = between.findIndex((item) => item.tunnel);
-const upperFacts = [["2022 to 2026", ".NET consultant"], ["End-of-day reports", "minutes to seconds"], ["Onboarding juniors", "four weeks to ten days"], ["AWS", "right-sized, off when idle"]];
+const upperFacts = [["2022 to 2026", ".NET consultant"], ["End-of-day reports", "minutes to seconds"], ["Onboarding juniors", "four weeks to ten days"], ["AWS", "servers resized, non-production off after hours"]];
 
 // The same journey in three pictures, for whoever does not get the moving one. Nobody else downloads them.
 const still = (name) => `\n        <div class="still still-${name}" aria-hidden="true"></div>`;
@@ -189,13 +189,12 @@ const caseDialog = (item) => `
 const boot = `(function(d,w,h){d.classList.add("js");if(h<480||matchMedia("(prefers-reduced-motion: reduce)").matches)return;var p=w<861,t=p&&h<610,c=function(v,a,b){return Math.max(a,Math.min(b,v))},s=function(k,v){d.style.setProperty(k,v)};d.classList.add("riding");if(p)d.classList.add("on-phone");if(p&&h<880)d.classList.add("in-turns");if(t)d.classList.add("tiny");if(!p&&h<730)d.classList.add("low");s("--floor",Math.round(p?(t?76:92):c(h*.165,104,190))+"px");s("--s",c(h/900,.66,1.5));s("--size",p?(t?.5:c(w/600,.62,1)):c(h/900,.68,1.3))})(document.documentElement,innerWidth,innerHeight)`;
 
 export function render({ version }) {
-  const description = `${profile.name} is a senior full-stack software engineer. Ride along: .NET, restaurant kitchens, test platforms, self-hosted models and a Swiss marketplace, stop by stop.`;
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta name="color-scheme" content="dark" />
     ${head({
-      profile, description, version, cssHref: "/styles.css", themeColor: "#070a16",
+      profile, description: profile.description, version, cssHref: "/styles.css", themeColor: "#070a16",
       extraHead: `<link rel="stylesheet" href="/story.css?v=${version}" />\n    <script>${boot}</script>\n    ${mediaCdn ? `<link rel="preconnect" href="${mediaCdn}" crossorigin />` : ""}`,
     })}
   </head>

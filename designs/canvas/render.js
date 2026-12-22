@@ -61,7 +61,6 @@ const node = (id, kind, body) => {
 };
 
 export function render({ version, cssHref, base = "/canvas" }) {
-  const description = `${profile.name}, senior full-stack software engineer. Real-time operational products, QA automation, desktop tools, and internal developer tools.`;
   const nodes = [
     node(
       "start",
@@ -86,7 +85,7 @@ export function render({ version, cssHref, base = "/canvas" }) {
         <h2>${escapeHtml(project.title)}</h2>${project.url ? `\n        <p class="node-links"><a class="mono" href="${project.url}" target="_blank" rel="noreferrer">${escapeHtml(project.url.replace("https://", ""))}${arrowUpRight}</a></p>` : ""}
         ${project.compact ? "" : `<div class="node-diagram">${diagram(project.diagram, `cv-${project.id}`)}</div>`}
         <p class="summary">${escapeHtml(project.summary)}</p>
-        <div class="outcomes">${project.outcomes.map((outcome) => `<div><strong>${outcomeValue(outcome.value)}</strong><span>${escapeHtml(outcome.label)}</span></div>`).join("")}</div>
+        ${project.outcomes.length ? `<div class="outcomes">${project.outcomes.map((outcome) => `<div><strong>${outcomeValue(outcome.value)}</strong><span>${escapeHtml(outcome.label)}</span></div>`).join("")}</div>` : ""}
         ${list(project.points, "list", { brief: true })}
         <p class="mono stack">${escapeHtml(project.stack)}</p>`,
       ),
@@ -155,7 +154,7 @@ export function render({ version, cssHref, base = "/canvas" }) {
   <head>
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex" />
-    ${head({ profile, title: `${profile.name} | Canvas`, description, version, cssHref, themeColor: "#0a0a0c" })}
+    ${head({ profile, title: `${profile.name} | Canvas`, description: profile.description, version, cssHref, themeColor: "#0a0a0c" })}
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
