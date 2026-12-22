@@ -200,7 +200,7 @@ export function render({ version }) {
     <header class="site-header story-header">
       <div class="wrap header-inner">
         <a class="brand" href="#top" aria-label="${escapeHtml(profile.name)}, back to the start"><span class="brand-first">${escapeHtml(profile.firstName)}</span> <span class="brand-last">${escapeHtml(profile.lastName)}</span></a>
-        <p class="led" aria-hidden="true"><span data-led>Departs when you scroll</span></p>
+        <p class="led" aria-hidden="true"><span data-led>Departs when you scroll</span><b data-hour>06:05</b></p>
         <div class="header-actions">
           <a class="story-facts" href="/facts/"><span>Just the </span>facts</a>
           <a class="btn btn-solid btn-sm" href="mailto:${profile.email}">Email me${arrowUpRight}</a>
@@ -214,7 +214,7 @@ export function render({ version }) {
         ${train()}
         ${scooter()}
         ${car()}
-        <nav class="route" aria-label="Stops"><span class="route-line" aria-hidden="true"><i data-route></i></span><span class="route-side" aria-hidden="true"></span>${stops.map((stop) => `<a href="#${stop.id}" aria-label="${escapeHtml(stop.board || stop.label)}"><i aria-hidden="true"></i><span aria-hidden="true">${escapeHtml(stop.label)}</span></a>`).join("")}</nav>
+        <nav class="route" aria-label="Stops"><span class="route-line" aria-hidden="true"><i data-route></i></span><b class="route-hour" data-hour aria-hidden="true">06:05</b>${stops.map((stop) => `<a href="#${stop.id}" aria-label="${escapeHtml(stop.board || stop.label)}"><i aria-hidden="true"></i><span aria-hidden="true">${escapeHtml(stop.label)}</span></a>`).join("")}</nav>
         <p class="hint mono" data-hint aria-hidden="true"><i></i>Scroll to depart</p>
       </div>
     </main>

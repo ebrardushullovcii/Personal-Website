@@ -13,7 +13,7 @@ precision highp float; precision highp int;
 uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast, uRoad, uRope;
 uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
-uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
+uniform float uStars, uNight, uDrift, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
 uniform vec2 uTun, uVia;
 uniform sampler2D uReg, uDice, uGrid;
 out vec4 outColor;
@@ -65,7 +65,7 @@ vec3 town(float sx, float up, float d, float cw, int s, float lo, float hi, floa
         vec2 w = vec2((x - cx) / wg.x + 40., up / wg.y); ivec2 wi = ivec2(floor(w)); vec2 f = fract(w);
         float on = h2(wi + ivec2(id * 37, id * 11), s + 9);
         float flick = step(.985, h2(wi + ivec2(id, int(floor(uT * .35 + on * 9.))), s + 5));
-        float lit = step(1. - litR * (.55 + .9 * r2), on) * (1. - flick);
+        float lit = step(1. - litR * (.55 + .9 * r2), fract(on + uDrift * .23)) * (1. - flick);
         best.y = lit * smoothstep(.2, .3, f.x) * smoothstep(.84, .74, f.x) * smoothstep(.26, .36, f.y) * smoothstep(.8, .7, f.y) * (.55 + .45 * h2(wi, s + 3));
       }
     }
@@ -106,7 +106,7 @@ vec3 scene(vec2 p){
 
   /* stars */
   if (uStars > .01) {
-    vec2 q = (p + vec2(uCam * .006, 0.)) / 23.; ivec2 i = ivec2(floor(q)); float r = h2(i, 3);
+    vec2 q = (p + vec2(uCam * .006 + uDrift * 130., uDrift * -46.)) / 23.; ivec2 i = ivec2(floor(q)); float r = h2(i, 3);
     if (r > .62) { vec2 c = vec2(.2 + .6 * h2(i, 4), .2 + .6 * h2(i, 5)); float ds = length((fract(q) - c) * 23.);
       float m = pow(h2(i, 6), 5.); col += vec3(.86, .92, 1.) * exp(-ds * ds / (.35 + .9 * m)) * (.25 + 1.1 * m) * (.75 + .25 * sin(uT * (1. + 3. * r) + r * 90.)) * uStars * pow(1. - k, .9); }
   }
@@ -123,7 +123,7 @@ vec3 scene(vec2 p){
     col += vec3(.52, .6, .82) * exp(-mr / (120. * uS)) * .2 * uMoon.w; col = mix(col, vec3(1., .97, .88), disc * uMoon.w); }
 
   /* long flat clouds, lit from below */
-  if (uCloud > .01) { vec2 cp = vec2((p.x + uCam * .025) * .00105 + uT * .0016, p.y * .0056);
+  if (uCloud > .01) { vec2 cp = vec2((p.x + uCam * .025) * .00105 + uT * .0016 + uDrift * .62, p.y * .0056 + uDrift * .05);
     float c = fbm(cp + vec2(fbm(cp * 2.2, 41) * .5, 0.), 37); float band = smoothstep(.1, .5, k) * (1. - smoothstep(.9, 1., k));
     float cl = smoothstep(.47, .8, c) * band * uCloud; vec3 cc = mix(uMid, uLow, .5 + .4 * smoothstep(.45, .7, c)) + uSunC * glow * 1.1;
     col = mix(col, cc, cl * .62); }
@@ -157,7 +157,7 @@ vec3 scene(vec2 p){
       float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
       float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
       float rope = smoothstep(1.15, .35, abs(up - cable(x)));
-      float c = mod(x - uT * 13. * uS, 236. * uS) - 118. * uS, y = cable(x - c); vec2 q = vec2(c, up - y + 17. * uS);
+      float c = mod(x - (uT * 13. + uDrift * 330.) * uS, 236. * uS) - 118. * uS, y = cable(x - c); vec2 q = vec2(c, up - y + 17. * uS);
       float cabin = max(smoothstep(a, -a, slab(q, vec2(8.5, 6.4) * uS, 2.6 * uS)), smoothstep(1.1, .4, abs(c)) * step(y - 12. * uS, up) * step(up, y));
       col = mix(col, mix(uLand, uHaze, .16), max(rope * .62, max(tower, cabin)) * there);
       col += warm(.5) * smoothstep(a, -a, slab(q - vec2(0., 1.2 * uS), vec2(6., 2.4) * uS, .8 * uS)) * (.2 + .55 * uNight) * there; } }
@@ -269,7 +269,7 @@ void main(){
     if (dd > 0. && dd < 34.) { float block = step(.08, fract((up + 9. * step(17., dd)) / 38.)); col = mix(uLand * 1.5, uHaze * .5, .3) * (.72 + .28 * block) * (.8 + .2 * n2(p * .1, 2)); }
   }
   /* darker behind the words */
-  vec2 uv = p / uRes; col *= mix(1., .46, uScrim * mix(smoothstep(.7, .16, uv.x), .82, uWide) * smoothstep(mix(1.02, .86, uWide), mix(.5, .4, uWide), p.y / uTrack));
+  vec2 uv = p / uRes; col *= mix(1., .42, uScrim * mix(smoothstep(.7, .2, uv.x), .92, uWide) * smoothstep(mix(1.02, .95, uWide), mix(.6, .66, uWide), p.y / uTrack));
   col *= 1. - .2 * pow(length((uv - vec2(.5, .46)) * vec2(1.05, .9)) * 1.18, 3.);
   /* a gentle shoulder, so bright skies roll off instead of clipping to yellow */
   col = max(col, 0.); float peak = max(col.r, max(col.g, col.b)); float soft = peak < .7 ? peak : .7 + .3 * (1. - exp(-(peak - .7) / .42)); col *= soft / max(peak, 1e-4); col = mix(col, vec3(soft), .22 * smoothstep(.95, 2.2, peak));
@@ -380,7 +380,7 @@ void main(){
       if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
-      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uDrift: s.drift, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
       for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);

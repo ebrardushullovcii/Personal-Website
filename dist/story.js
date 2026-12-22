@@ -13,7 +13,7 @@ precision highp float; precision highp int;
 uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast, uRoad, uRope;
 uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
-uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
+uniform float uStars, uNight, uDrift, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
 uniform vec2 uTun, uVia;
 uniform sampler2D uReg, uDice, uGrid;
 out vec4 outColor;
@@ -65,7 +65,7 @@ vec3 town(float sx, float up, float d, float cw, int s, float lo, float hi, floa
         vec2 w = vec2((x - cx) / wg.x + 40., up / wg.y); ivec2 wi = ivec2(floor(w)); vec2 f = fract(w);
         float on = h2(wi + ivec2(id * 37, id * 11), s + 9);
         float flick = step(.985, h2(wi + ivec2(id, int(floor(uT * .35 + on * 9.))), s + 5));
-        float lit = step(1. - litR * (.55 + .9 * r2), on) * (1. - flick);
+        float lit = step(1. - litR * (.55 + .9 * r2), fract(on + uDrift * .23)) * (1. - flick);
         best.y = lit * smoothstep(.2, .3, f.x) * smoothstep(.84, .74, f.x) * smoothstep(.26, .36, f.y) * smoothstep(.8, .7, f.y) * (.55 + .45 * h2(wi, s + 3));
       }
     }
@@ -106,7 +106,7 @@ vec3 scene(vec2 p){
 
   /* stars */
   if (uStars > .01) {
-    vec2 q = (p + vec2(uCam * .006, 0.)) / 23.; ivec2 i = ivec2(floor(q)); float r = h2(i, 3);
+    vec2 q = (p + vec2(uCam * .006 + uDrift * 130., uDrift * -46.)) / 23.; ivec2 i = ivec2(floor(q)); float r = h2(i, 3);
     if (r > .62) { vec2 c = vec2(.2 + .6 * h2(i, 4), .2 + .6 * h2(i, 5)); float ds = length((fract(q) - c) * 23.);
       float m = pow(h2(i, 6), 5.); col += vec3(.86, .92, 1.) * exp(-ds * ds / (.35 + .9 * m)) * (.25 + 1.1 * m) * (.75 + .25 * sin(uT * (1. + 3. * r) + r * 90.)) * uStars * pow(1. - k, .9); }
   }
@@ -123,7 +123,7 @@ vec3 scene(vec2 p){
     col += vec3(.52, .6, .82) * exp(-mr / (120. * uS)) * .2 * uMoon.w; col = mix(col, vec3(1., .97, .88), disc * uMoon.w); }
 
   /* long flat clouds, lit from below */
-  if (uCloud > .01) { vec2 cp = vec2((p.x + uCam * .025) * .00105 + uT * .0016, p.y * .0056);
+  if (uCloud > .01) { vec2 cp = vec2((p.x + uCam * .025) * .00105 + uT * .0016 + uDrift * .62, p.y * .0056 + uDrift * .05);
     float c = fbm(cp + vec2(fbm(cp * 2.2, 41) * .5, 0.), 37); float band = smoothstep(.1, .5, k) * (1. - smoothstep(.9, 1., k));
     float cl = smoothstep(.47, .8, c) * band * uCloud; vec3 cc = mix(uMid, uLow, .5 + .4 * smoothstep(.45, .7, c)) + uSunC * glow * 1.1;
     col = mix(col, cc, cl * .62); }
@@ -157,7 +157,7 @@ vec3 scene(vec2 p){
       float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
       float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
       float rope = smoothstep(1.15, .35, abs(up - cable(x)));
-      float c = mod(x - uT * 13. * uS, 236. * uS) - 118. * uS, y = cable(x - c); vec2 q = vec2(c, up - y + 17. * uS);
+      float c = mod(x - (uT * 13. + uDrift * 330.) * uS, 236. * uS) - 118. * uS, y = cable(x - c); vec2 q = vec2(c, up - y + 17. * uS);
       float cabin = max(smoothstep(a, -a, slab(q, vec2(8.5, 6.4) * uS, 2.6 * uS)), smoothstep(1.1, .4, abs(c)) * step(y - 12. * uS, up) * step(up, y));
       col = mix(col, mix(uLand, uHaze, .16), max(rope * .62, max(tower, cabin)) * there);
       col += warm(.5) * smoothstep(a, -a, slab(q - vec2(0., 1.2 * uS), vec2(6., 2.4) * uS, .8 * uS)) * (.2 + .55 * uNight) * there; } }
@@ -269,7 +269,7 @@ void main(){
     if (dd > 0. && dd < 34.) { float block = step(.08, fract((up + 9. * step(17., dd)) / 38.)); col = mix(uLand * 1.5, uHaze * .5, .3) * (.72 + .28 * block) * (.8 + .2 * n2(p * .1, 2)); }
   }
   /* darker behind the words */
-  vec2 uv = p / uRes; col *= mix(1., .46, uScrim * mix(smoothstep(.7, .16, uv.x), .82, uWide) * smoothstep(mix(1.02, .86, uWide), mix(.5, .4, uWide), p.y / uTrack));
+  vec2 uv = p / uRes; col *= mix(1., .42, uScrim * mix(smoothstep(.7, .2, uv.x), .92, uWide) * smoothstep(mix(1.02, .95, uWide), mix(.6, .66, uWide), p.y / uTrack));
   col *= 1. - .2 * pow(length((uv - vec2(.5, .46)) * vec2(1.05, .9)) * 1.18, 3.);
   /* a gentle shoulder, so bright skies roll off instead of clipping to yellow */
   col = max(col, 0.); float peak = max(col.r, max(col.g, col.b)); float soft = peak < .7 ? peak : .7 + .3 * (1. - exp(-(peak - .7) / .42)); col *= soft / max(peak, 1e-4); col = mix(col, vec3(soft), .22 * smoothstep(.95, 2.2, peak));
@@ -380,7 +380,7 @@ void main(){
       if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
-      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uDrift: s.drift, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uRope: s.rope, uMast: s.mast, uRoad: s.road, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
       for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);
@@ -767,6 +767,7 @@ const Exhibits = (() => {
   const sealSnow = $(".seal-snow");
   const charger = $("[data-charger]");
   const ledEl = document.querySelector("[data-led]");
+  const clocks = [...document.querySelectorAll("[data-hour]")];
   const route = $$(".route a");
   const routeFill = $("[data-route]");
   const hint = $("[data-hint]");
@@ -781,19 +782,36 @@ const Exhibits = (() => {
   const sky = (top, mid, low, haze, land, sun, at, moon, stars, night, cloud, snow, scrim, country) => ({ top: rgb(top), mid: rgb(mid), low: rgb(low), haze: rgb(haze), land: rgb(land), sun: rgb(sun), at, moon, stars, night, cloud, snow, scrim, country });
   const SKIES = {
     predawn: sky("#070a18", "#161d3d", "#5d3f58", "#38355a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.3], [0.5, 0.17, 15, 0.95], 0.62, 0.95, 0.6, 0.55, 0.35, [0.72, 0.6, 0, 0.56]),
-    sunrise: sky("#131530", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.467, 0.24, 23, 0.8], [0.3, 0.1, 14, 0], 0.14, 0.5, 1, 0.16, 0.75, [0.75, 0.42, 0, 0.46]),
+    sunrise: sky("#12142e", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.455, 0.1, 24, 0.9], [0.62, 0.4, 14, 0], 0.2, 0.62, 1, 0.16, 0.75, [0.75, 0.42, 0, 0.46]),
     desert: sky("#15172b", "#573739", "#eca262", "#a56b4c", "#21141a", "#ffd08a", [0.74, 0.4, 28, 0.95], [0.3, 0.1, 14, 0], 0, 0.25, 0.5, 0, 0.85, [0.25, 0.8, 1, 0]),
-    golden: sky("#10152a", "#3b3959", "#df9259", "#855d69", "#14121e", "#ffbe78", [0.467, 0.2, 22, 0.62], [0.3, 0.1, 14, 0], 0.1, 0.66, 0.9, 0, 0.72, [0.5, 1, 0, 0.24]),
-    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, 0, 22, 0.46], [0.3, 0.1, 14, 0], 0.5, 0.9, 0.8, 0, 0.6, [0.5, 1, 0, 0.28]),
-    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.3, 0.1, 14, 0], 0.7, 0.95, 0.7, 0, 0.5, [0.55, 0.95, 0, 0.32]),
-    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0.12, 0.45, [0.6, 0.85, 0, 0.38]),
-    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.55, 0.8, 0, 0.44]),
-    snownight: sky("#050812", "#0e152d", "#2f3d6a", "#222f55", "#070a13", "#7f93ff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 0.7], 0.75, 1, 0.6, 0.45, 0.34, [0.65, 0.7, 0, 0.54]),
-    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
-    alpsnight: sky("#060c20", "#16305c", "#8d86b4", "#4d6696", "#0b1424", "#c9b8ff", [0.4, 0.02, 20, 0.35], [0.485, 0.2, 16, 0], 0.85, 0.9, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
-    alps: sky("#0a1430", "#284672", "#dfa3a0", "#7688b2", "#0f192b", "#ffb2a0", [0.467, 0.14, 20, 0.55], [0.3, 0.1, 14, 0], 0.3, 0.72, 0.7, 0.75, 0.66, [0.8, 0.14, 0, 1]),
-    finale: sky("#121a3c", "#56457a", "#ffb07a", "#8d7fae", "#171728", "#ffc27c", [0.49, 0.215, 30, 1], [0.3, 0.1, 14, 0], 0.12, 0.6, 0.9, 0.5, 0.66, [0.8, 0.16, 0, 1]),
+    golden: sky("#141b38", "#463f63", "#d9935a", "#876268", "#171420", "#ffc27c", [0.463, 0.31, 24, 0.66], [0.3, 0.1, 14, 0], 0.02, 0.5, 0.8, 0, 0.95, [0.5, 1, 0, 0.24]),
+    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, -0.01, 22, 0.46], [0.468, 0.87, 17, 0.9], 0.42, 0.9, 0.8, 0, 0.6, [0.5, 1, 0, 0.28]),
+    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.474, 0.52, 17, 0.95], 0.72, 0.95, 0.7, 0, 0.5, [0.55, 0.95, 0, 0.32]),
+    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.482, 0.26, 16, 0.95], 0.85, 1, 0.6, 0.12, 0.45, [0.6, 0.85, 0, 0.38]),
+    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.487, 0.135, 16, 1], 1, 1, 0.45, 0, 0.3, [0.55, 0.8, 0, 0.44]),
+    snownight: sky("#050812", "#0e152d", "#2f3d6a", "#222f55", "#070a13", "#7f93ff", [0.6, -0.2, 20, 0.1], [0.65, 0.12, 16, 0.85], 0.75, 1, 0.6, 0.45, 0.34, [0.65, 0.7, 0, 0.54]),
+    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.81, 0.13, 16, 0.95], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
+    alpsnight: sky("#060c20", "#16305c", "#7d7cb0", "#4a6494", "#0b1424", "#c9b8ff", [0.42, -0.08, 20, 0.25], [1.02, 0.36, 16, 0], 0.85, 0.94, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
+    alps: sky("#081128", "#1f3b69", "#bb93b2", "#6680ad", "#0d1728", "#ffa99c", [0.452, 0, 20, 0.42], [0.3, 0.1, 14, 0], 0.45, 0.82, 0.7, 0.75, 0.6, [0.8, 0.14, 0, 1]),
+    finale: sky("#101837", "#4b3c70", "#f79c74", "#87789f", "#151626", "#ffb274", [0.47, 0.1, 28, 0.95], [0.3, 0.1, 14, 0], 0.16, 0.68, 0.9, 0.5, 0.64, [0.8, 0.16, 0, 1]),
   };
+  /* Standing still, the world does not: scrolling through a stop is time passing. This is each sky by the time he leaves.
+     Together they make one day, from before sunrise to the sunrise after it. */
+  const LATER = {
+    predawn: { top: rgb("#0b1130"), mid: rgb("#292a56"), low: rgb("#98586a"), haze: rgb("#4d4572"), at: [0.86, 0, 20, 0.5], moon: [0.535, 0.29, 15, 0.7], stars: 0.36, night: 0.86 },
+    sunrise: { top: rgb("#17295e"), mid: rgb("#46609f"), low: rgb("#f2bd8f"), haze: rgb("#8b86ad"), land: rgb("#1b1a2c"), sun: rgb("#ffd9a2"), at: [0.466, 0.44, 23, 0.7], stars: 0, night: 0.24, cloud: 0.5, scrim: 1 },
+    golden: { top: rgb("#0f122b"), mid: rgb("#4a2c50"), low: rgb("#ee7148"), haze: rgb("#7f4256"), land: rgb("#150f1c"), sun: rgb("#ff9a58"), at: [0.474, 0.045, 27, 0.95], stars: 0.2, night: 0.86, cloud: 1, scrim: 0.8 },
+    dusk: { top: rgb("#070a1b"), mid: rgb("#1c1e46"), low: rgb("#61396d"), haze: rgb("#3b3062"), at: [0.51, -0.08, 22, 0.22], moon: [0.472, 0.56, 17, 0.95], stars: 0.8, night: 1 },
+    evening: { top: rgb("#060a1a"), mid: rgb("#151b43"), low: rgb("#3f3a70"), haze: rgb("#2f2f5e"), at: [0.52, -0.14, 20, 0.16], moon: [0.48, 0.29, 16, 0.95], stars: 0.92, night: 1 },
+    bluehour: { top: rgb("#040714"), mid: rgb("#0d1738"), low: rgb("#2a3d70"), haze: rgb("#1f2f58"), moon: [0.575, 0.125, 16, 1], stars: 1 },
+    night: { top: rgb("#04060f"), mid: rgb("#0c122a"), low: rgb("#2b3664"), haze: rgb("#1e284e"), moon: [0.64, 0.12, 16, 0.95], cloud: 0.6 },
+    snownight: { moon: [0.8, 0.128, 16, 0.95], stars: 0.95, cloud: 0.45, snow: 0.6 },
+    latenight: { top: rgb("#050a18"), mid: rgb("#11253f"), low: rgb("#3a6076"), haze: rgb("#274358"), moon: [0.97, 0.235, 16, 0.8], stars: 0.85 },
+    alps: { top: rgb("#122350"), mid: rgb("#3b5d90"), low: rgb("#f3b49d"), haze: rgb("#8794ba"), land: rgb("#121c2f"), sun: rgb("#ffc3a0"), at: [0.468, 0.225, 22, 0.8], stars: 0.06, night: 0.5, scrim: 0.74 },
+    finale: { top: rgb("#17234f"), mid: rgb("#604e86"), low: rgb("#ffba82"), haze: rgb("#9385b2"), land: rgb("#191a2b"), sun: rgb("#ffcb88"), at: [0.492, 0.245, 31, 1], stars: 0.04, night: 0.5, scrim: 0.7 },
+  };
+  /* The same day on a clock, in minutes after midnight: arriving, leaving. */
+  const HOURS = { start: [365, 390], dotnet: [425, 575], orderific: [885, 980], testingmill: [1005, 1090], "figma-to-next": [1105, 1215], "ai-infrastructure": [1240, 1350], clipvault: [1385, 1465], showtracker: [1485, 1570], nestor: [1600, 1710], nordri: [1855, 1905], contact: [1920, 1945] };
   /* Lying snow has no colour of its own: it takes the sun's, or at night the sky's. */
   const snowOf = (light) => {
     const day = smooth((light.low.reduce((a, b) => a + b) / 3 - 0.22) / 0.4);
@@ -811,6 +829,7 @@ const Exhibits = (() => {
     return out;
   };
   const skies = stops.map((stop) => SKIES[stop.dataset.sky]);
+  const later = stops.map((stop) => ({ ...SKIES[stop.dataset.sky], ...LATER[stop.dataset.sky] }));
   // How much of it lies on the platforms and the roof of the train. The landscape uses the same measure.
   const lying = (light) => smooth((light.country[3] - 0.2) / 0.36);
   stops.forEach((stop, i) => {
@@ -894,7 +913,7 @@ const Exhibits = (() => {
     stage.style.setProperty("--size", size.toFixed(3));
     const unit = Math.max(W, 620);
     spans = talks.map((talk) => ({ len: talk.len * H, far: talk.far * unit }));
-    dwell = stops.map((_, i) => H * (i === 0 ? 0.3 : i === last ? 0.45 : turns ? 1.5 : 0.8));
+    dwell = stops.map((_, i) => H * (i === 0 ? 0.4 : i === last ? 0.7 : turns ? 1.5 : 0.95));
     cams = [0];
     starts = [0];
     spans.forEach((span, i) => {
@@ -967,11 +986,11 @@ const Exhibits = (() => {
     }
     return { i: 0, stay: 0, t: 0 };
   }
-  function lightAt({ i, t }) {
-    if (!t) return skies[i];
+  function lightAt({ i, t, stay }) {
+    if (!t) return blend(skies[i], later[i], stay);
     const via = talks[i].via && SKIES[talks[i].via];
-    if (!via) return blend(skies[i], skies[i + 1], smooth((t - 0.12) / 0.76));
-    return t < 0.5 ? blend(skies[i], via, smooth((t - 0.06) / 0.36)) : blend(via, skies[i + 1], smooth((t - 0.6) / 0.34));
+    if (!via) return blend(later[i], skies[i + 1], smooth((t - 0.04) / 0.86));
+    return t < 0.5 ? blend(later[i], via, smooth((t - 0.04) / 0.38)) : blend(via, skies[i + 1], smooth((t - 0.6) / 0.34));
   }
 
   /* ---------- small voices ---------- */
@@ -1067,6 +1086,8 @@ const Exhibits = (() => {
   let speed = 0;
   let clock = performance.now();
   let painted = 0;
+  let clocked = "";
+  let elapsed = 0;
   let fell = 0;
   let active = -1;
   let greetUntil = 0;
@@ -1116,7 +1137,8 @@ const Exhibits = (() => {
     const here = t > 0.5 ? next : i;
     if (here !== active) enter(here);
     const resting = !t && at.stay >= 0;
-    const turned = turns && resting && i > 0 && at.stay > 0.46;
+    // It leaves the way it is, too: the words do not come back while the platform slides away.
+    const turned = turns && i > 0 && (t > 0 || at.stay > 0.46);
     stops.forEach((el, k) => {
       const is = turned && k === i;
       if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); }
@@ -1246,31 +1268,43 @@ const Exhibits = (() => {
       if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.min(70, Math.abs(speed)) / 22).toFixed(2)})`;
     });
     if (moved || now - fell > 30) { fell = now; snowfall(now, (light || skies[i]).snow, inside); }
-    if (world && (moved || now - painted > 30)) {
+    // Time passes with every bit of scrolling: on the road by the kilometre, at a stop by the hour.
+    const time = i + (t ? 1 : at.stay);
+    const turning = time !== elapsed;
+    elapsed = time;
+    if (world && (moved || turning || now - painted > 30)) {
       painted = now;
       const light = lightAt(at);
       const white = snowOf(light);
       // Which mountains: one view to open with, one to end on. They change places in the dark of the tunnel, where the rails end too.
       const far = cam < (tunnel[0] + tunnel[1] - W) / 2 ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
       const mast = (phone ? W * 0.72 : NOSE - 74 * size) - cam - (320 * S + 60);
-      world.draw({ t: now / 1000, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      world.draw({ t: now / 1000, drift: time, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
       // If the graphics card cannot keep up, soften the landscape rather than the ride.
       slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
       if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
     }
     // The platforms take on the colour of the sky, a few times a second is plenty.
-    if (now - tinted > 160 && (moved || light !== skies[i])) { tinted = now; tint(lightAt(at), i, next); }
+    if (now - tinted > 160 && (moved || turning || late)) { tinted = now; late = false; tint(lightAt(at), i, next); } else if (moved || turning) late = true;
 
     /* the map and the announcements */
     routeFill.style.transform = `scaleX(${((i + (t ? way(i, t) : 0)) / last).toFixed(4)})`;
     hint.classList.toggle("gone", shown > H * 0.1);
     if (t > 0.04 && greetUntil) { greetUntil = 0; sayEl.classList.remove("on"); }
     const name = (k) => route[k].getAttribute("aria-label");
+    const span = (k) => HOURS[stops[k].id];
+    const minute = Math.round(t ? mix(span(i)[1], span(next)[0], way(i, t)) : mix(...span(i), at.stay));
+    const hour = `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+    if (hour !== clocked) { clocked = hour; clocks.forEach((el) => { el.textContent = hour; }); }
     announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "Not stopping before 2019" : `Next stop: ${name(next)}`);
     stale = intro < 1;
   }
   let light = null;
+  let late = true;
   let stood = 0;
+  // Where there is room for them: on a wide screen between the words and the exhibit, then above it; on a phone just over the hills.
+  const sunAt = ({ at }) => [W * (phone ? 0.78 + (at[0] - 0.47) * 0.9 : at[0]), T - (phone ? Math.min(H * at[1] * 0.62, 250 * size) : H * at[1]), at[2] * S, at[3]];
+  const moonAt = ({ moon }) => [W * (phone ? 0.14 + 0.78 * clamp((moon[0] - 0.468) / 0.5, 0, 1) : W < 1181 && moon[0] < 0.55 ? moon[0] - 0.022 : moon[0]), H * (phone ? 0.662 + 0.22 * clamp((moon[1] - 0.24) / 0.6, 0, 1) : moon[1]), moon[2] * S, moon[3]];
   function seen(el, yes) {
     if (el.shown === yes) return;
     el.shown = yes;
@@ -1290,6 +1324,7 @@ const Exhibits = (() => {
     near.forEach((k) => {
       platforms[k].style.setProperty("--land", css(now.land));
       platforms[k].style.setProperty("--low", css(now.low));
+      platforms[k].style.setProperty("--dark", now.night.toFixed(2));
     });
     if (!world) stage.style.background = `linear-gradient(${css(now.top)}, ${css(now.mid)} 45%, ${css(now.low)} 83%, ${css(now.land)} 83.2%)`;
   }

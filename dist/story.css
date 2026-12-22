@@ -1490,9 +1490,10 @@ html:not(.js) .seek canvas {
   position: absolute;
   left: 50%;
   top: 50%;
-  display: block;
-  min-width: 300px;
-  padding: 9px 20px;
+  display: flex;
+  gap: 20px;
+  min-width: 340px;
+  padding: 9px 16px 9px 20px;
   border: 1px solid #25262e;
   border-radius: 7px;
   background: #08080b;
@@ -1517,7 +1518,15 @@ html:not(.js) .seek canvas {
 }
 
 .led span {
+  flex: 1;
   display: inline-block;
+}
+
+/* the time of the day outside, not the time where you are */
+.led b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #cf9443;
 }
 
 .led .flip {
@@ -1731,6 +1740,7 @@ html:not(.js) .seek canvas {
   height: calc(190px * var(--s));
   background: linear-gradient(rgba(255, 219, 160, 0.24), rgba(255, 219, 160, 0.02) 92%);
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  opacity: calc(0.06 + 0.94 * var(--dark, 1));
   transform: translateX(-50%);
 }
 
@@ -2522,8 +2532,8 @@ html:not(.js) .seek canvas {
   justify-content: space-between;
 }
 
-.route-side {
-  position: absolute;
+.route-hour {
+  display: none;
 }
 
 .route-line {
@@ -3296,6 +3306,25 @@ html:not(.js) .seek canvas {
 
   .route a.on span {
     opacity: 1;
+  }
+
+  /* on whichever side the name is not */
+  .route-hour {
+    position: absolute;
+    right: 0;
+    top: 20px;
+    display: block;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    color: var(--amber-2);
+  }
+
+  .route:has(a.on:nth-of-type(n + 7)) .route-hour {
+    left: 0;
+    right: auto;
   }
 
   .route a:first-of-type span {
