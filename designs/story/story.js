@@ -45,19 +45,40 @@
   };
 
   /* ---------- the road ---------- */
-  root.classList.add("riding");
-  let W, H, K, STEP, GY, R, phone, stops, roads, dwell, travel, starts, total;
+  let W, H, K, STEP, GY, R, phone, stops, roads, dwell, travel, starts, total, room, lights;
   let years = [];
+  // The height that stays visible while a phone's address bar comes and goes.
+  const probe = document.createElement("i");
+  probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
+  document.body.append(probe);
   const cos = (x, c, w) => (Math.abs(x - c) >= w ? 0 : 0.5 + 0.5 * Math.cos((Math.PI * (x - c)) / w));
   function measure() {
+    // A phone on its side is too low for a stage, so it gets the stacked chapters.
+    const rides = probe.offsetHeight >= 480;
+    root.classList.toggle("riding", rides);
+    if (!rides) {
+      W = H = 0;
+      story.style.height = "";
+      chapters.forEach((ch) => { ch.style.transform = ""; });
+      story.querySelectorAll(".ch-stats").forEach((el) => el.classList.add("in"));
+      return;
+    }
     W = stage.clientWidth;
     H = stage.clientHeight;
     phone = W < 861;
-    K = phone ? clamp(H / 640, 0.95, 1.2) : clamp(H / 560, 1.25, 1.75);
+    const tablet = phone && W > 599;
+    const compact = phone && H < 620;
+    root.classList.toggle("tablet", tablet);
+    root.classList.toggle("compact", compact);
+    K = phone ? clamp(H / 640, 0.92, tablet ? 1.55 : 1.2) : clamp(H / 560, 1.25, 1.75);
     STEP = W * (phone ? 1.85 : 1.56);
-    GY = Math.round(H - (phone ? 92 : clamp(H * 0.17, 104, 160)));
+    GY = Math.round(H - (phone ? (compact ? 76 : tablet ? 118 : 92) : clamp(H * 0.17, 104, 160)));
     R = phone ? 42 : clamp(H * 0.082, 48, 78);
-    stops = chapters.map((ch, i) => i * STEP + W * (phone ? (i === 0 ? 0.5 : i === last ? 0.24 : 0.215) : Number(ch.dataset.x)));
+    // On phones the words come first. The set, the sun and the moon share what is left under them.
+    const words = chapters.map((ch) => $(".ch-copy", ch).offsetTop + $(".ch-copy", ch).offsetHeight);
+    room = words.map((y) => GY - y);
+    chapters.forEach((ch, i) => ch.style.setProperty("--room", `${Math.max(0, Math.round(room[i] - 20))}px`));
+    stops = chapters.map((ch, i) => i * STEP + W * (phone ? (i === 0 ? (room[0] > 112 * K ? 0.5 : 0.84) : i === last ? 0.24 : tablet ? 0.17 : 0.215) : Number(ch.dataset.x)));
     roads = chapters.slice(0, -1).map((ch, i) => ({ type: ch.dataset.road, c: i * STEP + W + (STEP - W) / 2, w: Math.min((STEP - W) * 0.62, phone ? 230 : 380) }));
     // How much scrolling each stop and each stretch of road takes.
     dwell = chapters.map((ch, i) => H * (i === 0 ? 0.3 : i === last ? 0.42 : ch.classList.contains("ch-product") ? 0.55 : 0.65));
@@ -82,6 +103,25 @@
       if (tooWide > 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / tooWide}px`;
       const width = el.offsetWidth;
       years.push({ el, from: roads[i - 1].c - width / 2, width, fill: -1 });
+    });
+    // The sun climbs from 2017 to 2023, sets for the after-hours projects, and comes up again at the end.
+    const height = [-0.2, -0.12, 0.02, 0.2, 0.5, 0.66, -0.3, -0.34, -0.3, 0.44];
+    const stars = [1, 0.9, 0.7, 0.35, 0, 0, 0.85, 0.7, 0.35, 0];
+    lights = chapters.map((ch, i) => {
+      const sky = Number(ch.dataset.sky);
+      const gap = GY - $(".ch-set", ch).offsetHeight - words[i];
+      const between = words[i] + gap / 2;
+      const designed = GY - H * (phone ? 0.5 : 0.62) * height[sky];
+      const night = sky > 5 && sky < 9;
+      return {
+        sky,
+        stars: stars[sky],
+        sunX: W * (i === last ? 0.7 : 0.3 + i * 0.05),
+        sunY: !phone ? designed : height[sky] > 0.3 && gap > 64 ? between : Math.max(designed, words[i] + 46),
+        moon: night && (!phone || gap > 74) ? 1 : 0,
+        moonX: W * (1.02 - i * 0.03),
+        moonY: phone ? between : H * 0.17,
+      };
     });
     drawSkyline();
     placeLamps();
@@ -203,6 +243,7 @@
   let sayTimer = 0;
   const say = (text, ms = 2400) => {
     clearTimeout(sayTimer);
+    if (phone && room[Math.max(0, active)] < 124 * K) return;
     sayEl.textContent = text;
     sayEl.classList.add("on");
     sayTimer = setTimeout(() => sayEl.classList.remove("on"), ms);
@@ -327,6 +368,7 @@
 
   function frame(now) {
     requestAnimationFrame(frame);
+    if (!W) return;
     const dt = clamp(now - clock, 0, 60);
     clock = now;
     const page = clamp(scrollY - top(), 0, total);
@@ -423,22 +465,18 @@
     }
 
     /* light */
-    const from = Number(chapters[at.i].dataset.sky);
-    const to = Number(chapters[next].dataset.sky);
+    const here = lights[at.i];
+    const there = lights[next];
     skies.forEach((el, i) => {
-      const a = i === from ? 1 : i === to ? s : 0;
+      const a = i === here.sky ? 1 : i === there.sky ? s : 0;
       el.style.opacity = a.toFixed(3);
       el.style.visibility = a ? "visible" : "hidden";
     });
-    const night = [1, 0.9, 0.7, 0.35, 0, 0, 0.85, 0.7, 0.35, 0];
-    stars.style.opacity = mix(night[from], night[to], s).toFixed(3);
-    // The sun climbs from 2017 to 2023, sets for the after-hours projects, and comes up again at the end.
-    const height = [-0.2, -0.12, 0.02, 0.2, 0.5, 0.66, -0.3, -0.34, -0.3, 0.44];
-    const across = (i) => W * (i === last ? 0.7 : 0.3 + i * 0.05);
-    sun.style.transform = `translate3d(${mix(across(at.i), across(next), s).toFixed(1)}px, ${(GY - H * (phone ? 0.5 : 0.62) * mix(height[from], height[to], s)).toFixed(1)}px, 0)`;
-    const up = mix(from > 5 && from < 9 ? 1 : 0, to > 5 && to < 9 ? 1 : 0, s);
+    stars.style.opacity = mix(here.stars, there.stars, s).toFixed(3);
+    sun.style.transform = `translate3d(${mix(here.sunX, there.sunX, s).toFixed(1)}px, ${mix(here.sunY, there.sunY, s).toFixed(1)}px, 0)`;
+    const up = mix(here.moon, there.moon, s);
     moon.style.opacity = up.toFixed(3);
-    moon.style.transform = `translate3d(${(W * mix(1.02 - at.i * 0.03, 1.02 - next * 0.03, s)).toFixed(1)}px, ${(H * (phone ? 0.53 : 0.17) + (1 - up) * 60).toFixed(1)}px, 0)`;
+    moon.style.transform = `translate3d(${mix(here.moonX, there.moonX, s).toFixed(1)}px, ${(mix(here.moonY, there.moonY, s) + (1 - up) * 60).toFixed(1)}px, 0)`;
     lamps.forEach((lamp) => lamp.el.classList.toggle("lit", lamp.x < x));
     years.forEach((year) => {
       const fill = Math.round(clamp((x - year.from) / year.width, 0, 1) * 1000) / 10;
@@ -454,8 +492,10 @@
   }
 
   /* ---------- getting around ---------- */
-  const spotOf = (i) => top() + starts[i] + dwell[i] * (i === 0 ? 0 : 0.3);
+  const spotOf = (i) => (W ? top() + starts[i] + dwell[i] * (i === 0 ? 0 : 0.3) : chapters[i].getBoundingClientRect().top + scrollY - 64);
   const go = (i, smoothly = true) => scrollTo({ top: spotOf(clamp(i, 0, last)), behavior: smoothly ? "smooth" : "instant" });
+  // Stacked: the chapter under the middle of the screen.
+  const nearest = () => chapters.findLastIndex((ch) => ch.getBoundingClientRect().top < innerHeight / 2);
   const indexOf = (hash) => chapters.findIndex((ch) => `#${ch.id}` === hash);
   document.addEventListener("click", (event) => {
     const link = event.target.closest('a[href^="#"]');
@@ -471,21 +511,22 @@
     if (event.target.closest("input,textarea,dialog") || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
-      go(active + (event.key === "ArrowRight" ? 1 : -1));
+      go((W ? active : nearest()) + (event.key === "ArrowRight" ? 1 : -1));
     }
   });
   // Tabbing into a chapter rides there, instead of letting the browser drag the stage sideways.
   track.addEventListener("focusin", (event) => {
     const i = chapters.indexOf(event.target.closest(".ch"));
-    if (i >= 0 && i !== active) go(i);
+    if (W && i >= 0 && i !== active) go(i);
   });
-  stage.addEventListener("scroll", () => stage.scrollTo(0, 0));
+  stage.addEventListener("scroll", () => W && stage.scrollTo(0, 0));
 
   document.querySelectorAll("[data-case]").forEach((button) => {
     const dialog = document.getElementById(`case-${button.dataset.case}`);
     button.addEventListener("click", () => {
       dialog.showModal();
       root.classList.add("film-open");
+      setTimeout(() => dialog.querySelector(".outcomes")?.classList.add("in"), 300);
     });
     dialog.addEventListener("click", (event) => { if (event.target === dialog || event.target.closest(".case-close")) dialog.close(); });
     dialog.addEventListener("close", () => root.classList.remove("film-open"));
@@ -493,8 +534,10 @@
 
   addEventListener("portfolio:email-copied", () => {
     scenes.sentAt = performance.now();
-    say("Talk soon.", 2000);
     chapters[last].classList.add("mail-sent");
+    if (!W) return;
+    // He says it once the plane has left.
+    setTimeout(() => say("Talk soon.", 2000), 620);
     const box = rider.getBoundingClientRect();
     const goal = $(".set-mail", story)?.getBoundingClientRect();
     if (!goal) return;
@@ -514,12 +557,13 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       // Phone browsers fire this whenever their address bar slides away.
-      if (stage.clientWidth === W && stage.clientHeight === H) return;
-      const here = locate(clamp(scrollY - top(), 0, total));
-      const width = W;
+      if (W && stage.clientWidth === W && stage.clientHeight === H) return;
+      const rode = W > 0;
+      const here = rode ? locate(clamp(scrollY - top(), 0, total)) : { i: Math.max(0, nearest()), stay: 0, t: 0 };
       measure();
       // Rotating a phone keeps you in the same chapter.
-      if (width !== W) scrollTo({ top: top() + starts[here.i] + dwell[here.i] * here.stay + travel * here.t, behavior: "instant" });
+      if (W) scrollTo({ top: top() + starts[here.i] + dwell[here.i] * here.stay + travel * here.t, behavior: "instant" });
+      else if (rode) chapters[here.i].scrollIntoView({ behavior: "instant" });
     }, 120);
   });
 
@@ -527,12 +571,13 @@
   sheet.src = story.dataset.sheet;
   sprite.style.backgroundImage = `url("${story.dataset.sheet}")`;
   measure();
+  document.fonts?.ready.then(() => measure());
   sheet.decode().catch(() => {}).then(() => {
     rider.classList.add("ready");
     const i = indexOf(location.hash);
     if (i > 0) go(i, false);
-    shownS = clamp(scrollY - top(), 0, total);
-    previousX = stops[0];
+    shownS = W ? clamp(scrollY - top(), 0, total) : 0;
+    previousX = W ? stops[0] : 0;
     arrivedAt = performance.now();
     requestAnimationFrame(frame);
   });

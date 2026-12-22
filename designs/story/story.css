@@ -21,6 +21,17 @@
   }
 }
 
+@media (max-width: 350px) {
+  .story-header .header-actions {
+    gap: 8px;
+  }
+
+  .story-header .btn .icon-arrow,
+  .story-header .btn svg {
+    display: none;
+  }
+}
+
 .story-facts {
   white-space: nowrap;
   padding: 8px 4px;
@@ -96,16 +107,70 @@
 }
 
 .ch-year {
+  margin-bottom: 14px;
   font-family: var(--display);
-  font-weight: 800;
-  font-size: 88px;
-  letter-spacing: -0.05em;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.02em;
   line-height: 1;
   color: var(--amber);
 }
 
+.ch-year.word {
+  display: none;
+}
+
 .ch-set {
+  position: relative;
   margin-top: 40px;
+}
+
+.ch-still {
+  position: absolute;
+  bottom: -1.5%;
+  width: 27%;
+  height: auto;
+}
+
+.ch-start .ch-still {
+  position: static;
+  width: 168px;
+}
+
+#today .ch-still {
+  left: 43%;
+}
+
+#contact .ch-still {
+  right: 0;
+}
+
+@media (min-width: 861px) {
+  .ch {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: 72px;
+    align-items: center;
+    padding-block: 88px;
+  }
+
+  .ch.ch-start {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    padding-top: 120px;
+  }
+
+  .ch-year {
+    grid-column: 1 / -1;
+  }
+
+  .ch-set {
+    margin-top: 0;
+  }
+
+  .ch-start .ch-still {
+    width: 260px;
+  }
 }
 
 .set {
@@ -422,8 +487,13 @@
   inset: 0;
 }
 
+.riding .ch-still {
+  display: none;
+}
+
 .riding .ch {
   position: absolute;
+  display: block;
   left: 0;
   top: 0;
   width: 100%;
@@ -487,6 +557,9 @@
 .riding .ch-year {
   position: absolute;
   z-index: -1;
+  display: block;
+  margin: 0;
+  font-weight: 800;
   left: 0;
   bottom: calc(var(--floor) + 6px);
   font-size: min(34vh, 21vw, 340px);
@@ -1182,34 +1255,39 @@
     left: auto;
   }
 
+  /* --room is what the words leave free above the road */
   .riding .set {
     width: auto;
     height: auto;
     max-width: 82vw;
-    max-height: min(40svh, 340px);
+    max-height: min(40svh, 340px, var(--room));
   }
 
   .riding .set-street {
     max-width: 88vw;
-    max-height: 21svh;
+    max-height: min(21svh, var(--room));
   }
 
   .riding .set-platform {
     max-width: 74vw;
-    max-height: 22svh;
+    max-height: min(22svh, var(--room));
   }
 
   .riding .set-mail {
-    max-height: 20svh;
+    max-height: min(20svh, var(--room));
   }
 
   .riding .set-kitchen {
-    max-height: 30svh;
+    max-height: min(30svh, var(--room));
   }
 
   .riding .cinema {
-    width: min(74vw, calc(30svh * 1.6));
+    width: min(74vw, 48svh, (var(--room) - 40px) * 1.6);
     padding-bottom: 40px;
+  }
+
+  .riding .ch-start .textlink {
+    display: none;
   }
 
   .riding .cinema > i {
@@ -1268,10 +1346,136 @@
   }
 }
 
-@media (max-width: 860px) and (max-height: 640px) {
-  .riding .ch-set {
-    opacity: 0.35;
-  }
+/* Small phones. The class comes from the height that is always visible, so nothing jumps
+   when the browser's address bar slides away. */
+.riding.compact {
+  --header: 58px;
+}
+
+.compact .ch-copy,
+.compact .ch-start .ch-copy {
+  top: calc(var(--header) + 8px);
+}
+
+.riding.compact .ch h1 {
+  font-size: clamp(29px, 9.3vw, 38px);
+}
+
+.riding.compact .ch h2 {
+  font-size: clamp(24px, 6.9vw, 31px);
+}
+
+.riding.compact .ch-copy > p:not(.kicker, .stack, .ch-app) {
+  margin-top: 9px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.riding.compact .ch-copy > .lead {
+  font-size: 15px !important;
+}
+
+.riding.compact .ch-copy .kicker {
+  margin-bottom: 9px;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+
+.riding.compact .ch-copy .actions {
+  margin-top: 13px;
+}
+
+.compact .ch-app {
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.compact .ch-app .app-mark {
+  width: 34px;
+  height: 34px;
+}
+
+.compact .ch-stats {
+  margin-top: 13px;
+}
+
+.riding.compact .big-email {
+  margin-top: 16px;
+}
+
+.riding.compact .miles {
+  bottom: 15px;
+}
+
+/* Tablets held upright */
+.tablet .story-header .wrap {
+  margin-inline: 44px;
+}
+
+.riding.tablet .ch-copy,
+.riding.tablet .ch-start .ch-copy {
+  left: 44px;
+  right: 44px;
+  top: calc(var(--header) + 40px);
+}
+
+.riding.tablet .ch h1 {
+  font-size: clamp(64px, 9.4vw, 78px);
+}
+
+.riding.tablet .ch h2 {
+  font-size: clamp(46px, 7vw, 58px);
+}
+
+.riding.tablet .ch-copy > p:not(.kicker, .stack, .ch-app) {
+  max-width: 54ch;
+  margin-top: 18px;
+  font-size: 18.5px;
+  line-height: 1.6;
+}
+
+.riding.tablet .ch-copy > .lead {
+  font-size: 20px !important;
+}
+
+.riding.tablet .ch-copy .actions {
+  margin-top: 28px;
+}
+
+.tablet .ch-stats {
+  max-width: 640px;
+  margin-top: 28px;
+}
+
+.tablet .ch-stats dt {
+  font-size: 32px;
+}
+
+.tablet .ch-stats dd {
+  font-size: 14px;
+}
+
+.riding.tablet .set {
+  max-height: min(40svh, 460px, var(--room));
+}
+
+.riding.tablet .set-street,
+.riding.tablet .set-mail {
+  max-height: min(26svh, var(--room));
+}
+
+.riding.tablet .set-platform {
+  max-height: min(32svh, var(--room));
+}
+
+.riding.tablet .ch-set {
+  right: 44px;
+}
+
+.riding.tablet .miles {
+  left: 44px;
+  right: 44px;
+  bottom: 38px;
 }
 
 /* short laptop windows */

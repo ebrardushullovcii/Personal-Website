@@ -23,6 +23,8 @@ const productCopy = (id, title, body) => {
       <p class="mono stack">${stackLine(item.stack)}</p>
       <div class="actions"><a class="btn btn-solid btn-sm" href="${item.primary.href}" target="_blank" rel="noreferrer">${escapeHtml(item.primary.label)}${arrowUpRight}</a><a class="btn btn-sm" href="${item.film.src}" target="_blank" rel="noreferrer" data-film data-poster="${item.film.poster}" data-title="${escapeHtml(item.name)} in ${item.film.seconds} seconds"><span class="play" aria-hidden="true"></span>Watch the film<span class="dim">${item.film.seconds} s</span></a></div>`;
 };
+// Only the stacked version shows these; on stage he is there himself.
+const still = (pose) => `<img class="ch-still" src="/assets/companion/${pose}.webp" alt="" width="232" height="200" loading="lazy" decoding="async" />`;
 const stats = (items) => `<dl class="ch-stats">${items.map(([value, label]) => `<div><dt class="display-num">${outcomeValue(value)}</dt><dd>${escapeHtml(label)}</dd></div>`).join("")}</dl>`;
 
 /* year: the numeral he rides past. x: where he stops on screen, 0 to 1. pose: what he does there.
@@ -34,7 +36,7 @@ export const chapters = [
       <h1>${words(profile.tagline)}</h1>
       <p class="lead">It took a call centre, a help desk, around a thousand businesses and some restaurant kitchens in Dubai to get here. Scroll, and I’ll take you the way I came.</p>
       <div class="actions">${mail}${resume}<a class="textlink" href="/facts/">Just the facts${arrow}</a></div>`,
-    set: "",
+    set: still("wave"),
   },
   {
     id: "y2016", year: "2016", label: "2016", x: 0.52, pose: "listen", road: "hill", sky: 1,
@@ -90,7 +92,7 @@ export const chapters = [
       <p>Full-time at AutomatedPros, and part-time Technical Lead at Nordri, where I am the only engineer on a Swiss services marketplace.</p>
       <p>Off the clock: building my own tools, cooking over charcoal, games, and walks with Yuna.</p>
       <div class="actions"><a class="btn btn-sm" href="/facts/#experience">Every role, in detail${arrow}</a></div>`,
-    set: sets.home(),
+    set: sets.home() + still("yuna-pet"),
   },
   {
     id: "contact", year: "You", label: "Contact", x: 0.62, pose: "send", road: "", sky: 9,
@@ -98,7 +100,7 @@ export const chapters = [
       <p>Open to senior full-stack and product engineering roles, working remotely from Prishtina.</p>
       <button class="big-email" type="button" data-copy="${profile.email}" aria-label="Copy email address ${profile.email}"><span class="big-email-text">${escapeHtml(profile.email.split("@")[0])}<span class="email-at" data-email-at>@</span>${escapeHtml(profile.email.split("@")[1])}</span><span class="big-email-hint mono" aria-live="polite">${icon("copy")}<span data-copy-label>Copy email address</span></span></button>
       <div class="actions"><a class="btn btn-solid" href="mailto:${profile.email}">Send an email${arrowUpRight}</a><a class="btn" href="${profile.linkedin}" target="_blank" rel="noreferrer">${icon("linkedin")}LinkedIn</a><a class="btn" href="${profile.github}" target="_blank" rel="noreferrer">${icon("github")}GitHub</a>${resume}</div>`,
-    set: sets.mailbox(),
+    set: sets.mailbox() + still("release"),
   },
 ];
 
@@ -153,7 +155,7 @@ export function render({ version }) {
             .map(
               (ch, index) => `
           <section class="ch${ch.product ? " ch-product" : ""}${index === 0 ? " ch-start" : ""}" id="${ch.id}" data-x="${ch.x}" data-pose="${ch.pose}" data-road="${ch.road}" data-sky="${ch.sky}" aria-label="${escapeHtml(ch.year || ch.label)}">
-            ${ch.year ? `<p class="ch-year${ch.year.length > 5 ? " long" : ""}" aria-hidden="${index > 0 && !/^\d/.test(ch.year)}">${escapeHtml(ch.year)}</p>` : ""}
+            ${ch.year ? `<p class="ch-year${/^\d/.test(ch.year) ? "" : " word"}${ch.year.length > 5 ? " long" : ""}" aria-hidden="${index > 0 && !/^\d/.test(ch.year)}">${escapeHtml(ch.year)}</p>` : ""}
             <div class="ch-copy">${ch.copy}</div>
             <div class="ch-set"${ch.product ? "" : ' aria-hidden="true"'}>${ch.set}</div>
           </section>`,
