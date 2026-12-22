@@ -2,7 +2,7 @@
 
 Source of [ebrar-dushullovci.netlify.app](https://ebrar-dushullovci.netlify.app): my portfolio site, generated from one content file by a small custom JavaScript build, with a separately reviewed resume PDF.
 
-![The last stop of the homepage: a car parked in snowy mountains at sunrise, next to a charcoal grill, me and my dog](.github/images/portfolio-preview.png)
+![The last stop of the homepage: a log cabin in snowy woods at sunrise, with a charcoal grill, me and my dog in front of it and my car parked beside it](.github/images/portfolio-preview.png)
 
 _The homepage in December 2026. [Open the website](https://ebrar-dushullovci.netlify.app)._
 
@@ -10,11 +10,12 @@ _The homepage in December 2026. [Open the website](https://ebrar-dushullovci.net
 
 There is no frontend framework. Content lives in `data.js`; `site.js` and `lib/html.js` render it. The static build writes the root `index.html` and deployable `dist/` folder. Netlify builds and publishes `main`.
 
-The front page is `designs/story/`, one trip with eleven stops. Scrolling moves it along the line: a train through the working years, an electric scooter out of the tunnel after hours, then a car all the way into the Alps. At a stop, scrolling makes time pass instead, so the whole trip is one day, from before sunrise to the next sunrise, and each stop has a small working model of what was built there.
+The front page is `designs/story/`, one trip with eleven stops. Scrolling moves it along the line: a train through the working years, an electric scooter out of the tunnel after hours, then a car through the Alps to a cabin in the woods. At a stop, scrolling makes time pass instead, so the whole trip is one day, from before sunrise to the next sunrise, and each stop has a small working model of what was built there.
 
 - `render.js` holds the stops, their words and the sentences in between
-- `train.js`, `scooter.js`, `seal.js`, `grill.js` and `snow.js` draw the things in the scene at build time, as SVG, from measurements of the real ones
-- `client/world.js` is the landscape: a WebGL shader without a single image, `client/ride.js` turns scroll position into place, light and vehicle, `client/exhibits.js` runs the models at the stops
+- `train.js`, `scooter.js`, `seal.js`, `drivein.js`, `grill.js` and `snow.js` draw the things in the scene at build time, as SVG, from measurements of the real ones
+- `cabin.js` and `woods.js` do the same for the cabin and its trees, which `scripts/draw-ending.mjs` saves as pictures; `clearing.js` puts them together
+- `client/world.js` is the landscape: a WebGL shader without a single image, `client/ride.js` turns scroll position into place, light and vehicle, `client/exhibits.js` runs the models at the stops, `client/ace.js` plays along with the clip at ClipVault
 
 With reduced motion, without JavaScript, or on a phone held sideways, the same stops are stacked, with three stills from the trip. The complete, plain page is `site.js`, published at `/facts/`.
 
