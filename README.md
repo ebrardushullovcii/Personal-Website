@@ -2,13 +2,15 @@
 
 Source of [ebrar-dushullovci.netlify.app](https://ebrar-dushullovci.netlify.app): my portfolio site, generated from one content file by a small custom JavaScript build, with a separately reviewed resume PDF.
 
-![Desktop portfolio homepage with an introduction and project previews](.github/images/portfolio-preview.png)
+![Portfolio homepage drawn as a restaurant kitchen, with a phone for placing an order and a kitchen screen showing it](.github/images/portfolio-preview.png)
 
 _The homepage in December 2026. [Open the website](https://ebrar-dushullovci.netlify.app)._
 
 ## How it is built
 
 There is no frontend framework. Content lives in `data.js`; `site.js` and `lib/html.js` render it. The static build writes the root `index.html` and deployable `dist/` folder. Netlify builds and publishes `main`.
+
+The front page is `designs/pass/`, a restaurant kitchen: visitors place an order and see it reach the kitchen screen, work hangs from the ticket rail, and the career prints as a receipt. It has its own stylesheet and script. The complete, plain page is `site.js`, published at `/facts/`.
 
 Fonts, images and icons are served from the site itself. Only the product clips and films come from a media host.
 

@@ -146,6 +146,7 @@
     return ticket;
   }
   // The strip of paper that carries the order across.
+  const FLIGHT = 430;
   async function fly() {
     if (calm.matches) return;
     const from = place.getBoundingClientRect();
@@ -161,18 +162,20 @@
     const x1 = into.left + cell * free + cell / 2 - 46;
     const y1 = into.top + 30;
     const lift = Math.min(y0, y1) - 46;
-    await slip.animate(
+    const flight = slip.animate(
       [
         { transform: `translate(${x0}px, ${y0}px) scale(.5) rotate(0deg)`, opacity: 0 },
         { transform: `translate(${x0}px, ${y0 - 40}px) scale(1) rotate(-4deg)`, opacity: 1, offset: 0.24 },
         { transform: `translate(${(x0 + x1) / 2}px, ${lift}px) rotate(7deg)`, opacity: 1, offset: 0.64 },
         { transform: `translate(${x1}px, ${y1}px) scale(.8) rotate(0deg)`, opacity: 0.9 },
       ],
-      { duration: 470, easing: "cubic-bezier(.45,.05,.4,1)", fill: "forwards" },
-    ).finished.catch(() => {});
-    slip.remove();
+      { duration: FLIGHT, easing: "cubic-bezier(.45,.05,.4,1)", fill: "forwards" },
+    );
+    // The ticket does not wait for the paper: a slow device may draw fewer frames, but the order still lands on time.
+    await wait(FLIGHT - 30);
+    flight.finished.catch(() => {}).then(() => slip.remove());
   }
-  async function send(byVisitor) {
+  async function send(byVisitor, start = performance.now()) {
     if (busy || !cart.size) return;
     busy = true;
     const lines = [...cart].map(([id, qty]) => {
@@ -180,7 +183,6 @@
       return [qty, name, note];
     });
     const sentAs = number;
-    const start = performance.now();
     me.pose("look-left");
     await fly();
     arrive(lines);
@@ -211,7 +213,8 @@
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     takeOver();
-    send(true);
+    // Counted from the tap itself, not from when the page got round to it.
+    send(true, event.timeStamp || undefined);
   });
   list.addEventListener("click", (event) => {
     const button = event.target.closest(".tk-done");
