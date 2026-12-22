@@ -4,11 +4,15 @@ Source of [ebrar-dushullovci.netlify.app](https://ebrar-dushullovci.netlify.app)
 
 ![Desktop portfolio homepage with an introduction and project previews](.github/images/portfolio-preview.png)
 
-_Current public homepage, captured in November 2026. [Open the website](https://ebrar-dushullovci.netlify.app)._
+_The homepage in December 2026. [Open the website](https://ebrar-dushullovci.netlify.app)._
 
 ## How it is built
 
 There is no frontend framework. Content lives in `data.js`; `site.js` and `lib/html.js` render it. The static build writes the root `index.html` and deployable `dist/` folder. Netlify builds and publishes `main`.
+
+Fonts, images and icons are served from the site itself. Only the product clips and films come from a media host.
+
+The small avatar that lives on the page is `companion.js`. He only stands on things that exist (a card, a ledge, the scroll rail), never crosses text, and holds still for visitors who prefer reduced motion. His poses are separate drawings, packed into one sprite sheet by `scripts/make-companion-sheet.mjs`.
 
 The root `index.html` is generated build output; edit its source files instead. [.gitattributes](.gitattributes) marks that file as generated for GitHub's language statistics.
 
@@ -22,18 +26,20 @@ npm run build   # generate index.html and dist/
 npm run dev     # build, then serve dist/ on http://127.0.0.1:4173
 ```
 
+The development server also has two pages that are never published: `/__lab` plays every avatar move on the real page, and `/__compare` puts the local build next to the live site.
+
 The public resume is maintained separately. Replace `assets/resume/Ebrar-Dushullovci-Resume.pdf` only with a newly reviewed public PDF, then rebuild. The old resume commands are retired and cannot overwrite the PDF.
 
 ## Checks
 
-`npm run check` checks local references in the built HTML/CSS, a stale-email pattern, and a fixed list of source/reference paths that must not appear in `dist/`. It does not inspect PDF or image contents, or repository history.
+`npm run check` checks the built site: local references in HTML/CSS, private contact details, source files that must not appear in `dist/`, duplicate ids, reduced-motion and no-JavaScript content, third-party fonts, that every surface the avatar uses is on the page, and that the published resume matches its source. It does not inspect image contents or repository history.
 
 ## Documentation
 
-- [Documentation index](docs/README.md)
 - [Build script](scripts/build-static.mjs)
 - [Public resume](assets/resume/Ebrar-Dushullovci-Resume.pdf)
 - [Built-site checks](scripts/check-site.mjs)
+- [Avatar](companion.js)
 
 ## Contributing
 

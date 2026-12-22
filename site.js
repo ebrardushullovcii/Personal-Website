@@ -1,5 +1,5 @@
 // "Journal" design: the main site. Renders index.html from data.js.
-import { accent, arrow, arrowUpRight, brandsFirst, chrono, collage, companion, diagram, dotnav, escapeHtml, head, icon, list, loopVideo, outcomeValue, rich, skill, stackLine, words } from "./lib/html.js";
+import { accent, arrow, arrowUpRight, brandsFirst, chrono, collage, companion, diagram, dotnav, escapeHtml, framing, head, icon, list, loopVideo, outcomeValue, rich, skill, stackLine, words } from "./lib/html.js";
 import {
   heroShots,
   about,
@@ -161,10 +161,10 @@ function products() {
           <article class="shelf-item" data-product="${escapeHtml(project.id)}">
             <a class="shelf-media${project.loop ? " has-loop" : ""} reveal-media" data-product-stage="${escapeHtml(project.id)}" href="${project.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true">
               <span class="shelf-view">
-                <img class="shelf-still" src="${project.loop?.poster || project.image}" alt="${escapeHtml(project.imageAlt)}" loading="lazy" decoding="async"${project.loop ? ` style="--zoom:${project.loop.zoom || 1};--pos:${project.loop.pos || (project.loop.zoom ? "50% 50%" : "0 0")}"` : ""} />
+                <img class="shelf-still" src="${project.loop?.poster || project.image}" alt="${escapeHtml(project.imageAlt)}" loading="lazy" decoding="async"${project.loop ? ` style="${framing(project.loop)}"` : ""} />
                 ${
                   project.loop
-                    ? loopVideo({ src: project.loop.src, webm: project.loop.webm, zoom: project.loop.zoom, pos: project.loop.pos }, "shelf-loop")
+                    ? loopVideo({ ...project.loop, poster: "" }, "shelf-loop")
                     : ""
                 }
               </span>
