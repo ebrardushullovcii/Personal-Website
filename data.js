@@ -9,7 +9,7 @@ export const profile = {
   "role": "Senior Full-Stack Software Engineer",
   "tagline": "I build software people use *at work*.",
   "description": "I’m Ebrar Dushullovci, a senior full-stack engineer in Prishtina, Kosovo. I’ve worked on .NET software, restaurant kitchen screens, testing platforms, self-hosted models and a Swiss services marketplace.",
-  "pitch": "I’ve been building web, mobile and desktop software for **more than seven years**, mostly in **TypeScript, React/Next.js, Node.js and C#/.NET**. At AutomatedPros I **lead teams of 3–5 engineers** on Orderific, which serves **thousands of restaurants**, and on our internal tools. Since August 2026 I’ve also been part-time technical lead and the only engineer at Nordri.",
+  "pitch": "I’ve been building web, mobile and desktop software for **more than seven years**, mostly in **TypeScript, React/Next.js, Node.js and C#/.NET**. At AutomatedPros I **lead teams of 3–5 engineers** on Orderific, which serves **thousands of restaurants**, and on our internal tools.",
   "email": "ebrar.dushullovci@gmail.com",
   "github": "https://github.com/ebrardushullovcii",
   "linkedin": "https://www.linkedin.com/in/ebrar-dushullovci/",
@@ -519,7 +519,7 @@ export const personalProjects = [
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.6f3d26ac.mp4",
       "poster": "/assets/projects/clipvault-loop.webp",
       "pos": "50% 50%",
-      "zoom": 1.2
+      "zoom": 1.06
     },
     "film": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-film.1fdf8224.mp4",
@@ -557,7 +557,7 @@ export const personalProjects = [
     },
     "summary": "A TV, anime and movie tracker for web and mobile. It follows your progress and upcoming episodes, with imports and shared watchlists. My friends and I use it every day.",
     "points": [
-      "Live on the web with Expo/React Native, TypeScript, and Convex; iOS and Android are built as mobile targets (not app-store releases).",
+      "Live on the web, built with Expo/React Native, TypeScript and Convex. There are iOS and Android builds too, but not in the app stores.",
       "It combines four media providers and recognizes the same episode in each. In a test with 203 titles, my rework cut the data it reads by about 84%."
     ],
     "stack": "Expo · React Native · TypeScript · Convex · NativeWind"
@@ -609,7 +609,7 @@ export const path = [
   { "year": "2019", "label": ".NET developer", "note": "An ERP migration, then desktop software for around 1,000 businesses." },
   { "year": "2021", "label": "Chief Experience Officer", "note": "Led customer experience and QA for Orderific." },
   { "year": "2023", "label": "Back to engineering", "note": "Senior full-stack, leading teams of 3–5." },
-  { "year": "2026", "label": "Technical Lead, too", "note": "Part-time at Nordri, a Swiss services marketplace." }
+  { "year": "2026", "label": "Technical lead", "note": "Part-time at Nordri, a Swiss marketplace for jobs around the house." }
 ];
 
 export const heroShots = [
@@ -658,7 +658,7 @@ export const heroShots = [
     "loop": {
       "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/clipvault-loop.6f3d26ac.mp4",
       "poster": "/assets/projects/clipvault-loop.webp",
-      "zoom": 1.2,
+      "zoom": 1.06,
       "pos": "50% 50%"
     }
   }
@@ -688,10 +688,10 @@ export const experience = [
     "company": "AutomatedPros",
     "mode": "Full-time / Remote",
     "current": true,
-    "summary": "Lead 3–5 engineers across projects, covering architecture, code reviews, and delivery on Orderific and internal engineering tools, while supporting self-hosted LLM serving.",
+    "summary": "I lead teams of 3–5 engineers on Orderific and our internal tools. I handle the architecture, code reviews and releases, and help run the LLMs we host ourselves.",
     "points": [
       {
-        "result": "Worked with the team to rewrite an Elixir/Phoenix codebase in Node.js because too few engineers could maintain the original stack."
+        "result": "My team and I rewrote an Elixir/Phoenix codebase in Node.js because too few engineers could maintain the original stack."
       }
     ]
   },
@@ -703,13 +703,13 @@ export const experience = [
     "end": null,
     "title": "Technical Lead",
     "company": "Nordri",
-    "mode": "Part-time, concurrent / Remote",
+    "mode": "Part-time / Remote",
     "current": true,
-    "summary": "Sole engineer and product decision owner for a Swiss services marketplace in invite-only user testing. Web, mobile and admin with TypeScript, Next.js, Expo/React Native, Convex and Stripe Connect.",
+    "summary": "A Swiss marketplace for jobs around the house, in invite-only testing. I decide what gets built and build all of it: web, mobile, admin and payments, with TypeScript, Next.js, Expo/React Native, Convex and Stripe Connect.",
     "points": [
       {
-        "result": "Designed recovery for partial failures between Stripe and Nordri’s records.",
-        "how": "Incoming webhook events are persisted before processing and retried. Payouts reserve a stable operation record before calling Stripe, so retries reuse it instead of starting a new payout."
+        "result": "An interrupted payout can be retried without paying twice.",
+        "how": "Each payout gets its own record before Stripe is called, and a retry uses that record instead of starting a new payout. Webhook events from Stripe are saved before they are processed, and retried if that fails."
       }
     ]
   },
@@ -722,16 +722,14 @@ export const experience = [
     "title": ".NET Consultant",
     "company": "Infotech L.L.C.",
     "mode": "Part-time consultancy / Remote",
-    "summary": "Provided .NET architecture reviews, planned modernization from .NET Framework to modern .NET, tuned SQL Server performance, right-sized AWS instances, and supported production incidents alongside my primary role.",
+    "alsoUsed": ["AWS"], // for the skills list; not mentioned in the text
+    "summary": "I stayed on as a consultant after my years there as a developer. I reviewed the architecture, planned the move from .NET Framework to modern .NET, made slow SQL Server queries faster and helped when something broke in production.",
     "points": [
       {
-        "result": "Profiled slow SQL Server workflows with execution plans, added missing indexes, replaced N+1 loops with set-based queries, and cut end-of-day reporting from minutes to seconds using precomputed report tables."
+        "result": "End-of-day reports went from minutes to seconds. I found the slow queries with execution plans, added missing indexes, replaced N+1 loops with set-based queries and precomputed the report tables."
       },
       {
-        "result": "Right-sized AWS instances and scheduled off-hours non-production shutdowns, and supported production incidents using runbooks and deployment rollback paths."
-      },
-      {
-        "result": "Mentored six junior developers through pairing and written playbooks, reducing onboarding from four weeks to ten days."
+        "result": "I mentored six junior developers with pairing and written guides, and got onboarding down from four weeks to ten days."
       }
     ]
   },
@@ -744,9 +742,9 @@ export const experience = [
     "title": "Chief Experience Officer",
     "company": "Orderific (AutomatedPros)",
     "mode": "Customer experience and QA leadership",
-    "summary": "Led customer experience and QA for Orderific, a product within AutomatedPros. Grew QA from two to five, selected its testing tools, introduced pre-release QA gates and automated regression checks for high-traffic flows, and translated recurring support and test findings into release priorities.",
+    "summary": "I ran customer experience and QA for Orderific, a product of AutomatedPros. I grew the QA team from two to five, chose its testing tools and made testing a required step before release, with automated checks for the most used features. Problems that kept coming up in support and QA helped decide what we fixed next.",
     "points": [
-      "Chose to return to hands-on engineering in July 2023 to focus on building products."
+      "In July 2023 I went back to engineering, to build products again."
     ]
   },
   {
@@ -758,10 +756,10 @@ export const experience = [
     "title": ".NET Developer",
     "company": "Infotech L.L.C.",
     "mode": "Full-time / Hybrid",
-    "summary": "Developed C# desktop business software with WPF, WinForms and SQL Server for a suite used by around 1,000 client businesses: POS, inventory, sales, automated invoicing and tax documents, restaurant orders, repair workshops and fuel-pump hardware control.",
+    "summary": "I worked on C# desktop software (WPF, WinForms, SQL Server) that around 1,000 businesses used for point of sale, inventory, sales, automated invoicing and tax documents, restaurant orders, repair shops and fuel-pump control.",
     "points": [
-      "Reduced car-repair parts lookup from 15 seconds to 2 seconds by replacing full-catalog client filtering with indexed SQL Server queries, pagination, and cached reference lists.",
-      "Led development of an ASP.NET MVC logistics and delivery web application covering registration, ordering, live tracking, and database tuning."
+      "The parts search for car repairs went from 15 seconds to 2. It used to load the whole catalog and filter it on the client. I moved the search into SQL Server, with indexes and pagination, and cached the reference lists.",
+      "I led the development of a delivery web app in ASP.NET MVC, with sign-up, orders and live tracking, and tuned its database."
     ]
   },
   {
@@ -773,7 +771,7 @@ export const experience = [
     "title": "Junior .NET Developer",
     "company": "CREA-KO",
     "mode": "First developer role",
-    "summary": "Contributed to migrating a web ERP from .NET Framework to ASP.NET Core MVC, refactoring frontend and backend modules and replacing deprecated NuGet packages to clear CI security warnings.",
+    "summary": "I helped move a web ERP from .NET Framework to ASP.NET Core MVC, cleaned up frontend and backend modules and replaced outdated NuGet packages that caused security warnings.",
     "points": []
   }
 ];
@@ -804,7 +802,7 @@ export const milestones = [
     "date": "2019-01",
     "label": "Became a developer",
     "short": "Became a developer",
-    "detail": "CREA-KO, migrating an ERP from .NET Framework to .NET Core MVC.",
+    "detail": "At CREA-KO, moving an ERP from .NET Framework to ASP.NET Core MVC.",
     "kind": "career"
   },
   {
@@ -834,7 +832,7 @@ export const milestones = [
     "date": "2026-01",
     "label": "ClipVault",
     "status": "Released Windows application",
-    "detail": "A C++/libobs replay buffer with an Electron/React editor, distributed as installer and portable releases on GitHub.",
+    "detail": "Saves game clips with a hotkey. The recorder is C++ with libobs, the editor Electron and React. Installer and portable version on GitHub.",
     "kind": "project",
     "url": "https://getclipvault.netlify.app",
     "image": "/assets/projects/clipvault-960.webp",
@@ -844,7 +842,7 @@ export const milestones = [
     "date": "2026-02",
     "label": "ShowTracker",
     "status": "Live on the web",
-    "detail": "TV, anime and movie tracking, live on the web. Expo/React Native and Convex, with iOS and Android as mobile targets.",
+    "detail": "A TV, anime and movie tracker, built with Expo/React Native and Convex. It’s live on the web. There are iOS and Android builds too, but not in the app stores.",
     "kind": "project",
     "url": "https://showtrackerapp.netlify.app",
     "image": "/assets/projects/showtracker-960.webp",
@@ -854,7 +852,7 @@ export const milestones = [
     "date": "2026-03",
     "label": "Nestor",
     "status": "In development",
-    "detail": "Electron/React job-search app in development, with typed IPC and resumable Playwright browser workflows.",
+    "detail": "A desktop app that finds jobs, scores how well they fit and tracks your applications. Built with Electron, React and Playwright.",
     "kind": "project",
     "url": "https://trynestor.netlify.app",
     "image": "/assets/projects/nestor-960.webp",
@@ -864,7 +862,7 @@ export const milestones = [
     "date": "2026-08",
     "label": "Started Nordri",
     "short": "Started Nordri",
-    "detail": "Technical Lead, part-time and concurrent. Swiss services marketplace in invite-only user testing.",
+    "detail": "Part-time technical lead. Nordri is a Swiss marketplace for jobs around the house, in invite-only testing.",
     "kind": "career"
   }
 ];

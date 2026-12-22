@@ -23,7 +23,7 @@ export { escapeHtml };
 // Where each tool shows up, read from the stack lines and role descriptions already on the page. Nothing is typed twice.
 const TOOL_ALIASES = { "C# / .NET": ["C#", ".NET"], "C++ (libobs)": ["C++"], "Tailwind CSS": ["Tailwind CSS", "NativeWind"] };
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const jobText = (job) => [job.summary, ...job.points.map((point) => (typeof point === "string" ? point : `${point.result} ${point.how || ""}`))].join(" ");
+const jobText = (job) => [job.summary, ...job.points.map((point) => (typeof point === "string" ? point : `${point.result} ${point.how || ""}`)), ...(job.alsoUsed || [])].join(" ");
 const usedIn = (item) => {
   const names = TOOL_ALIASES[item] || [item];
   const inText = (text) => names.some((name) => new RegExp(`(^|[\\s/(])${escapeRegExp(name)}(?! Native)(?=$|[\\s,.;/)])`).test(text));

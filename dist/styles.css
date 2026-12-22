@@ -2476,6 +2476,11 @@ html:not(.js) .shelf-loop {
   overflow: hidden;
 }
 
+/* this clip has titles close to its upper edge, so all of it is shown */
+[data-product="clipvault"] .shelf-view {
+  aspect-ratio: 16 / 9;
+}
+
 .shelf-still,
 .shelf-loop {
   position: absolute;

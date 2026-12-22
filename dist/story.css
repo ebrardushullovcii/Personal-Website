@@ -2116,14 +2116,6 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   width: 100%;
 }
 
-/* this clip has titles close to its upper edge, so all of it is shown */
-.ex-screen[data-product="clipvault"] .shelf-view {
-  aspect-ratio: 16 / 9;
-}
-
-.ex-screen[data-product="clipvault"] :is(.shelf-still, .shelf-loop) {
-  --zoom: 1.06 !important;
-}
 
 .riding .stop-product .show {
   width: min(47vw, 720px, calc((100svh - var(--floor) - 250px) * 1.62));
