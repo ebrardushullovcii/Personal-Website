@@ -153,6 +153,8 @@
     });
   };
 
+  window.addEventListener("portfolio:count", (event) => { if (!reduceMotion) countUp(event.detail.box); });
+
   /* ---------- reveal on scroll ---------- */
   const snapshotMode = new URLSearchParams(location.search).get("snapshot") === "1";
   if (snapshotMode) root.classList.add("snapshot-mode");

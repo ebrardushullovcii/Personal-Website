@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { createHash } from "node:crypto";
 import { dirname, extname, join, relative } from "node:path";
 import { renderIndex, renderNotFound } from "../site.js";
+import { render as renderPass } from "../designs/pass/render.js";
 import { profile } from "../data.js";
 import { designs } from "../designs/index.js";
 
@@ -31,18 +32,24 @@ const keepTogether = (html) =>
 
 // Pages: the main site plus every design variant under /designs/<slug>/.
 const pages = [];
-const indexHtml = keepTogether(renderIndex({ version, cssHref: "/styles.css" }));
+// The pass is the front door; the complete, plain page lives at /facts/.
+const indexHtml = keepTogether(renderPass({ version }));
+write("facts/index.html", keepTogether(renderIndex({ version, cssHref: "/styles.css" })));
+// It has its own stylesheet and shares only the font definitions.
+const fontFaces = readFileSync(join(root, "styles.css"), "utf8").match(/@font-face\s*\{[^}]+\}/g).join("\n");
+write("pass.css", `${fontFaces}\n${readFileSync(join(root, "designs/pass/pass.css"), "utf8")}`);
+write("pass.js", readFileSync(join(root, "designs/pass/pass.js"), "utf8"));
 writeFileSync(join(root, "index.html"), indexHtml.replaceAll("\r\n", "\n").replace(/^[ \t]+$/gm, ""));
 write("index.html", indexHtml);
 write("styles.css", readFileSync(join(root, "styles.css"), "utf8"));
 write("404.html", renderNotFound({ version, cssHref: "/styles.css" }));
-pages.push("index.html", "404.html", "styles.css");
+pages.push("index.html", "facts/index.html", "404.html", "styles.css", "pass.css");
 write("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${profile.siteUrl}/sitemap.xml\n`);
 const lastmod = new Date().toISOString().slice(0, 10);
 write(
   "sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    ["/"].map((path) => `  <url><loc>${profile.siteUrl}${path}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n") +
+    ["/", "/facts/"].map((path) => `  <url><loc>${profile.siteUrl}${path}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n") +
     `\n</urlset>\n`,
 );
 
@@ -82,7 +89,7 @@ for (const page of pages) {
     if (/^(#|%23|https?:|mailto:|data:|\/\/)/.test(ref)) continue;
     if (!ref.startsWith("/")) throw new Error(`Use root-absolute paths for local references (${page}): ${ref}`);
     const file = decodeURIComponent(ref.split("?")[0].split("#")[0]).slice(1);
-    if (!file || file.endsWith("/") || [".html", ".css", ".js"].includes(extname(file).toLowerCase()) || file.startsWith("designs/") || file.startsWith("canvas/")) continue;
+    if (!file || file.endsWith("/") || [".html", ".css", ".js"].includes(extname(file).toLowerCase()) || file.startsWith("designs/") || file.startsWith("canvas/") || file.startsWith("facts/")) continue;
     if (file.startsWith("assets/references/") || ["data.js", "site.js"].includes(file)) {
       throw new Error(`Refusing to publish source-only or reference asset: ${file}`);
     }
