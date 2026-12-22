@@ -2074,6 +2074,10 @@ html:not(.js) .shelf-loop {
   font-size: 14px;
 }
 
+.nb {
+  white-space: nowrap;
+}
+
 .display-num {
   display: block;
   font-family: var(--display);

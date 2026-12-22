@@ -25,9 +25,13 @@ const write = (path, contents) => {
   writeFileSync(join(dist, path), typeof contents === "string" ? contents.replaceAll("\r\n", "\n").replace(/^[ \t]+$/gm, "") : contents);
 };
 
+// Keeps "3–5" and "CREA-KO" on one line. Only running text: titles and SVG labels are left alone.
+const keepTogether = (html) =>
+  html.replace(/(<(?!\/?(?:title|text|tspan|style|script)\b)[a-z/][^>]*>)([^<]+)/gi, (_, tag, text) => tag + text.replace(/\d+–\d+|\b[A-Z]{2,}-[A-Z]{2,}\b/g, '<span class="nb">$&</span>'));
+
 // Pages: the main site plus every design variant under /designs/<slug>/.
 const pages = [];
-const indexHtml = renderIndex({ version, cssHref: "/styles.css" });
+const indexHtml = keepTogether(renderIndex({ version, cssHref: "/styles.css" }));
 writeFileSync(join(root, "index.html"), indexHtml.replaceAll("\r\n", "\n").replace(/^[ \t]+$/gm, ""));
 write("index.html", indexHtml);
 write("styles.css", readFileSync(join(root, "styles.css"), "utf8"));
