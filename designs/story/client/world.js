@@ -15,21 +15,22 @@ uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC;
 uniform vec4 uSun, uMoon;
 uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
 uniform vec2 uTun, uVia;
-uniform sampler2D uReg;
+uniform sampler2D uReg, uDice, uGrid;
 out vec4 outColor;
 
 float sat(float x){ return clamp(x, 0., 1.); }
-uint hu(uint x){ x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
-float h1(int a, int s){ return float(hu(uint(a) * 0x9E3779B1U + uint(s) * 0x85EBCA6BU) >> 8) * (1. / 16777215.); }
-float h2(ivec2 p, int s){ return float(hu(uint(p.x) * 0x9E3779B1U ^ hu(uint(p.y) * 0x85EBCA6BU + uint(s) * 0xC2B2AE35U)) >> 8) * (1. / 16777215.); }
-float n1(float x, int s){ float i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return mix(h1(int(i), s), h1(int(i) + 1, s), f); }
-float n2(vec2 p, int s){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); ivec2 q = ivec2(i);
-  return mix(mix(h2(q, s), h2(q + ivec2(1, 0), s), f.x), mix(h2(q + ivec2(0, 1), s), h2(q + ivec2(1, 1), s), f.x), f.y); }
+// Chance comes from two small tables of random numbers. Working it out here would be the same picture, but takes
+// some browsers seconds to prepare. h: one value per whole number, n: a smooth line or surface through them.
+float h1(int a, int s){ return texelFetch(uDice, ivec2(a & 1023, s & 127), 0).r; }
+float h2(ivec2 p, int s){ return texelFetch(uGrid, (p + ivec2(s * 37, s * 91)) & 255, 0).r; }
+float n1(float x, int s){ float i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return textureLod(uDice, vec2((i + f + .5) / 1024., (float(s & 127) + .5) / 128.), 0.).r; }
+float n2(vec2 p, int s){ vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return textureLod(uGrid, (i + f + .5 + vec2(s * 37, s * 91)) / 256., 0.).r; }
 float fbm(vec2 p, int s){ float v = 0., a = .5; for (int k = 0; k < 5; k++) { v += a * n2(p, s + k); p = p * 2.03 + vec2(17.3, 9.1); a *= .5; } return v; }
 float ridge(float x, int s){ float v = 0., a = .55; for (int k = 0; k < 6; k++) { float n = 1. - abs(2. * n1(x, s + k) - 1.); v += a * n * n; x = x * 2.07 + 11.7; a *= .45; } return v; }
 
 // What kind of country is this? r hills, g town, b desert towers, a alps. Read at the place each pixel will be at.
-vec4 region(float sx, float d){ float c = uCam + (sx - .5 * uRes.x) * min(1. / d, 1.7); return texture(uReg, vec2((c + uRegPad) / uRegLen, .5)); }
+// (textureLod: a plain texture() inside a loop makes some compilers unroll everything around it.)
+vec4 region(float sx, float d){ float c = uCam + (sx - .5 * uRes.x) * min(1. / d, 1.7); return textureLod(uReg, vec2((c + uRegPad) / uRegLen, .5), 0.); }
 
 float aa(){ return .8 / uPx; }
 
@@ -139,12 +140,13 @@ vec3 scene(vec2 p){
 
   /* the rest passes quickly enough to smear */
   float v = min(abs(uVel), 90.); int N = v > 3. ? 6 : 1;
-  { float d = .17; vec2 s = vec2(0.); if (up < 330. * uS) { for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 27. * uS + 3., 51, 16., 92., .3, vec2(5., 7.)); s /= float(N); }
-    vec3 m = mix(uLand, uHaze, .33); m = mix(m, uLow, .26 * (1. - smoothstep(0., 80. * uS, up)));
-    col = mix(col, m, s.x); col += warm(.2) * s.y * (.18 + .62 * uNight); }
-  { float d = .3; vec2 s = vec2(0.); if (up < 360. * uS) { for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 50. * uS + 6., 71, 24., 138., .36, vec2(6.5, 9.5)); s /= float(N); }
-    vec3 m = mix(uLand, uHaze, .12); m = mix(m, uLow, .13 * (1. - smoothstep(0., 70. * uS, up)));
-    col = mix(col, m, s.x); col += warm(.5) * s.y * (.16 + .74 * uNight); }
+  /* the far town, then the near one: the same few lines run twice */
+  if (up < 360. * uS) for (int row = 0; row < 2; row++) {
+    bool near = row == 1; float d = near ? .3 : .17; vec2 s = vec2(0.);
+    for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, near ? 50. * uS + 6. : 27. * uS + 3., near ? 71 : 51, near ? 24. : 16., near ? 138. : 92., near ? .36 : .3, near ? vec2(6.5, 9.5) : vec2(5., 7.));
+    s /= float(N);
+    vec3 m = mix(uLand, uHaze, near ? .12 : .33); m = mix(m, uLow, (near ? .13 : .26) * (1. - smoothstep(0., 75. * uS, up)));
+    col = mix(col, m, s.x); col += warm(near ? .5 : .2) * s.y * (.17 + (near ? .74 : .62) * uNight); }
   { float d = .56, c = 0.; if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 0.); c /= float(N); }
     col = mix(col, uLand * .62, c); }
 
@@ -173,11 +175,12 @@ vec3 tunnel(vec2 p){
   return w + vec3(1., .83, .58) * (lamp * 1.25 + pool * .17);
 }
 
-vec3 below(vec2 p){
+/* seen: what the wet ground mirrors at this point */
+vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
   float dn = p.y - uTrack, x = p.x + uCam, v = min(abs(uVel), 90.);
-  vec3 g = uLand * .34;
-  if (p.x > uTun.x && p.x < uTun.y) g = vec3(.018, .018, .023) + tunnel(vec2(p.x, uTrack - dn * 1.5)) * .2 * exp(-dn / 46.);
-  else if (p.x > uVia.x && p.x < uVia.y) {
+  vec3 g;
+  if (inside) g = vec3(.018, .018, .023) + seen * .2 * exp(-dn / 46.);
+  else if (bridge) {
     /* the ground falls away and stone arches carry the line */
     float W = 210. * uS, m = abs(mod(x, W) - .5 * W), r = W * .39, top = 26. * uS + r;
     float open = dn > top ? smoothstep(r + 1., r - 1., m) : smoothstep(r + 1., r - 1., length(vec2(m, dn - top)));
@@ -186,7 +189,7 @@ vec3 below(vec2 p){
     vec3 stone = mix(uLand * 1.5, uHaze * .6, .22) * (.72 + .28 * n2(vec2(x * .09, dn * .16), 8)); stone += uSunC * .1 * smoothstep(r + 7., r + 1., m) * step(top, dn);
     float course = smoothstep(.9, .5, abs(fract(dn / (11. * uS)) - .5) * 2.); stone *= .86 + .14 * course;
     g = mix(stone, valley, open * (1. - deck)); if (deck > .5) g = stone * 1.22;
-  } else { vec3 r = scene(vec2(p.x + sin(dn * .42 + uT * .8) * (1. + dn * .02), uTrack - dn * 1.3)); g += r * .3 * exp(-dn / (66. * uS)); }
+  } else g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
   /* sleepers and the rail itself */
   float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.));
   g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
@@ -196,17 +199,18 @@ vec3 below(vec2 p){
 
 void main(){
   vec2 p = vec2(gl_FragCoord.x, uRes.y * uPx - gl_FragCoord.y) / uPx;
-  vec3 col;
-  if (p.y > uTrack) col = below(p);
-  else {
-    bool inside = p.x > uTun.x && p.x < uTun.y;
-    col = inside ? tunnel(p) : scene(p);
-    if (uTun.y > -200. && uTun.x < uRes.x + 200. && !inside) {
-      /* the hillside and the stone mouth */
-      float dl = uTun.x - p.x, dr = p.x - uTun.y, dd = max(dl, dr), up = uTrack - p.y;
-      float hill = smoothstep(-2., 2., (uTrack * 1.12 - dd * 1.35 - 30. * n1((p.x + uCam) / 46., 6)) - up); col = mix(col, uLand * .7, hill);
-      if (dd > 0. && dd < 34.) { float block = step(.08, fract((up + 9. * step(17., dd)) / 38.)); col = mix(uLand * 1.5, uHaze * .5, .3) * (.72 + .28 * block) * (.8 + .2 * n2(p * .1, 2)); }
-    }
+  float dn = p.y - uTrack;
+  bool under = dn > 0., inside = p.x > uTun.x && p.x < uTun.y, bridge = under && !inside && p.x > uVia.x && p.x < uVia.y;
+  /* the landscape is worked out once per point: directly above the rails, mirrored below them */
+  vec2 q = !under ? p : inside ? vec2(p.x, uTrack - dn * 1.5) : vec2(p.x + sin(dn * .42 + uT * .8) * (1. + dn * .02), uTrack - dn * 1.3);
+  vec3 seen = vec3(0.);
+  if (inside) seen = tunnel(q); else if (!bridge) seen = scene(q);
+  vec3 col = under ? below(p, seen, inside, bridge) : seen;
+  if (!under && !inside && uTun.y > -200. && uTun.x < uRes.x + 200.) {
+    /* the hillside and the stone mouth */
+    float dl = uTun.x - p.x, dr = p.x - uTun.y, dd = max(dl, dr), up = -dn;
+    float hill = smoothstep(-2., 2., (uTrack * 1.12 - dd * 1.35 - 30. * n1((p.x + uCam) / 46., 6)) - up); col = mix(col, uLand * .7, hill);
+    if (dd > 0. && dd < 34.) { float block = step(.08, fract((up + 9. * step(17., dd)) / 38.)); col = mix(uLand * 1.5, uHaze * .5, .3) * (.72 + .28 * block) * (.8 + .2 * n2(p * .1, 2)); }
   }
   /* darker behind the words */
   vec2 uv = p / uRes; col *= mix(1., .46, uScrim * mix(smoothstep(.7, .16, uv.x), .82, uWide) * smoothstep(mix(1.02, .86, uWide), mix(.5, .4, uWide), p.y / uTrack));
@@ -217,23 +221,38 @@ void main(){
   outColor = vec4(col, 1.);
 }`;
 
-  const compile = (type, source) => {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader));
-    return shader;
-  };
   let U = {};
   let program;
+  let ready = false;
   let regions = [];
   let regionSpan = [0, 1];
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  // Compiling can take a while. It is only asked for here; asking whether it is done would freeze the page,
+  // so that waits until the browser says so.
   function build() {
+    ready = false;
     program = gl.createProgram();
-    gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+    const shaders = [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].map(([type, source]) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      return shader;
+    });
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
+    return new Promise((done, fail) => {
+      const look = () => {
+        if (gl.isContextLost()) return;
+        if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) { setTimeout(look, 30); return; }
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { fail(new Error(shaders.map((shader) => gl.getShaderInfoLog(shader)).join("") || gl.getProgramInfoLog(program))); return; }
+        connect();
+        ready = true;
+        done();
+      };
+      setTimeout(look, parallel ? 30 : 400);
+    });
+  }
+  function connect() {
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -246,9 +265,19 @@ void main(){
       const { name } = gl.getActiveUniform(program, i);
       U[name] = gl.getUniformLocation(program, name);
     }
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    gl.uniform1i(U.uReg, 0);
+    const table = (unit, name, wrap) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.uniform1i(U[name], unit);
+    };
+    let seed = 20190107;
+    const roll = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    table(1, "uDice", gl.REPEAT);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 1024, 128, 0, gl.RED, gl.FLOAT, Float32Array.from({ length: 1024 * 128 }, roll));
+    table(2, "uGrid", gl.REPEAT);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 256, 0, gl.RED, gl.FLOAT, Float32Array.from({ length: 256 * 256 }, roll));
+    table(0, "uReg", gl.CLAMP_TO_EDGE);
     if (regions.length) paintRegions();
   }
 
@@ -270,19 +299,19 @@ void main(){
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
   }
 
-  build();
-  let lost = false;
-  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); lost = true; });
-  canvas.addEventListener("webglcontextrestored", () => { lost = false; build(); });
+  const whenReady = build();
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); ready = false; });
+  canvas.addEventListener("webglcontextrestored", () => { build().catch(() => {}); });
 
   let W = 0;
   let H = 0;
   let px = 1;
   return {
+    whenReady,
     setRegions(list, span) {
       regions = list;
       regionSpan = span;
-      if (!lost) paintRegions();
+      if (ready) paintRegions();
     },
     resize(width, height, density) {
       W = width;
@@ -292,7 +321,7 @@ void main(){
       canvas.height = Math.round(height * density);
     },
     draw(s) {
-      if (lost || !W) return;
+      if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
       const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };

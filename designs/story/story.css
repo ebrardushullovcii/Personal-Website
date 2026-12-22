@@ -83,6 +83,7 @@
   gap: 11px;
   margin-bottom: 18px;
   line-height: 1.75;
+  text-wrap: wrap;
   color: #c9c3b9;
 }
 
@@ -1060,7 +1061,7 @@ html:not(.js) .seek canvas {
 
 .board a b {
   font-weight: 500;
-  color: #8d7a5c;
+  color: #a8936f;
 }
 
 .board a em {
@@ -1261,8 +1262,14 @@ html:not(.js) .seek canvas {
   pointer-events: none;
 }
 
-.riding .stop.is-on {
+.riding .stop.is-on,
+.riding .stop-start {
   pointer-events: auto;
+}
+
+/* out of sight until the ride knows where they are */
+.riding .stop:not(.stop-start) {
+  visibility: hidden;
 }
 
 .riding .copy {
@@ -1338,6 +1345,16 @@ html:not(.js) .seek canvas {
   opacity: 1;
   translate: 0 0;
 }
+
+/* the first screen needs no script to appear */
+.riding .stop-start .copy > * {
+  opacity: 1;
+  translate: 0 0;
+  animation: rise 820ms var(--ease-out) backwards;
+}
+
+.riding .stop-start .copy > :nth-child(2) { animation-delay: 60ms; }
+.riding .stop-start .copy > :nth-child(3) { animation-delay: 140ms; }
 
 .riding .show {
   position: absolute;

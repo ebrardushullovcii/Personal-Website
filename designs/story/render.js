@@ -164,6 +164,10 @@ const caseDialog = (item) => `
       </div>
     </dialog>`;
 
+// Runs before the first paint, so the first screen is laid out at once and never waits for the ride's own script.
+// The same sums as measure() in client/ride.js, which takes over from here.
+const boot = `(function(d,w,h){if(h<480||matchMedia("(prefers-reduced-motion: reduce)").matches)return;var p=w<861,t=p&&h<610,c=function(v,a,b){return Math.max(a,Math.min(b,v))},s=function(k,v){d.style.setProperty(k,v)};d.classList.add("riding");if(p)d.classList.add("on-phone");if(p&&h<880)d.classList.add("in-turns");if(t)d.classList.add("tiny");if(!p&&h<730)d.classList.add("low");s("--floor",Math.round(p?(t?76:92):c(h*.165,104,190))+"px");s("--s",c(h/900,.66,1.5));s("--size",p?(t?.5:c(w/600,.62,1)):c(h/900,.68,1.3))})(document.documentElement,innerWidth,innerHeight)`;
+
 export function render({ version }) {
   const description = `${profile.name} is a senior full-stack software engineer. Ride along: .NET, restaurant kitchens, test platforms, self-hosted models and a Swiss marketplace, stop by stop.`;
   return `<!doctype html>
@@ -172,7 +176,7 @@ export function render({ version }) {
     <meta name="color-scheme" content="dark" />
     ${head({
       profile, description, version, cssHref: "/styles.css", themeColor: "#070a16",
-      extraHead: `<link rel="stylesheet" href="/story.css?v=${version}" />\n    ${mediaCdn ? `<link rel="preconnect" href="${mediaCdn}" crossorigin />` : ""}`,
+      extraHead: `<link rel="stylesheet" href="/story.css?v=${version}" />\n    <script>${boot}</script>\n    ${mediaCdn ? `<link rel="preconnect" href="${mediaCdn}" crossorigin />` : ""}`,
     })}
   </head>
   <body class="story-page">

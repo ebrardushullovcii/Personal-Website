@@ -39,7 +39,7 @@
     bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0, 0.45, [0.55, 0.95, 0, 0]),
     night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.5, 0.8, 0, 0]),
     latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0, 0.3, [0.8, 0.5, 0, 0.25]),
-    alpsnight: sky("#060c20", "#16305c", "#8d86b4", "#4d6696", "#0b1424", "#c9b8ff", [0.4, 0.02, 20, 0.35], [0.7, 0.2, 16, 0.5], 0.85, 0.9, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
+    alpsnight: sky("#060c20", "#16305c", "#8d86b4", "#4d6696", "#0b1424", "#c9b8ff", [0.4, 0.02, 20, 0.35], [0.485, 0.2, 16, 0], 0.85, 0.9, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
     alps: sky("#0a1430", "#284672", "#dfa3a0", "#7688b2", "#0f192b", "#ffb2a0", [0.467, 0.14, 20, 0.55], [0.3, 0.1, 14, 0], 0.3, 0.72, 0.7, 0.75, 0.66, [0.8, 0.14, 0, 1]),
     finale: sky("#151936", "#5f3a5f", "#fba566", "#b9686a", "#1b1322", "#ffc27c", [0.5, 0.14, 32, 1], [0.3, 0.1, 14, 0], 0.12, 0.55, 1, 0, 0.72, [0.55, 0.8, 0, 0]),
   };
@@ -264,11 +264,13 @@
     cam = t ? cams[i] + travelled(t) * spans[i].far : cams[i];
     const intro = arriving ? clamp((now - arriving) / 2600, 0, 1) : 1;
     const glide = (1 - (1 - (1 - intro) ** 3)) * (W * 0.5 + 900 * size);
-    const v = ((cam - before) / dt) * 16.67;
+    // Jumping to another stop is not travelling: no blur, no spinning wheels.
+    const shifted = cam !== before;
+    const v = Math.abs(cam - before) > W * 1.1 ? 0 : ((cam - before) / dt) * 16.67;
     before = cam;
-    speed += (v - speed) * 0.25;
+    speed += (v - speed) * (1 - Math.exp(-dt / 58));
     if (Math.abs(speed) < 0.02) speed = 0;
-    const moved = speed !== 0 || stale || intro < 1;
+    const moved = shifted || speed !== 0 || stale || intro < 1;
 
     const here = t > 0.5 ? next : i;
     if (here !== active) enter(here);
@@ -340,7 +342,7 @@
     fore.forEach(({ el, every, at: offset, depth }) => {
       const near = clamp((Math.abs(speed) - 5) / 26, 0, 1) * (inside ? 0 : 1);
       if (el.near !== near) { el.near = near; el.style.opacity = (near * 0.9).toFixed(2); el.style.visibility = near ? "visible" : "hidden"; }
-      if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.abs(speed) / 22).toFixed(2)})`;
+      if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.min(70, Math.abs(speed)) / 22).toFixed(2)})`;
     });
     if (world && (moved || now - painted > 30)) {
       painted = now;
@@ -478,12 +480,13 @@
   root.classList.add("boarded");
   requestAnimationFrame(frame);
   // The landscape is compiled after the page has been painted, then fades in over a sky of the same colour.
-  setTimeout(() => {
-    try { world = createWorld($("[data-world]")); } catch (error) { console.warn("The landscape could not be drawn.", error); }
-    root.classList.toggle("plain", !world);
-    if (!world) return;
+  setTimeout(async () => {
+    const landscape = createWorld($("[data-world]"));
+    if (!landscape) return;
+    try { await landscape.whenReady; } catch (error) { console.warn("The landscape could not be drawn.", error); return; }
+    world = landscape;
     measure();
-    if (W) requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add("lit")));
+    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add("lit")));
   }, 60);
   window.__ride = { go: (i) => { go(i, false); shown = clamp(scrollY - top(), 0, total); }, to: (i, t, stay = 0) => { scrollTo({ top: top() + (t ? starts[i] + dwell[i] + spans[i].len * t : starts[i] + dwell[i] * stay), behavior: "instant" }); shown = clamp(scrollY - top(), 0, total); }, count: stops.length, at: () => ({ ...locate(shown), active, pose, speed: Number(speed.toFixed(1)), density, playing }) };
 })();
