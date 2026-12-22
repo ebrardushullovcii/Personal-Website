@@ -782,7 +782,7 @@
     const button = frame.querySelector("[data-diagram-sim]");
     if (!svg || !note) return;
     if (!hasHover) {
-      note.dataset.default = "Tap a node to see what it does";
+      note.dataset.default = "Tap a box to see what it does";
       note.textContent = note.dataset.default;
     }
     const nodes = [...frame.querySelectorAll(".dg-node, .dg-mnode")];

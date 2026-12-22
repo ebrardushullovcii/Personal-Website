@@ -1060,6 +1060,37 @@ html:not(.js) .seek canvas {
   display: none;
 }
 
+/* ShowTracker's screen stands in a drive-in: neon on top, steel legs, and the cars that were there first */
+.drivein,
+.d-lot {
+  display: none;
+}
+
+.d-sign text {
+  font-family: var(--display);
+  font-size: 84px;
+  font-weight: 800;
+}
+
+.d-sign .d-now,
+.d-sign .d-title {
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  fill: #b4262a;
+}
+
+.d-sign .d-title {
+  font-size: 25px;
+  letter-spacing: 0.17em;
+  fill: #14151b;
+}
+
+.d-bulbs circle {
+  fill: #ffd793;
+}
+
 /* the last platform: a chalkboard, the grill, and the two of us. --u is its scale */
 .ex-bench {
   --u: 1;
@@ -1244,6 +1275,13 @@ html:not(.js) .seek canvas {
 .smoke i:nth-child(4) { animation-delay: -3.9s; }
 .smoke i:nth-child(5) { animation-delay: -5.2s; }
 .smoke i:nth-child(6) { animation-delay: -6.5s; }
+
+@keyframes smoke-low {
+  0% { opacity: 0; transform: translate(6px, 10px) scale(0.4); }
+  16% { opacity: 0.7; }
+  50% { opacity: 0.34; transform: translate(calc(-10px * var(--u)), calc(-62px * var(--u))) scale(1, 1.1); }
+  100% { opacity: 0; transform: translate(calc(-46px * var(--u)), calc(-128px * var(--u))) scale(1.6, 1.3); }
+}
 
 @keyframes smoke {
   0% { opacity: 0; transform: translate(6px, 10px) scale(0.4); }
@@ -1781,6 +1819,11 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
     display: none;
   }
 
+  /* a headline may run on into the free space beside it */
+  .riding .copy h2 {
+    margin-right: -4.4vw;
+  }
+
   .riding .stop-start .copy-kicker span::first-line {
     white-space: nowrap;
   }
@@ -2013,6 +2056,144 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   width: auto;
 }
 
+/* the drive-in */
+.riding .drivein {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.riding .is-cinema .shelf-media {
+  position: relative;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 0 0 0 6px #07080c, 0 0 0 8px #3b4252, 0 0 150px -8px var(--glow), 0 0 60px -14px rgba(255, 226, 214, 0.5);
+}
+
+.d-sign,
+.d-legs,
+.d-ray,
+.d-pool {
+  position: absolute;
+}
+
+.d-sign {
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.d-legs {
+  left: 0;
+  top: calc(100% + 6px);
+  width: 100%;
+  height: calc(66px * var(--s));
+}
+
+/* what the projector sends over from somewhere behind the car. It gives way to the words */
+.d-ray {
+  right: 100%;
+  top: 0;
+  bottom: 0;
+  width: calc(420px * var(--s));
+  background: linear-gradient(90deg, transparent, rgba(236, 226, 255, 0.045) 45%, rgba(246, 236, 255, 0.2));
+  clip-path: polygon(0 37%, 100% 0, 100% 100%, 0 43%);
+}
+
+.d-pool {
+  left: -9%;
+  right: -9%;
+  top: calc(100% + 42px * var(--s));
+  height: calc(56px * var(--s));
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 196, 196, 0.34), rgba(255, 150, 150, 0.1) 55%, transparent);
+}
+
+.is-on :is(.d-ray, .d-pool) {
+  animation: film-light 5.2s steps(1) infinite;
+}
+
+@keyframes film-light {
+  0%, 100% { opacity: 1; }
+  9% { opacity: 0.78; }
+  17% { opacity: 0.93; }
+  31% { opacity: 0.7; }
+  38% { opacity: 1; }
+  56% { opacity: 0.86; }
+  63% { opacity: 0.74; }
+  80% { opacity: 0.95; }
+}
+
+.riding .d-lot {
+  position: absolute;
+  z-index: 1;
+  left: 2.5%;
+  right: 2.5%;
+  bottom: calc(-86px * var(--s) / var(--fit, 1));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+/* on a phone they stand further back, on the bank they built for it */
+.d-bank {
+  display: none;
+}
+
+.d-car {
+  width: calc(140px * var(--s));
+  height: auto;
+  overflow: visible;
+}
+
+.d-speaker {
+  width: calc(25px * var(--s));
+  height: auto;
+}
+
+.d-car.is-braking {
+  --lamp: #ff4034;
+}
+
+.is-braking .d-lamps {
+  filter: drop-shadow(0 0 5px rgba(255, 62, 48, 0.9));
+}
+
+/* old neon, buzzing a little when he parks */
+.parked :is(.d-neon, .d-glow) {
+  animation: neon 1700ms 380ms steps(1);
+}
+
+@keyframes neon {
+  0% { opacity: 0.25; }
+  6% { opacity: 0.95; }
+  11% { opacity: 0.2; }
+  24% { opacity: 0.8; }
+  28% { opacity: 0.35; }
+  36% { opacity: 1; }
+  63% { opacity: 0.5; }
+  67%, 100% { opacity: 1; }
+}
+
+.d-bulbs circle {
+  opacity: 0.4;
+}
+
+.is-on .d-bulbs circle {
+  animation: chase 960ms calc(var(--n) * 320ms) steps(1) infinite;
+}
+
+@keyframes chase {
+  0% { opacity: 1; }
+  34%, 100% { opacity: 0.4; }
+}
+
+.riding #showtracker .show::before,
+.riding #showtracker .show::after {
+  display: none;
+}
+
 /* the string of bulbs lights this one */
 .riding #contact .lamp:nth-of-type(2) {
   display: none;
@@ -2047,6 +2228,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   font-size: clamp(30px, min(3.9vw, 7vh), 66px);
   line-height: 1.12;
   text-shadow: 0 2px 26px rgba(5, 6, 14, 0.42);
+  text-wrap: balance;
   opacity: 0;
   visibility: hidden;
 }
@@ -2066,8 +2248,8 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   text-shadow: 0 0 60px rgba(255, 196, 120, 0.35);
 }
 
-/* the promise gets its own line */
-.in-tunnel span:not(.em) + .em::before {
+/* what it all comes down to gets its own line */
+:is(.beat, .in-tunnel) span:not(.em) + .em::before {
   content: "\a";
   white-space: pre;
 }
@@ -2390,7 +2572,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   opacity: 0;
 }
 
-/* off the scooter: at his desk, in his chair, looking closely */
+/* off the scooter: at his desk, on the bonnet, looking closely */
 .riding .act {
   visibility: visible;
 }
@@ -2401,6 +2583,29 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   top: -190px;
   transform: scale(1.18);
   transform-origin: 112px 190px;
+}
+
+/* in front of the car he sits on */
+.riding .act.up {
+  z-index: 5;
+}
+
+.act.up::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -50px;
+  top: -55px;
+  width: 112px;
+  height: 24px;
+  background: radial-gradient(50% 50% at 46% 50%, rgba(12, 13, 24, 0.62), rgba(12, 13, 24, 0.22) 60%, transparent);
+  rotate: 7deg;
+  opacity: 0;
+  transition: opacity 260ms var(--ease);
+}
+
+.act.up.on::before {
+  opacity: 1;
 }
 
 .act .him {
@@ -2909,6 +3114,15 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 @media (min-width: 861px) and (max-width: 1180px) {
+  .riding .stop-product .actions {
+    flex-wrap: nowrap;
+    gap: 9px;
+  }
+
+  .riding .stop-product .actions .dim {
+    display: none;
+  }
+
   .riding .stage,
   .riding .story-page .story-header .wrap {
     --edge: 34px;
@@ -3038,9 +3252,20 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   }
 
   .stats {
-    grid-template-columns: 0.8fr 1.3fr 1fr;
+    grid-template-columns: 0.7fr 1.16fr 1.14fr;
     justify-content: stretch;
     gap: 14px;
+  }
+
+  .stats[data-count="2"] {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 30px;
+  }
+
+  /* low enough to stay out of the words */
+  .riding .smoke i {
+    animation-name: smoke-low;
   }
 
   .stats dt {
@@ -3140,6 +3365,28 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
     opacity: 1;
     visibility: inherit;
     translate: 0 0;
+  }
+
+  .d-bank {
+    position: absolute;
+    left: -8%;
+    right: -8%;
+    top: calc(100% + 78px * var(--s) / var(--fit, 1));
+    display: block;
+    height: calc((176px * var(--size) + 12px - 100px * var(--s)) / var(--fit, 1));
+    border-radius: 50% 50% 0 0 / 16px 16px 0 0;
+    background: linear-gradient(color-mix(in srgb, var(--lit) 70%, #fff), color-mix(in srgb, var(--shade) 80%, #fff) 12%, var(--shade) 34%, #10142a 92%);
+  }
+
+  /* on a phone this one can end up on the brightest strip of the sky */
+  .riding .stop:not(.stop-product) .actions .textlink {
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: rgba(12, 11, 20, 0.34);
+  }
+
+  .riding .stop:not(.stop-product) .actions .textlink::after {
+    display: none;
   }
 
   /* a product's three links share one line */
@@ -3621,6 +3868,35 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 @media (max-width: 388px) {
+  .o-node {
+    padding-inline: 8px;
+  }
+
+  .o-table {
+    width: 70px;
+  }
+
+  .o-service {
+    width: 84px;
+  }
+
+  .o-kitchen {
+    width: 108px;
+  }
+
+  .o-wire {
+    min-width: 12px;
+  }
+
+  .stats {
+    grid-template-columns: 0.66fr 1.08fr 1.22fr;
+    gap: 10px;
+  }
+
+  .riding .stats dd {
+    font-size: 11.5px;
+  }
+
   .riding .stop-product .actions {
     gap: 7px;
   }
@@ -3649,6 +3925,31 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 
 /* the narrowest */
 @media (max-width: 350px) {
+  .riding .stop:not(.stop-product) .actions {
+    gap: 7px;
+  }
+
+  .riding .stop:not(.stop-product) .actions .textlink {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .o-table {
+    width: 62px;
+  }
+
+  .o-service {
+    width: 77px;
+  }
+
+  .o-kitchen {
+    width: 97px;
+  }
+
+  .o-wire {
+    min-width: 8px;
+  }
+
   .riding .stop-product .actions .btn-sm {
     padding-inline: 9px;
   }

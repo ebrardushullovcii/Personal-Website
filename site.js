@@ -102,7 +102,7 @@ function sectionHead(num, eyebrow, title, muted, intro = "") {
 // Hint, optional simulation, and the narrow-screen scroll buttons shared by every system diagram.
 const diagramCaption = (spec) => `
               <figcaption class="mono">
-                <span class="diagram-caption-label" data-diagram-note data-default="Hover a node to see what it does">Hover a node to see what it does</span>
+                <span class="diagram-caption-label" data-diagram-note data-default="Hover over a box to see what it does">Hover over a box to see what it does</span>
                 ${spec.sim ? `<button type="button" class="sim-btn" data-diagram-sim="${escapeHtml(spec.sim)}"><span class="sim-dot" aria-hidden="true"></span>${escapeHtml(spec.simLabel)}</button>` : ""}
               </figcaption>`;
 
@@ -246,8 +246,7 @@ function experienceSection() {
         </div>
       </div>
       <div class="wrap work-method" aria-labelledby="loop-title">
-        <p class="kicker reveal">How I work</p>
-        <h3 id="loop-title" class="display-3 reveal-words">${words("Three things I do on every project.")}</h3>
+        <h3 id="loop-title" class="kicker reveal">How I work</h3>
         <ol class="method-steps">${workflow.map((step, i) => `<li class="reveal" style="--i:${i * 2}"><span class="method-num mono">0${i + 1}</span><h4>${escapeHtml(step.title)}</h4><p>${escapeHtml(step.body)}</p></li>`).join("")}</ol>
       </div>
       <div class="wrap skills-block" aria-labelledby="skills-title">

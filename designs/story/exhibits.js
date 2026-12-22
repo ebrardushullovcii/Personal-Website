@@ -2,6 +2,7 @@
 // The markup below is the finished state, so it also reads correctly without JavaScript.
 import { escapeHtml, framing, loopVideo } from "../../lib/html.js";
 import { personalProjects } from "../../data.js";
+import { drivein, lot } from "./drivein.js";
 import { bag, bulbs, grill } from "./grill.js";
 
 const frame = (id, title, note, body, caption) => `<figure class="exhibit ex-${id}" data-exhibit="${id}">
@@ -19,7 +20,7 @@ const lane = (kind, title, time, sql, text) => `<div class="seek is-${kind}" dat
 export const lookup = () =>
   frame(
     "lookup", "Parts lookup", "real time, sample data",
-    `<div class="seeks">${lane("before", "Before", "15.0 s", "SELECT * FROM Parts", "Load the whole catalog, then filter it on the desktop.")}${lane("after", "After", "2.0 s", "WHERE Name LIKE @term", "Search the index, fetch one page and keep the rest cached.")}</div>${run("Search again")}`,
+    `<div class="seeks">${lane("before", "Before", "15.0 s", "SELECT * FROM Parts", "Load every part, then search.")}${lane("after", "After", "2.0 s", "WHERE Name LIKE @term", "Search first, then load one page of matches.")}</div>${run("Search again")}`,
     "The same parts search at a repair-shop counter. Both clocks run in real time.",
   );
 
@@ -36,17 +37,17 @@ export const orders = () =>
         <div class="o-wire" data-wire="out"><i></i><em data-wire-note>open socket</em></div>
         <div class="o-node o-kitchen"><strong>Kitchen screen</strong><ol data-tickets>${ticket(411, ["1 flatbread", "2 lemonade"])}${ticket(412, ["2 skewers", "1 lemonade"])}</ol></div>
       </div>${run("Send an order", "data-run")}`,
-    "Before, every screen kept checking for new orders. Now each order is pushed the moment it’s placed.",
+    "With polling, screens keep asking for orders. With a WebSocket, orders come straight to them.",
   );
 
 /* a batch of checks, and what happens to the ones that fail */
 const suites = ["Ordering", "Kitchen", "Payments", "Delivery", "Menus", "Reports"];
 export const tests = () =>
   frame(
-    "tests", "Regression batch", "sample data",
+    "tests", "A test run", "sample data",
     `<div class="t-grid"><ul class="t-names" aria-hidden="true">${suites.map((name) => `<li>${name}</li>`).join("")}</ul><canvas data-matrix width="420" height="186" aria-hidden="true"></canvas></div>
-      <div class="t-foot"><p class="t-count"><span><b data-passed>298</b>passed</span><span><b data-failed class="bad">2</b>failed</span></p><ul class="t-tickets" data-found><li><b>Ticket opened</b>Payments: refund rounding</li><li><b>Ticket opened</b>Menus: hidden item still orderable</li></ul></div>${run("Run the batch")}`,
-    "Results come in while the batch runs. Each failed test opens a ticket.",
+      <div class="t-foot"><p class="t-count"><span><b data-passed>298</b>passed</span><span><b data-failed class="bad">2</b>failed</span></p><ul class="t-tickets" data-found><li><b>Ticket opened</b>Payments: refund rounding</li><li><b>Ticket opened</b>Menus: hidden item still orderable</li></ul></div>${run("Run the tests")}`,
+    "Results come in while the tests are still running.",
   );
 
 /* a frame, its structure, and the code that comes out */
@@ -70,7 +71,7 @@ export const figma = () =>
         <ul class="f-tree" aria-hidden="true"><li data-part="card">Card<ul><li data-part="photo">Photo</li><li data-part="title">Title</li><li data-part="price">Price</li><li data-part="button">AddButton</li></ul></li></ul>
         <pre class="f-code" aria-hidden="true">${code.map(([line, part], i) => `<span data-part="${part}" style="--l:${i}">${line}</span>`).join("")}</pre>
       </div>${run("Generate again")}`,
-    "A nested Figma frame becomes a component tree, then a React component.",
+    "First the design, then its parts, then the code.",
   );
 
 /* requests finding a server that answers */
@@ -79,7 +80,7 @@ export const models = () =>
     "models", "Model gateway", "illustration",
     `<div class="m-flow"><div class="m-in"><span>Agents</span><span>IDEs</span></div><svg class="m-wires" viewBox="0 0 360 210" aria-hidden="true"><path data-w="a" d="M0 66C40 66 44 105 92 105"/><path data-w="b" d="M0 144C40 144 44 105 92 105"/><path data-w="vllm" d="M196 105C250 105 250 34 360 34"/><path data-w="llama" d="M196 105H360"/><path data-w="hosted" class="fallback" d="M196 105C250 105 250 176 360 176"/><g data-beads></g></svg><div class="m-router"><strong>LiteLLM</strong><small>behind NGINX</small></div>
         <ul class="m-servers"><li data-server="vllm"><strong>vLLM</strong><small data-state>answering</small><i class="m-load"><b></b></i></li><li data-server="llama"><strong>llama.cpp</strong><small data-state>answering</small><i class="m-load"><b></b></i></li><li data-server="hosted" class="is-spare"><strong>Hosted API</strong><small data-state>standing by</small><i class="m-load"><b></b></i></li></ul></div>
-      <p class="m-out"><span data-tokens>Three checks failed in this run. All of them touch refunds, so I would start there.</span></p>${run("Take a server down")}`,
+      <p class="m-out"><span data-tokens>All three failed tests are about refunds, so start there.</span></p>${run("Take a server down")}`,
     "When one server stops answering, requests move to the next one.",
   );
 
@@ -97,12 +98,13 @@ export const job = () =>
 /* my own products, on a trackside screen */
 export const screen = (id) => {
   const item = personalProjects.find((project) => project.id === id);
-  return `<div class="exhibit ex-screen" data-product="${id}"><a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><p class="ex-lamps" aria-hidden="true"><i></i><i></i><i></i></p></div>`;
+  const cinema = id === "showtracker";
+  return `<div class="exhibit ex-screen${cinema ? " is-cinema" : ""}" data-product="${id}">${cinema ? drivein() : ""}<a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><p class="ex-lamps" aria-hidden="true"><i></i><i></i><i></i></p>${cinema ? lot() : ""}</div>`;
 };
 
 /* the last platform: off the clock, with the grill on */
 export const bench = () => `<div class="exhibit ex-bench" data-exhibit="grill">${bulbs()}
-      <div class="today"><p>Off the clock</p><ul><li>My own tools</li><li>Cooking over charcoal</li><li>Games</li><li>Walks with Yuna</li></ul></div>
+      <div class="today"><p>Off the clock</p><ul><li>Building my own apps</li><li>Cooking over charcoal</li><li>Games</li><li>Walks with Yuna</li></ul></div>
       ${bag()}
       <button type="button" class="grill" data-run><span class="smoke" aria-hidden="true">${"<i></i>".repeat(6)}</span><span class="heat" aria-hidden="true"></span>${grill()}<span class="sparks" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="tip" data-tip>Turn the skewers</span></button>
       <div class="us"><img src="/assets/companion/ride-yuna.webp" alt="Me next to the grill with Yuna, my Pomeranian" width="224" height="192" loading="lazy" decoding="async" /></div></div>`;

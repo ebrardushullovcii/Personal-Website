@@ -838,9 +838,9 @@ const Exhibits = (() => {
     evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.474, 0.52, 17, 0.95], 0.72, 0.95, 0.7, 0, 0.5, [0.55, 0.95, 0, 0.32]),
     bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.482, 0.26, 16, 0.95], 0.85, 1, 0.6, 0.12, 0.45, [0.6, 0.85, 0, 0.38]),
     night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.487, 0.135, 16, 1], 1, 1, 0.45, 0, 0.3, [0.55, 0.8, 0, 0.44]),
-    snownight: sky("#050812", "#0e152d", "#2f3d6a", "#222f55", "#070a13", "#7f93ff", [0.6, -0.2, 20, 0.1], [0.65, 0.12, 16, 0.85], 0.75, 1, 0.6, 0.45, 0.34, [0.65, 0.7, 0, 0.54]),
-    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.81, 0.13, 16, 0.95], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
-    alpsnight: sky("#060c20", "#16305c", "#7d7cb0", "#4a6494", "#0b1424", "#c9b8ff", [0.42, -0.08, 20, 0.25], [1.02, 0.36, 16, 0], 0.85, 0.94, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
+    snownight: sky("#050812", "#0e152d", "#2f3d6a", "#222f55", "#070a13", "#7f93ff", [0.6, -0.2, 20, 0.1], [0.925, 0.15, 16, 0.85], 0.75, 1, 0.6, 0.45, 0.34, [0.65, 0.7, 0, 0.54]),
+    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.962, 0.21, 16, 0.95], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
+    alpsnight: sky("#060c20", "#16305c", "#7d7cb0", "#4a6494", "#0b1424", "#c9b8ff", [0.42, -0.08, 20, 0.25], [1.02, 0.44, 16, 0], 0.85, 0.94, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
     alps: sky("#081128", "#1f3b69", "#bb93b2", "#6680ad", "#0d1728", "#ffa99c", [0.452, 0, 20, 0.42], [0.3, 0.1, 14, 0], 0.45, 0.82, 0.7, 0.75, 0.6, [0.8, 0.14, 0, 1]),
     finale: sky("#101837", "#4b3c70", "#f79c74", "#87789f", "#151626", "#ffb274", [0.47, 0.1, 28, 0.95], [0.3, 0.1, 14, 0], 0.16, 0.68, 0.9, 0.5, 0.78, [0.8, 0.16, 0, 1]),
   };
@@ -854,8 +854,8 @@ const Exhibits = (() => {
     evening: { top: rgb("#060a1a"), mid: rgb("#151b43"), low: rgb("#3f3a70"), haze: rgb("#2f2f5e"), at: [0.52, -0.14, 20, 0.16], moon: [0.48, 0.29, 16, 0.95], stars: 0.92, night: 1 },
     bluehour: { top: rgb("#040714"), mid: rgb("#0d1738"), low: rgb("#2a3d70"), haze: rgb("#1f2f58"), moon: [0.575, 0.125, 16, 1], stars: 1 },
     night: { top: rgb("#04060f"), mid: rgb("#0c122a"), low: rgb("#2b3664"), haze: rgb("#1e284e"), moon: [0.64, 0.12, 16, 0.95], cloud: 0.6 },
-    snownight: { moon: [0.8, 0.128, 16, 0.95], stars: 0.95, cloud: 0.45, snow: 0.6 },
-    latenight: { top: rgb("#050a18"), mid: rgb("#11253f"), low: rgb("#3a6076"), haze: rgb("#274358"), moon: [0.97, 0.235, 16, 0.8], stars: 0.85 },
+    snownight: { moon: [0.958, 0.2, 16, 0.95], stars: 0.95, cloud: 0.45, snow: 0.6 },
+    latenight: { top: rgb("#050a18"), mid: rgb("#11253f"), low: rgb("#3a6076"), haze: rgb("#274358"), moon: [0.985, 0.33, 16, 0.8], stars: 0.85 },
     alps: { top: rgb("#122350"), mid: rgb("#3b5d90"), low: rgb("#f3b49d"), haze: rgb("#8794ba"), land: rgb("#121c2f"), sun: rgb("#ffc3a0"), at: [0.468, 0.225, 22, 0.8], stars: 0.06, night: 0.5, scrim: 0.86 },
     finale: { top: rgb("#17234f"), mid: rgb("#604e86"), low: rgb("#ffba82"), haze: rgb("#9385b2"), land: rgb("#191a2b"), sun: rgb("#ffcb88"), at: [0.492, 0.245, 31, 0.95], stars: 0.04, night: 0.5, scrim: 0.86 },
   };
@@ -994,10 +994,20 @@ const Exhibits = (() => {
     // On a tall phone or an upright tablet, where both are shown at once, everything makes room for the words above it.
     $$(".exhibit:not(.ex-bench)").forEach((el) => {
       el.style.transform = "";
-      if (el.classList.contains("ex-screen") && (turns || !phone)) return;
+      const cinema = el.classList.contains("is-cinema");
+      if (el.classList.contains("ex-screen") && ((turns && !cinema) || !phone)) return;
       const copy = $(".copy", el.closest(".stop"));
       const kicker = $(".copy-kicker", copy);
       const box = el.parentElement;
+      if (cinema) {
+        // The neon on its roof needs room as well: under the headline, or under everything he says.
+        const title = $("h2", copy);
+        const free = box.offsetTop + box.offsetHeight - copy.offsetTop - (turns ? title.offsetTop + title.offsetHeight + 6 : copy.offsetHeight + 20);
+        const whole = clamp(free / (el.offsetHeight + el.offsetWidth * 0.194 + 6), 0.5, 1);
+        el.style.transform = `scale(${whole.toFixed(3)})`;
+        el.style.setProperty("--fit", whole.toFixed(3));
+        return;
+      }
       // Elsewhere it only has to stay clear of the header.
       const space = turns ? T - 176 * size - 12 - (copy.offsetTop + kicker.offsetTop + kicker.offsetHeight + 8) : box.offsetTop + box.offsetHeight - (phone ? copy.offsetTop + copy.offsetHeight + 26 : 84);
       const fit = clamp(space / el.offsetHeight, 0.56, 1);
@@ -1299,7 +1309,8 @@ const Exhibits = (() => {
     /* the car */
     if (driving) {
       // Where its front is at a stop: further back where he gets out and needs the room beside it.
-      const parks = (k) => (phone ? (k === last ? REST : ACTS[stops[k].id] ? W * 0.55 : W * 0.5 + 238 * size) : ACTS[stops[k].id] ? W * 0.345 : NOSE);
+      // At the drive-in he does not need any: he sits on it.
+      const parks = (k) => { const seat = stops[k].id === "showtracker"; return phone ? (k === last ? REST : ACTS[stops[k].id] && !seat ? W * 0.55 : W * 0.5 + 238 * size) : seat ? W * 0.43 : ACTS[stops[k].id] ? W * 0.345 : NOSE; };
       const x = i === SWAPS
         ? t < goesAt ? WAITS - passed : mix(mix(WAITS, DRIVE, smooth((t - goesAt) / ((1 - goesAt) * 0.45))), parks(next), smooth((t - 0.86) / 0.14))
         : mix(mix(parks(i), parks(next), smooth((t - 0.5) / 0.5)), DRIVE, pull);
@@ -1307,12 +1318,15 @@ const Exhibits = (() => {
       seal.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.sin(cam * 0.017) * 0.8 * sway).toFixed(2)}px,0) scale(${size})`;
       if (moved && swap >= 1) discs.forEach((disc) => { disc.style.transform = `rotate(${((((cam + x) / (39.2 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
       if (i === SWAPS) charger.style.transform = `translate3d(${(WAITS - passed).toFixed(2)}px,${(T - 24 * S).toFixed(1)}px,0) scale(${size})`;
-      if (i > SWAPS) beside = x + (stops[i].id === "showtracker" ? 96 : 78) * size;
+      if (i > SWAPS) beside = x + (stops[i].id === "showtracker" ? -112 : 78) * size;
       const home = i === last;
       const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home && !off ? " driven" : ""}${swap > 0.72 && !off ? " lamps" : ""}${home ? " home" : t ? "" : " halted"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
       if (seal.state !== state) { seal.state = state; seal.className = state; charger.classList.toggle("free", swap > 0.3); stops[last].classList.toggle("here", home); }
     }
-    if (off || act.on) act.style.transform = `translate3d(${beside.toFixed(1)}px,${(T - 25 * S).toFixed(1)}px,0) scale(${size})`;
+    const bonnet = stops[i].id === "showtracker";
+    if (off || act.on) act.style.transform = `translate3d(${beside.toFixed(1)}px,${(T - (bonnet ? 73 * size : 25 * S)).toFixed(1)}px,0) scale(${size})`;
+    if (act.bonnet !== bonnet) { act.bonnet = bonnet; act.classList.toggle("up", bonnet); }
+    if (bonnet && stops[i].parked !== off) { stops[i].parked = off; stops[i].classList.toggle("parked", off); }
     if (off) dress(acts, ACTS[stops[i].id](now));
     if (act.on !== off) { act.on = off; act.classList.toggle("on", off); }
     const inside = tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
@@ -1357,7 +1371,7 @@ const Exhibits = (() => {
     const minute = Math.round(t ? mix(span(i)[1], span(next)[0], way(i, t)) : mix(...span(i), at.stay));
     const hour = `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
     if (hour !== clocked) { clocked = hour; clocks.forEach((el) => { el.textContent = hour; }); }
-    announce(!t ? (i ? name(i) : "Departs when you scroll") : inside ? "After hours" : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "First stop: 2019" : `Next stop: ${name(next)}`);
+    announce(!t ? (i ? name(i) : stops[0].dataset.sign) : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "First stop: 2019" : `Next stop: ${name(next)}`);
     stale = intro < 1;
   }
   let light = null;
