@@ -4,7 +4,8 @@
 import { accent, arrow, arrowUpRight, companionSheet, diagram, escapeHtml, head, icon, list, outcomeValue, stackLine } from "../../lib/html.js";
 import { mediaCdn, personalProjects, profile, workProjects } from "../../data.js";
 import * as ex from "./exhibits.js";
-import { frontCar, gangway, midCar, wheels } from "./train.js";
+import { masks } from "./snow.js";
+import { frontCar, gangway, midCar, rime, wheels } from "./train.js";
 
 const project = (id) => personalProjects.find((item) => item.id === id);
 const work = (id) => workProjects.find((item) => item.id === id);
@@ -75,7 +76,7 @@ export const stops = [
     more: product("clipvault"), show: ex.screen("clipvault"),
   },
   {
-    id: "showtracker", label: "ShowTracker", board: "ShowTracker", remark: "Live on the web", sign: "ShowTracker", sky: "night",
+    id: "showtracker", label: "ShowTracker", board: "ShowTracker", remark: "Live on the web", sign: "ShowTracker", sky: "snownight",
     kicker: "ShowTracker · Live on the web", mark: "showtracker",
     title: "What are we *watching* tonight?",
     body: "A TV, anime and movie tracker with shared watchlists. Reworking how it reads data cut the volume by about 84% in a 203-title replay test.",
@@ -131,7 +132,7 @@ const board = () => `<nav class="board" aria-label="Stops on this line"><p class
 
 const stopHtml = (stop, i) => `
         <section class="stop${i === 0 ? " stop-start" : ""}${stop.mark ? " stop-product" : ""}" id="${stop.id}" data-sky="${stop.sky}" data-sign="${escapeHtml(stop.sign)}" aria-labelledby="${stop.id}-t">
-          <div class="platform" aria-hidden="true"><b class="sign">${escapeHtml(stop.sign)}</b><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><b class="sign">${escapeHtml(stop.sign)}</b></div>
+          <div class="platform" aria-hidden="true"><b class="sign"><i></i>${escapeHtml(stop.sign)}</b><i class="lamp"></i><i class="lamp"></i><i class="lamp"></i><b class="sign"><i></i>${escapeHtml(stop.sign)}</b></div>
           <div class="copy">
             <p class="copy-kicker mono">${stop.mark ? `<img src="${project(stop.mark).mark}" alt="" width="30" height="30" loading="lazy" decoding="async" />` : ""}<span>${stop.kicker}</span></p>
             <${i ? "h2" : "h1"} id="${stop.id}-t">${accent(stop.title)}</${i ? "h2" : "h1"}>
@@ -145,7 +146,7 @@ const betweenHtml = (item, i) => `
         ${(item.passing || []).map(([name, year], k) => `<p class="passing" data-pass="${i}" data-at="${(0.2 + k * 0.245).toFixed(3)}"><b>${year}</b><span>${name}</span></p>`).join("")}
         ${item.upper ? `<div class="upper" data-upper="${i}"><ul class="upper-train">${upperFacts.map(([a, b]) => `<li><span>${a}</span><strong>${b}</strong></li>`).join("")}</ul></div>` : ""}`;
 
-const train = () => `<div class="train" data-train aria-hidden="true"><div class="cars">${midCar(3)}${gangway}${midCar(2, true)}${gangway}${frontCar()}</div>${wheels()}<span class="sweep"><i></i></span><span class="seat" data-seat><i></i></span><span class="beam"></span><span class="mirror"></span><span class="seat-say" data-say></span></div>`;
+const train = () => `<div class="train" data-train aria-hidden="true"><span class="powder"><i></i></span><div class="cars">${midCar(3)}${gangway}${midCar(2, true)}${gangway}${frontCar()}${rime()}</div>${wheels()}<span class="sweep"><i></i></span><span class="seat" data-seat><i></i></span><span class="beam"></span><span class="mirror"></span><span class="seat-say" data-say></span></div>`;
 
 const caseDialog = (item) => `
     <dialog class="case" id="case-${item.id}" aria-labelledby="case-${item.id}-title">
@@ -192,7 +193,7 @@ export function render({ version }) {
         </div>
       </div>
     </header>
-    <main id="main" class="story" data-story style="--sheet:url('${companionSheet()}')">
+    <main id="main" class="story" data-story style="--sheet:url('${companionSheet()}');${masks}">
       <div class="stage">
         <canvas class="world" data-world aria-hidden="true"></canvas>
         ${stops.map((stop, i) => stopHtml(stop, i) + (between[i] ? betweenHtml(between[i], i) : "")).join("")}

@@ -15,6 +15,8 @@
   const wheels = $$(".wheels i");
   const sweep = $(".sweep i");
   const platforms = stops.map((stop) => $(".platform", stop));
+  const shows = stops.map((stop) => $(".show", stop));
+  const scene = $(".ex-bench");
   const seat = $("[data-seat] i");
   const sayEl = $("[data-say]");
   const ledEl = document.querySelector("[data-led]");
@@ -28,20 +30,31 @@
 
   /* ---------- the light. at: where the sun is (x, height), its size and strength ---------- */
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
   const sky = (top, mid, low, haze, land, sun, at, moon, stars, night, cloud, snow, scrim, country) => ({ top: rgb(top), mid: rgb(mid), low: rgb(low), haze: rgb(haze), land: rgb(land), sun: rgb(sun), at, moon, stars, night, cloud, snow, scrim, country });
   const SKIES = {
-    predawn: sky("#070a16", "#141a35", "#5a3a4e", "#3a2f4a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.34], [0.47, 0.17, 15, 0.9], 0.95, 0.95, 0.7, 0, 0.35, [0.5, 0.75, 0, 0]),
-    sunrise: sky("#131530", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.467, 0.15, 23, 0.8], [0.3, 0.1, 14, 0], 0.14, 0.5, 1, 0, 0.75, [0.75, 0.55, 0, 0]),
+    predawn: sky("#070a18", "#161d3d", "#5d3f58", "#38355a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.3], [0.5, 0.17, 15, 0.95], 0.62, 0.95, 0.6, 0.55, 0.35, [0.72, 0.6, 0, 0.56]),
+    sunrise: sky("#131530", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.467, 0.24, 23, 0.8], [0.3, 0.1, 14, 0], 0.14, 0.5, 1, 0.16, 0.75, [0.75, 0.42, 0, 0.46]),
     desert: sky("#15172b", "#573739", "#eca262", "#a56b4c", "#21141a", "#ffd08a", [0.74, 0.4, 28, 0.95], [0.3, 0.1, 14, 0], 0, 0.25, 0.5, 0, 0.85, [0.25, 0.8, 1, 0]),
-    golden: sky("#10152a", "#3b3959", "#df9259", "#855d69", "#14121e", "#ffbe78", [0.467, 0.13, 22, 0.62], [0.3, 0.1, 14, 0], 0.1, 0.66, 0.9, 0, 0.72, [0.4, 1, 0, 0]),
-    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, 0, 22, 0.46], [0.3, 0.1, 14, 0], 0.5, 0.9, 0.8, 0, 0.6, [0.35, 1, 0, 0]),
-    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.3, 0.1, 14, 0], 0.7, 0.95, 0.7, 0, 0.5, [0.45, 1, 0, 0]),
-    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0, 0.45, [0.55, 0.95, 0, 0]),
-    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.5, 0.8, 0, 0]),
-    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0, 0.3, [0.8, 0.5, 0, 0.25]),
+    golden: sky("#10152a", "#3b3959", "#df9259", "#855d69", "#14121e", "#ffbe78", [0.467, 0.2, 22, 0.62], [0.3, 0.1, 14, 0], 0.1, 0.66, 0.9, 0, 0.72, [0.5, 1, 0, 0.24]),
+    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, 0, 22, 0.46], [0.3, 0.1, 14, 0], 0.5, 0.9, 0.8, 0, 0.6, [0.5, 1, 0, 0.28]),
+    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.3, 0.1, 14, 0], 0.7, 0.95, 0.7, 0, 0.5, [0.55, 0.95, 0, 0.32]),
+    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0.12, 0.45, [0.6, 0.85, 0, 0.38]),
+    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.55, 0.8, 0, 0.44]),
+    snownight: sky("#050812", "#0e152d", "#2f3d6a", "#222f55", "#070a13", "#7f93ff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 0.7], 0.75, 1, 0.6, 0.45, 0.34, [0.65, 0.7, 0, 0.54]),
+    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
     alpsnight: sky("#060c20", "#16305c", "#8d86b4", "#4d6696", "#0b1424", "#c9b8ff", [0.4, 0.02, 20, 0.35], [0.485, 0.2, 16, 0], 0.85, 0.9, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
     alps: sky("#0a1430", "#284672", "#dfa3a0", "#7688b2", "#0f192b", "#ffb2a0", [0.467, 0.14, 20, 0.55], [0.3, 0.1, 14, 0], 0.3, 0.72, 0.7, 0.75, 0.66, [0.8, 0.14, 0, 1]),
-    finale: sky("#151936", "#5f3a5f", "#fba566", "#b9686a", "#1b1322", "#ffc27c", [0.5, 0.14, 32, 1], [0.3, 0.1, 14, 0], 0.12, 0.55, 1, 0, 0.72, [0.55, 0.8, 0, 0]),
+    finale: sky("#121a3c", "#56457a", "#ffb07a", "#8d7fae", "#171728", "#ffc27c", [0.49, 0.215, 30, 1], [0.3, 0.1, 14, 0], 0.12, 0.6, 0.9, 0.5, 0.66, [0.8, 0.16, 0, 1]),
+  };
+  /* Lying snow has no colour of its own: it takes the sun's, or at night the sky's. */
+  const snowOf = (light) => {
+    const day = smooth((light.low.reduce((a, b) => a + b) / 3 - 0.22) / 0.4);
+    const night = [0.6, 0.71, 0.98].map((v, i) => mix(light.haze[i], v, 0.56) * 0.82);
+    return {
+      lit: [0.93, 0.95, 1].map((v, i) => mix(night[i], mix(v, light.sun[i] + 0.28, 0.42) * 0.98, day)),
+      shade: light.mid.map((v, i) => mix(v, light.haze[i], 0.72) * mix(1.12, 0.92, day)),
+    };
   };
   const blend = (a, b, t) => {
     if (t <= 0 || a === b) return a;
@@ -51,6 +64,14 @@
     return out;
   };
   const skies = stops.map((stop) => SKIES[stop.dataset.sky]);
+  // How much of it lies on the platforms and the roof of the train. The landscape uses the same measure.
+  const lying = (light) => smooth((light.country[3] - 0.2) / 0.36);
+  stops.forEach((stop, i) => {
+    const snow = snowOf(skies[i]);
+    stop.style.setProperty("--frost", lying(skies[i]).toFixed(2));
+    stop.style.setProperty("--lit", css(snow.lit));
+    stop.style.setProperty("--shade", css(snow.shade));
+  });
 
   /* ---------- him, at the window ---------- */
   const POSES = ["rest", "crouch", "launch", "tuck", "land", "wave", "sit-dangle", "look-left", "look-right", "look-down", "grab", "compress", "push", "recover", "recoil", "dodge", "swat", "kick", "ouch", "surprise", "release", "typing-a", "typing-b", "inspect", "blaster-aim", "blaster-fire", "popcorn-watch", "popcorn-munch", "sleep", "yuna-pet", "wings", "balloon", "balloon-pull", "balloon-arrive"];
@@ -72,8 +93,10 @@
   }
 
   /* ---------- the line ---------- */
+  const OPENING = 19680;
+  const ENDING = 2780;
   let W = 0, H = 0, S = 1, T = 0, size = 1, phone = false, turns = false, density = 1;
-  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE;
+  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, REST;
   const probe = document.createElement("i");
   probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
   document.body.append(probe);
@@ -146,7 +169,15 @@
       const fit = clamp(space / el.offsetHeight, 0.62, 1);
       if (fit < 1) el.style.transform = `scale(${fit.toFixed(3)})`;
     });
+    shows.forEach((el) => { el.style.opacity = ""; el.seen = 1; });
+    // The scene at the end is as large as the platform beside the train allows.
+    REST = W * 0.27;
+    const room = phone ? W - REST - 26 : W - NOSE - 24 - parseFloat(getComputedStyle(shows[last]).right);
+    const words = $(".copy", stops[last]);
+    const fits = phone ? Math.min(room / 318, (T - 27 * S - 18 - words.offsetTop - words.offsetHeight) / 166) : room > 540 ? room / 540 : (room - 198) / 342;
+    scene.style.setProperty("--u", clamp(Math.min(fits, phone ? 0.92 : S), 0.5, 1.5).toFixed(3));
     plant();
+    scatter();
     if (world) {
       const land = [];
       stops.forEach((_, i) => {
@@ -207,6 +238,45 @@
     });
   };
 
+  /* ---------- snowflakes between us and the train, and powder behind it ---------- */
+  const rime = $(".rime");
+  const powder = $(".powder");
+  let flakes = [];
+  let roof = 0;
+  const scatter = () => {
+    flakes.forEach(({ el }) => el.remove());
+    flakes = Array.from({ length: phone ? 9 : 17 }, (_, i) => {
+      const share = (by) => (0.37 + i * by) % 1;
+      const near = share(0.618) ** 1.6;
+      const el = document.createElement("span");
+      el.className = "flake";
+      el.setAttribute("aria-hidden", "true");
+      el.style.width = el.style.height = `${((5 + 9 * near) * (phone ? 0.8 : S)).toFixed(1)}px`;
+      stage.append(el);
+      return { el, near, x: share(0.7549), y: share(0.5698), sway: 900 + 1100 * share(0.31), falling: 0 };
+    });
+  };
+  function snowfall(now, amount, inside) {
+    const tall = 236 * size + 40;
+    flakes.forEach((flake) => {
+      const falling = inside ? 0 : clamp(amount * 1.7, 0, 1);
+      if (!falling && !flake.falling) return;
+      flake.falling = falling;
+      const { el, near } = flake;
+      el.style.visibility = falling ? "visible" : "hidden";
+      if (!falling) return;
+      const wide = W + 80;
+      const x = flake.x * wide - cam * (1.1 + 0.9 * near) + Math.sin(now / flake.sway + flake.y * 9) * (9 + 15 * near);
+      const fallen = (flake.y * tall + now * 0.001 * (34 + 50 * near) * S) % tall;
+      // They appear at the roof of the train, below the words, and are gone before the ground.
+      el.style.opacity = (falling * (0.34 + 0.46 * near) * smooth(fallen / (tall * 0.3)) * smooth((tall - fallen) / 46)).toFixed(2);
+      el.style.transform = `translate3d(${((((x % wide) + wide) % wide) - 40).toFixed(1)}px,${(T + 16 - tall + fallen).toFixed(1)}px,0) scaleX(${(1 + Math.min(60, Math.abs(speed)) / 13).toFixed(2)})`;
+    });
+    const thrown = inside ? 0 : clamp((Math.abs(speed) - 6) / 22, 0, 1) * roof;
+    if (thrown !== powder.thrown) { powder.thrown = thrown; powder.style.opacity = thrown.toFixed(2); powder.style.visibility = thrown ? "visible" : "hidden"; }
+    if (thrown) powder.firstChild.style.transform = `translate3d(${(-(((cam * 0.42) % 460) + 460) % 460).toFixed(1)}px,0,0)`;
+  }
+
   /* ---------- exhibits ---------- */
   const exhibits = stops.map((stop) => { const el = $("[data-exhibit]", stop); return el ? Exhibits(el) : null; });
   let playing = -1;
@@ -227,6 +297,7 @@
   let speed = 0;
   let clock = performance.now();
   let painted = 0;
+  let fell = 0;
   let active = -1;
   let greetUntil = 0;
   let arriving = 0;
@@ -280,7 +351,7 @@
       const is = turned && k === i;
       if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); }
     });
-    play((resting || t < 0.08 || t > 0.94) && (!turns || turned) ? here : -1);
+    play((resting || t < 0.08 || t > 0.94) && (!turns || turned || here === last) ? here : -1);
 
     if (moved) {
       stops.forEach((el, k) => {
@@ -288,6 +359,9 @@
         const near = Math.abs(x) < W * 1.35;
         el.style.visibility = near ? "visible" : "hidden";
         if (near) el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+        // A panel on its way out makes room for the words that follow it.
+        const seen = turns || k !== i || !t ? 1 : 1 - smooth((-x / W - 0.2) / 0.34);
+        if (shows[k].seen !== seen) { shows[k].seen = seen; shows[k].style.opacity = seen === 1 ? "" : seen.toFixed(2); }
       });
       passes.forEach((el) => {
         const x = el.at - cam;
@@ -324,7 +398,7 @@
     /* the train */
     const pull = smooth(t / 0.3) * smooth((1 - t) / 0.3);
     // On a phone the train fills the screen, except at the end: there it leaves room for the platform.
-    const halt = phone ? mix(i === last ? W * 0.47 : NOSE, next === last ? W * 0.47 : NOSE, smooth((t - 0.5) / 0.5)) : NOSE;
+    const halt = phone ? mix(i === last ? REST : NOSE, next === last ? REST : NOSE, smooth((t - 0.5) / 0.5)) : NOSE;
     const nose = mix(halt, CRUISE, pull) - glide;
     const sway = Math.min(1, Math.abs(speed) / 26);
     train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
@@ -333,7 +407,8 @@
       wheels.forEach((wheel) => { wheel.style.transform = roll; });
     }
     strike(acting(now, i, t, at.stay));
-    seat.style.opacity = here === last && t === 0 ? "0" : "1";
+    const home = here === last && t === 0;
+    if (train.home !== home) { train.home = home; train.classList.toggle("home", home); seat.style.opacity = home ? "0" : "1"; }
     const inside = tunnel[0] - cam < nose && tunnel[1] - cam > nose - 700 * size;
     if (train.inside !== inside) { train.inside = inside; stage.classList.toggle("underground", inside); }
     if (inside) sweep.style.transform = `translate3d(${(-cam % 420).toFixed(1)}px,0,0)`;
@@ -344,10 +419,16 @@
       if (el.near !== near) { el.near = near; el.style.opacity = (near * 0.9).toFixed(2); el.style.visibility = near ? "visible" : "hidden"; }
       if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.min(70, Math.abs(speed)) / 22).toFixed(2)})`;
     });
+    if (moved || now - fell > 30) { fell = now; snowfall(now, (light || skies[i]).snow, inside); }
     if (world && (moved || now - painted > 30)) {
       painted = now;
       const light = lightAt(at);
-      world.draw({ t: now / 1000, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      const white = snowOf(light);
+      // Which mountains, and where the masts stand: one view to open with, one to end on. They change places in the dark of the tunnel.
+      const early = cam < (tunnel[0] + tunnel[1] - W) / 2;
+      const far = early ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
+      const mast = (early ? (phone ? W * 0.72 : NOSE - 74 * size) : (phone ? -50 : NOSE - 96 * size) + cams[last]) - cam - (320 * S + 60);
+      world.draw({ t: now / 1000, far, mast, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
       // If the graphics card cannot keep up, soften the landscape rather than the ride.
       slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
       if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
@@ -364,9 +445,15 @@
     stale = intro < 1;
   }
   let light = null;
-  const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
   function tint(now, ...near) {
     light = now;
+    roof = lying(now);
+    rime.style.opacity = roof.toFixed(2);
+    if (roof) {
+      const snow = snowOf(now);
+      rime.style.color = css(snow.lit.map((v) => mix(v, 1, 0.3)));
+      rime.style.setProperty("--shade", css(snow.shade.map((v) => mix(v, 1, 0.16))));
+    }
     near.forEach((k) => {
       platforms[k].style.setProperty("--land", css(now.land));
       platforms[k].style.setProperty("--low", css(now.low));

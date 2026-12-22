@@ -301,6 +301,43 @@ const Exhibits = (() => {
     return { start: run, stop() { t.clear(); finish(); } };
   }
 
-  const kinds = { lookup, orders, tests, figma, models, ledger };
+  /* the grill at the end of the line: two turns and dinner is ready */
+  function grill(el) {
+    const t = timers();
+    const tip = $("[data-tip]", el);
+    const sparks = $(".sparks", el);
+    const steps = ["Turn the skewers", "Once more", "Ready. Help yourself."];
+    let turns = 0;
+    const name = (text) => { tip.textContent = text; };
+    const rest = () => { turns = 0; el.dataset.turns = "0"; el.classList.remove("turning", "hinting"); name(steps[0]); };
+    const burst = () => {
+      for (let i = 0; i < 18; i += 1) {
+        const spark = document.createElement("b");
+        sparks.append(spark);
+        const x = (Math.random() - 0.5) * 120;
+        const up = 60 + Math.random() * 130;
+        const flight = spark.animate(
+          [{ transform: `translate(${x * 0.5}px,0) scale(1.3)`, opacity: 1 }, { transform: `translate(${x * 0.9}px,${-up * 0.7}px) scale(1)`, opacity: 0.95, offset: 0.45 }, { transform: `translate(${x * 1.25 + 18}px,${-up}px) scale(.2)`, opacity: 0 }],
+          { duration: 700 + Math.random() * 900, delay: Math.random() * 160, easing: "cubic-bezier(.2,.7,.4,1)", fill: "both" },
+        );
+        flight.onfinish = () => spark.remove();
+      }
+    };
+    $("[data-run]", el).addEventListener("click", () => {
+      if (el.classList.contains("turning")) return;
+      t.clear();
+      turns = turns >= 2 ? 1 : turns + 1;
+      el.dataset.turns = String(turns);
+      el.classList.add("turning", "hinting");
+      burst();
+      t.after(420, () => name(steps[turns]));
+      t.after(860, () => el.classList.remove("turning"));
+      if (turns === 2) t.after(5200, rest);
+      else t.after(4200, () => el.classList.remove("hinting"));
+    });
+    return { start() { t.clear(); rest(); t.after(1500, () => el.classList.add("hinting")); t.after(6200, () => el.classList.remove("hinting")); }, stop() { t.clear(); rest(); } };
+  }
+
+  const kinds = { lookup, orders, tests, figma, models, ledger, grill };
   return (el) => kinds[el.dataset.exhibit]?.(el) || null;
 })();

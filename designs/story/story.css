@@ -166,7 +166,6 @@
   border-radius: 18px;
   background: linear-gradient(180deg, #17181f, #0e0f14);
   box-shadow: 0 40px 80px -36px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  overflow: hidden;
 }
 
 .ex-bar {
@@ -176,6 +175,7 @@
   height: 44px;
   padding: 0 18px;
   border-bottom: 1px solid var(--line);
+  border-radius: 17px 17px 0 0;
   background: rgba(255, 255, 255, 0.025);
   font-family: var(--mono);
   font-size: 13px;
@@ -989,25 +989,288 @@ html:not(.js) .seek canvas {
   display: none;
 }
 
+/* the last platform: a chalkboard, the grill, and the two of us. --u is its scale */
 .ex-bench {
-  display: grid;
-  justify-items: center;
-}
-
-.ex-bench p {
+  --u: 1;
   display: flex;
-  gap: 9px;
-  max-width: 40ch;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-2);
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(12px * var(--u));
 }
 
-.ex-bench .icon {
+.ex-bench > * {
+  position: relative;
   flex: none;
-  width: 15px;
-  height: 15px;
-  margin-top: 3px;
+}
+
+.ex-bench .bulbs {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(100% + 40px * var(--u));
+  height: calc(300px * var(--u));
+  overflow: visible;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.halo {
+  animation: halo 4.2s ease-in-out calc(var(--n) * -0.9s) infinite;
+}
+
+@keyframes halo {
+  50% { opacity: 0.58; }
+}
+
+.today {
+  --b: max(1, var(--u));
+  width: calc(186px * var(--b));
+  margin-bottom: calc(15px * var(--b));
+  padding: calc(9px * var(--b)) calc(13px * var(--b)) calc(11px * var(--b));
+  border: calc(5px * var(--b)) solid #8b613d;
+  border-color: #a5764b #8b613d #6b4729;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #20262a, #14181b);
+  box-shadow: 0 16px 26px -16px rgba(0, 0, 0, 0.8);
+  rotate: -1.3deg;
+  transform-origin: 50% 100%;
+}
+
+/* its feet */
+.today::after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 100%;
+  height: calc(21px * var(--b));
+  background: linear-gradient(90deg, #7d5534 0 6px, transparent 6px calc(100% - 6px), #6b4729 calc(100% - 6px));
+}
+
+.today p {
+  font-family: var(--serif);
+  font-size: calc(22px * var(--b));
+  font-style: italic;
+  line-height: 1.2;
+  color: var(--amber-2);
+}
+
+.today li {
+  margin-top: calc(4px * var(--b));
+  font-size: calc(13px * var(--b));
+  line-height: 1.4;
+  color: #e9e5dc;
+}
+
+.grill {
+  width: calc(190px * var(--u));
+  height: calc(214px * var(--u));
+  margin-inline: calc(-6px * var(--u)) calc(-2px * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grill-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* the light it throws on the snow and into the air */
+.heat {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-16px * var(--u));
+  width: calc(330px * var(--u));
+  height: calc(250px * var(--u));
+  background:
+    radial-gradient(closest-side, rgba(255, 150, 66, 0.62), transparent) 50% 100% / 100% 26% no-repeat,
+    radial-gradient(closest-side, rgba(255, 140, 54, 0.55), transparent) 50% 20% / 72% 64% no-repeat;
+  translate: -50% 0;
+  animation: glow 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes glow {
+  18% { opacity: 0.82; }
+  34% { opacity: 1; }
+  55% { opacity: 0.74; }
+  78% { opacity: 0.94; }
+}
+
+.ember {
+  animation: ember 2.6s ease-in-out calc(var(--n) * -0.37s) infinite;
+}
+
+@keyframes ember {
+  50% { opacity: 0.35; }
+}
+
+.flame {
+  transform-box: fill-box;
+  animation: flame 780ms ease-in-out calc(var(--n) * -210ms) infinite alternate;
+}
+
+@keyframes flame {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+.char {
+  opacity: 0.42;
+  transition: opacity 500ms var(--ease) 300ms;
+}
+
+[data-turns="1"] .char { opacity: 0.68; }
+[data-turns="2"] .char { opacity: 0.95; }
+
+.bites {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.turning .bites {
+  animation: turn 620ms cubic-bezier(0.45, 0, 0.4, 1);
+}
+
+.turning g:nth-of-type(2) > .bites { animation-delay: 70ms; }
+
+@keyframes turn {
+  46% { transform: translateY(-7px) scaleY(0.1); }
+  54% { transform: translateY(-7px) scaleY(0.1); }
+}
+
+/* smoke leans away from him, towards the sunrise */
+.smoke i {
+  position: absolute;
+  left: 50%;
+  bottom: 62%;
+  width: calc(76px * var(--u));
+  height: calc(76px * var(--u));
+  margin-left: calc(-38px * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 250, 250, 0.66), rgba(244, 234, 242, 0.3) 52%, transparent);
+  opacity: 0;
+  animation: smoke 7.8s linear infinite;
+  pointer-events: none;
+}
+
+.smoke i:nth-child(2) { animation-delay: -1.3s; }
+.smoke i:nth-child(3) { animation-delay: -2.6s; }
+.smoke i:nth-child(4) { animation-delay: -3.9s; }
+.smoke i:nth-child(5) { animation-delay: -5.2s; }
+.smoke i:nth-child(6) { animation-delay: -6.5s; }
+
+@keyframes smoke {
+  0% { opacity: 0; transform: translate(6px, 10px) scale(0.4); }
+  14% { opacity: 0.8; }
+  45% { opacity: 0.55; transform: translate(calc(-14px * var(--u)), calc(-120px * var(--u))) scale(1.15, 1.35); }
+  100% { opacity: 0; transform: translate(calc(-92px * var(--u)), calc(-300px * var(--u))) scale(2.3, 1.9); }
+}
+
+.sparks {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  pointer-events: none;
+}
+
+.sparks :is(i, b) {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffd48a;
+  box-shadow: 0 0 6px 1px rgba(255, 140, 50, 0.9);
+  opacity: 0;
+}
+
+.sparks i {
+  left: calc(var(--x, 0) * 1px);
+  animation: spark 4.4s ease-out infinite;
+}
+
+.sparks i:nth-child(1) { --x: -44; animation-duration: 3.6s; }
+.sparks i:nth-child(2) { --x: 22; animation-delay: -0.9s; }
+.sparks i:nth-child(3) { --x: -8; animation-delay: -2.1s; animation-duration: 5s; }
+.sparks i:nth-child(4) { --x: 48; animation-delay: -3.3s; }
+.sparks i:nth-child(5) { --x: -30; animation-delay: -1.7s; animation-duration: 5.4s; }
+.sparks i:nth-child(6) { --x: 34; animation-delay: -4.1s; animation-duration: 3.9s; }
+.sparks i:nth-child(7) { --x: 6; animation-delay: -0.4s; animation-duration: 4.9s; }
+.sparks i:nth-child(8) { --x: -20; animation-delay: -2.9s; }
+.sparks i:nth-child(9) { --x: 14; animation-delay: -3.7s; animation-duration: 5.8s; }
+
+@keyframes spark {
+  0% { opacity: 0; transform: translate(0, 4px); }
+  8% { opacity: 1; }
+  38% { transform: translate(-9px, calc(-58px * var(--u))); }
+  62% { opacity: 0.9; transform: translate(5px, calc(-104px * var(--u))) scale(0.8); }
+  88%, 100% { opacity: 0; transform: translate(-16px, calc(-168px * var(--u))) scale(0.3); }
+}
+
+.tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(79% + 6px);
+  padding: 7px 13px;
+  border: 1px solid rgba(255, 180, 84, 0.5);
+  border-radius: 999px;
+  background: rgba(16, 14, 20, 0.9);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 6px;
+  transition: opacity 220ms var(--ease), translate 320ms var(--ease-out);
+  pointer-events: none;
+}
+
+.hinting .tip,
+.grill:focus-visible .tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+@media (hover: hover) {
+  .grill:hover .tip {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+
+.us {
+  width: calc(136px * var(--u));
+  height: calc(146px * var(--u));
+}
+
+.us::before {
+  content: "";
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: calc(-7px * var(--u));
+  height: calc(18px * var(--u));
+  background: radial-gradient(closest-side, rgba(20, 14, 38, 0.5), transparent);
+}
+
+/* the picture has room around it; warm on the side of the fire */
+.us img {
+  position: absolute;
+  left: calc(-50px * var(--u));
+  bottom: calc(-4px * var(--u));
+  width: calc(232px * var(--u));
+  max-width: none;
+  height: auto;
+  filter: drop-shadow(calc(-1.5px * var(--u)) 0 0 rgba(255, 176, 100, 0.55));
 }
 
 /* ---------- departures ---------- */
@@ -1015,9 +1278,9 @@ html:not(.js) .seek canvas {
   border: 1px solid #2c2f39;
   border-radius: 14px;
   background: #0a0b0f;
+  position: relative;
   box-shadow: 0 40px 80px -36px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   font-family: var(--mono);
-  overflow: hidden;
 }
 
 .board-top {
@@ -1025,6 +1288,7 @@ html:not(.js) .seek canvas {
   justify-content: space-between;
   padding: 13px 20px 12px;
   border-bottom: 1px solid #23262f;
+  border-radius: 13px 13px 0 0;
   background: #12141a;
   font-size: 13px;
   color: var(--ink-2);
@@ -1419,7 +1683,7 @@ html:not(.js) .seek canvas {
 .lamp {
   position: absolute;
   bottom: 100%;
-  left: 13%;
+  left: 14.5%;
   width: calc(4px * var(--s));
   height: calc(196px * var(--s));
   background: linear-gradient(90deg, #4c515d, #23252d);
@@ -1455,7 +1719,7 @@ html:not(.js) .seek canvas {
 .sign {
   position: absolute;
   bottom: calc(100% + 58px * var(--s));
-  left: 9%;
+  left: 1.6%;
   padding: 0.42em 0.85em 0.46em;
   border: 2px solid rgba(255, 255, 255, 0.85);
   border-radius: 5px;
@@ -1488,6 +1752,49 @@ html:not(.js) .seek canvas {
   right: 9%;
 }
 
+/* ---------- snow that has settled. --frost is how much, --lit and --shade its colours in the light of that stop ---------- */
+.riding .stop {
+  --frost: 0;
+}
+
+.riding .stop-start {
+  --frost: 1;
+  --lit: rgb(94 100 141);
+  --shade: rgb(55 54 95);
+}
+
+.riding .platform::after,
+.riding :is(.board, .today, .exhibit:not(.ex-bench))::before,
+.sign i {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 12px;
+  bottom: calc(100% - 4px);
+  height: calc(8px + 6px * var(--s));
+  background: linear-gradient(color-mix(in srgb, var(--lit) 66%, #fff), color-mix(in srgb, var(--shade) 72%, #fff));
+  -webkit-mask: var(--cap) 0 100% / 100% 100% no-repeat;
+  mask: var(--cap) 0 100% / 100% 100% no-repeat;
+  opacity: var(--frost);
+  pointer-events: none;
+}
+
+.riding .platform::after {
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 7px * var(--s));
+  height: calc(17px * var(--s));
+  background: linear-gradient(color-mix(in srgb, var(--lit) 82%, #fff), var(--shade));
+  -webkit-mask: var(--bank) 0 100% / calc(620px * var(--s)) 100% repeat-x;
+  mask: var(--bank) 0 100% / calc(620px * var(--s)) 100% repeat-x;
+}
+
+.sign i {
+  left: -3px;
+  right: -3px;
+  bottom: calc(100% - 1px);
+}
+
 /* ---------- products and the last platform, on stage ---------- */
 .riding .ex-screen .shelf-media {
   width: 100%;
@@ -1503,14 +1810,19 @@ html:not(.js) .seek canvas {
   height: calc(66px * var(--s));
 }
 
-.riding .ex-bench {
-  display: block;
+.riding #contact .show {
+  bottom: calc(var(--floor) + 27px * var(--s));
+  width: auto;
 }
 
-.riding #contact .show {
-  right: calc(var(--edge) + 4vw);
-  bottom: calc(var(--floor) + 26px * var(--s));
-  width: min(30vw, 420px);
+/* the string of bulbs lights this one */
+.riding #contact .lamp:nth-of-type(2) {
+  display: none;
+}
+
+/* nothing burns while nobody is there */
+.riding .stop:not(.is-on) .ex-bench :is(.halo, .heat, .ember, .flame, .smoke i, .sparks i) {
+  animation-play-state: paused;
 }
 
 .riding #contact .show::before,
@@ -1518,24 +1830,10 @@ html:not(.js) .seek canvas {
   display: none;
 }
 
-.riding .ex-bench img {
-  width: calc(232px * var(--s));
-  height: auto;
-  margin: 0 auto calc(-3px * var(--s));
-}
-
-.riding .ex-bench p {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  width: max-content;
-  max-width: 34ch;
-  padding: 11px 16px;
-  border: 1px solid var(--line-2);
-  border-radius: 13px;
-  background: rgba(16, 17, 23, 0.86);
-  color: #ddd7cd;
-  transform: translateX(-50%);
+.riding .ex-screen::before {
+  left: 0;
+  right: 4px;
+  bottom: calc(100% + 5px);
 }
 
 /* ---------- what is said on the way ---------- */
@@ -1812,6 +2110,54 @@ html:not(.js) .seek canvas {
   clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 55%);
 }
 
+/* snow on its roofs, and thrown up behind it */
+.rime {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: #cfd8ee;
+  will-change: opacity;
+}
+
+.powder {
+  position: absolute;
+  right: 60px;
+  top: -34px;
+  width: 2500px;
+  height: 58px;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent);
+}
+
+.powder i {
+  position: absolute;
+  inset: 0 -460px 0 0;
+  background:
+    radial-gradient(74px 17px at 90px 40px, var(--puff), transparent) 0 0 / 460px 58px,
+    radial-gradient(110px 23px at 250px 36px, var(--puff), transparent) 0 0 / 460px 58px,
+    radial-gradient(60px 13px at 390px 44px, var(--puff), transparent) 0 0 / 460px 58px,
+    linear-gradient(transparent 42px, var(--puff) 56px);
+  --puff: rgba(226, 232, 250, 0.62);
+  will-change: transform;
+}
+
+/* flakes between us and the train */
+.flake {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 30%, rgba(255, 255, 255, 0.5) 62%, transparent);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
 /* its lit windows on the wet ground */
 .mirror {
   position: absolute;
@@ -1845,6 +2191,15 @@ html:not(.js) .seek canvas {
   inset: 0 -420px 0 0;
   background: repeating-linear-gradient(90deg, transparent 0 140px, rgba(255, 220, 164, 0.22) 210px, transparent 280px 420px);
   will-change: transform;
+}
+
+/* arrived: the lamps go down, the morning does the rest */
+.beam {
+  transition: opacity 900ms var(--ease);
+}
+
+.home .beam {
+  opacity: 0.22;
 }
 
 .underground .sweep {
@@ -2263,9 +2618,9 @@ html:not(.js) .seek canvas {
 
   .riding #contact .show {
     left: auto;
-    right: 6px;
-    bottom: calc(var(--floor) + 18px * var(--s));
-    width: 200px;
+    right: 12px;
+    bottom: calc(var(--floor) + 27px * var(--s));
+    width: auto;
   }
 
   .riding.in-turns #contact .show {
@@ -2281,8 +2636,8 @@ html:not(.js) .seek canvas {
   }
 
   .riding #contact .actions .btn {
-    padding-inline: 15px;
-    font-size: 14px;
+    padding-inline: 13px;
+    font-size: 13.5px;
   }
 
   .riding #contact .actions .btn-icon {
@@ -2295,8 +2650,13 @@ html:not(.js) .seek canvas {
     gap: 0;
   }
 
-  .riding .ex-bench p {
+  .riding .ex-bench :is(.today, .bulbs) {
     display: none;
+  }
+
+  /* over the bowl: above it is where the buttons are */
+  .riding .tip {
+    bottom: 40%;
   }
 
   .riding .platform {
@@ -2313,11 +2673,15 @@ html:not(.js) .seek canvas {
   }
 
   .lamp {
-    left: 9%;
+    left: 23%;
   }
 
   .lamp:nth-of-type(2) {
     left: 67.6%;
+  }
+
+  .lamp:nth-of-type(3) {
+    left: 77%;
   }
 
   /* miniatures, smaller still */

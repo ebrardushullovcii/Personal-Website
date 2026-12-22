@@ -1,7 +1,8 @@
 // What stands on each platform: a working miniature of the thing the stop is about.
 // The markup below is the finished state, so it also reads correctly without JavaScript.
-import { escapeHtml, framing, icon, loopVideo } from "../../lib/html.js";
+import { escapeHtml, framing, loopVideo } from "../../lib/html.js";
 import { personalProjects } from "../../data.js";
+import { bulbs, grill } from "./grill.js";
 
 const frame = (id, title, note, body, caption) => `<figure class="exhibit ex-${id}" data-exhibit="${id}">
       <div class="ex-bar"><i aria-hidden="true"></i><strong>${escapeHtml(title)}</strong><span>${escapeHtml(note)}</span></div>
@@ -97,5 +98,8 @@ export const screen = (id) => {
   return `<div class="exhibit ex-screen" data-product="${id}"><a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><p class="ex-lamps" aria-hidden="true"><i></i><i></i><i></i></p></div>`;
 };
 
-/* the last platform */
-export const bench = () => `<div class="exhibit ex-bench"><img src="/assets/companion/yuna-pet.webp" alt="Me on the platform with Yuna, my Pomeranian" width="232" height="200" loading="lazy" decoding="async" /><p class="mono">${icon("user-round")}Off the clock: my own tools, cooking over charcoal, games, and walks with Yuna.</p></div>`;
+/* the last platform: off the clock, with the grill on */
+export const bench = () => `<div class="exhibit ex-bench" data-exhibit="grill">${bulbs()}
+      <div class="today"><p>Off the clock</p><ul><li>My own tools</li><li>Cooking over charcoal</li><li>Games</li><li>Walks with Yuna</li></ul></div>
+      <button type="button" class="grill" data-run><span class="smoke" aria-hidden="true">${"<i></i>".repeat(6)}</span><span class="heat" aria-hidden="true"></span>${grill()}<span class="sparks" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="tip" data-tip>Turn the skewers</span></button>
+      <div class="us"><img src="/assets/companion/yuna-pet.webp" alt="Me next to the grill with Yuna, my Pomeranian" width="232" height="200" loading="lazy" decoding="async" /></div></div>`;

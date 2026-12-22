@@ -10,8 +10,8 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 
   const FRAG = `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS;
-uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC;
+uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast;
+uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
 uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
 uniform vec2 uTun, uVia;
@@ -33,11 +33,13 @@ float ridge(float x, int s){ float v = 0., a = .55; for (int k = 0; k < 6; k++) 
 vec4 region(float sx, float d){ float c = uCam + (sx - .5 * uRes.x) * min(1. / d, 1.7); return textureLod(uReg, vec2((c + uRegPad) / uRegLen, .5), 0.); }
 
 float aa(){ return .8 / uPx; }
+/* how much snow is lying: the higher the country, the more. uLit and uShade are its colours in the light of the hour */
+float frost(vec4 g){ return smoothstep(.2, .56, g.a); }
 
-/* a row of buildings: x coverage, y lit windows */
-vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, float litR, vec2 wg){
+/* a row of buildings: x coverage, y lit windows, z snow on the roof */
+vec3 town(float sx, float up, float d, float cw, int s, float lo, float hi, float litR, vec2 wg){
   float x = sx + uCam * d, a = aa();
-  vec2 best = vec2(0.);
+  vec3 best = vec3(0.);
   int c0 = int(floor(x / cw));
   for (int j = -1; j <= 1; j++) {
     int id = c0 + j;
@@ -52,14 +54,14 @@ vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, floa
     if (up > H * 1.4 || H < 3.) continue;
     float t = sat(up / H);
     hw *= mix(1., 1. - .68 * pow(floor(t * 7.) / 7., 1.4), tall);
-    if (tall < .5 && r3 > .28 && up > H * .74) hw *= .58;
-    float dx = abs(x - cx);
+    float dx = abs(x - cx), eave = H;
+    if (tall < .5 && r3 > .28) { if (up > H * .74) hw *= .58; else if (dx > hw * .58) eave = H * .74; }
     float cov = smoothstep(hw + a, hw - a, dx) * smoothstep(H + a, H - a, up);
     float mast = step(.66, r1 + tall) * smoothstep(1.1 + a, .4, dx) * smoothstep(H * mix(1.2, 1.34, tall) + a, H * mix(1.2, 1.34, tall) - a, up);
     cov = max(cov, mast);
     if (cov > best.x) {
-      best.x = cov; best.y = 0.;
-      if (dx < hw - 2.5 && up < H - 4. && up > 3.) {
+      best.x = cov; best.y = 0.; float deep = min(3.6 * uS, H * .3) * (.7 + .3 * r1); best.z = cov * frost(g) * (1. - tall) * smoothstep(eave - deep - a, eave - deep + a, up);
+      if (dx < hw - 2.5 && up < eave - 4. - deep && up > 3.) {
         vec2 w = vec2((x - cx) / wg.x + 40., up / wg.y); ivec2 wi = ivec2(floor(w)); vec2 f = fract(w);
         float on = h2(wi + ivec2(id * 37, id * 11), s + 9);
         float flick = step(.985, h2(wi + ivec2(id, int(floor(uT * .35 + on * 9.))), s + 5));
@@ -71,25 +73,32 @@ vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, floa
   return best;
 }
 
-/* trees beside the line: a ragged canopy with the odd poplar, pines where it is alpine */
-float trees(float sx, float up, float d, float s0){
+/* trees beside the line: a ragged canopy with the odd poplar, pines where it is alpine. x coverage, y snow on them */
+vec2 trees(float sx, float up, float d){
   float x = sx + uCam * d, a = aa(), S = uS; vec4 g = region(sx, d);
-  float leafy = (1. - g.a) * (1. - .85 * g.b);
+  float high = smoothstep(.1, .62, g.a), leafy = (1. - high) * (1. - .85 * g.b), white = frost(g);
   float H = S * leafy * (6. + 44. * (.35 + .65 * g.r) * pow(n1(x / (92. * S), 91), 1.7) + 15. * n1(x / (24. * S), 92) + 6. * n1(x / (7.5 * S), 93) + 2.6 * n1(x / (2.6 * S), 94));
-  float cov = smoothstep(H + a, H - a, up);
+  vec2 cov = vec2(smoothstep(H + a, H - a, up), 0.); cov.y = cov.x * white * smoothstep(H - 7. * S, H, up) * .7;
   float cw = 27. * S + 3.; int c0 = int(floor(x / cw));
   for (int j = -1; j <= 1; j++) {
     int id = c0 + j; float r0 = h1(id, 95), r1 = h1(id, 96), r2 = h1(id, 97);
     float cx = (float(id) + .5 + (r1 - .5) * .8) * cw, dx = abs(x - cx);
-    /* pine */
-    float P = (34. + 78. * r0) * S * g.a; if (up < P) { float t = up / P; float hw = cw * (.46 + .2 * r2) * (1. - t) * (.66 + .34 * (1. - fract(up / (7. * S) + r1))) + .7; cov = max(cov, smoothstep(hw + a, hw - a, dx)); }
+    /* pine: every layer of branches carries snow along its slope, more on the side the wind came from */
+    float P = (34. + 78. * r0) * S * high; if (up < P) { float t = up / P, tier = fract(up / (7. * S) + r1); float hw = cw * (.46 + .2 * r2) * (1. - t) * (.66 + .34 * (1. - tier)) + .7; float c = smoothstep(hw + a, hw - a, dx);
+      float lies = smoothstep(hw * (x > cx ? .72 : .3) - .6, hw * (x > cx ? .95 : .74), dx) * (.35 + .65 * tier) + smoothstep(.86, 1., t);
+      cov = vec2(max(cov.x, c), mix(cov.y, min(lies, 1.) * white, c)); }
     /* poplar */
-    float Q = (38. + 40. * r0) * S * leafy * step(.8, r2); if (up < Q) { float t = up / Q; float hw = cw * .2 * sqrt(sat(sin(3.1416 * pow(t, .62)))) * (.8 + .3 * n1(up / (4. * S), id)); cov = max(cov, smoothstep(hw + a, hw - a, dx)); }
+    float Q = (38. + 40. * r0) * S * leafy * step(.8, r2); if (up < Q) { float t = up / Q; float hw = cw * .2 * sqrt(sat(sin(3.1416 * pow(t, .62)))) * (.8 + .3 * n1(up / (4. * S), id)); float c = smoothstep(hw + a, hw - a, dx); cov = vec2(max(cov.x, c), cov.y * (1. - c)); }
   }
   return cov;
 }
 
 vec3 warm(float k){ return mix(vec3(1., .72, .36), vec3(1., .86, .62), k); }
+
+/* a cable car between towers on the near slopes: how high it hangs at x, and a rounded box for the cabins */
+const float SPAN = 560.;
+float cable(float x){ float i = floor(x / (SPAN * uS)), f = x / (SPAN * uS) - i; return uS * (mix(206. + 84. * h1(int(i), 33), 206. + 84. * h1(int(i) + 1, 33), f) - 66. * f * (1. - f)); }
+float slab(vec2 q, vec2 b, float r){ vec2 e = abs(q) - b + r; return length(max(e, 0.)) + min(max(e.x, e.y), 0.) - r; }
 
 vec3 scene(vec2 p){
   float up = uTrack - p.y, k = sat(p.y / uTrack);
@@ -121,7 +130,7 @@ vec3 scene(vec2 p){
 
   float a = aa();
   /* far range */
-  { float d = .045, x = p.x + uCam * d; vec4 g = region(p.x, d); float amp = (46. + 118. * g.r + 330. * g.a) * uS * (1. - .7 * g.b);
+  { float d = .045, x = p.x - .5 * uRes.x + uFar; vec4 g = region(p.x, d); float amp = (46. + 118. * g.r + 330. * g.a) * uS * (1. - .7 * g.b);
     float r = max(ridge(x / (330. * uS), 11), g.a * ridge(x / (470. * uS) + 40., 17)); r = mix(r, pow(max(r, 0.), .72), g.a); float h = amp * (r * mix(1.02, .92, g.a) - .1); float c = smoothstep(-a, a, h - up);
     if (c > 0.) { float t = sat(up / max(h, 1.)); vec3 m = mix(uLand, uHaze, .74); m = mix(m, uLow, .5 * (1. - smoothstep(0., .8, up / (amp + 1.))));
       /* faces turn towards or away from the light along ridges that run down from each peak */
@@ -130,34 +139,52 @@ vec3 scene(vec2 p){
       float rough = fbm(vec2(x * .021 + dir * up * .017, up * .034), 7);
       float face = smoothstep(-.045, .045, -dir * e1 + .16 * (rough - .5));
       m += (uSunC * .3 + uLow * .1) * face * (.25 + .75 * g.a) * t;
-      float snow = g.a * smoothstep(.4, .47, t + (rough - .5) * .62);
-      m = mix(m, mix(mix(uMid, uHaze, .72) * .92, mix(vec3(.93, .95, 1.), uSunC + .28, .42) * .98, .1 + .9 * face), snow);
+      /* in the Alps it reaches far down every slope, on lower hills only what is high enough stays white */
+      float line = mix(.6, .4, g.a), high = mix(up / (amp * .7 + 1.), t, g.a * g.a);
+      float snow = smoothstep(.08, .34, g.a) * smoothstep(line, line + .07, high + (rough - .5) * mix(.4, .62, g.a));
+      m = mix(m, mix(uShade, uLit, .1 + .9 * face), snow);
       col = mix(col, m, c); } }
   /* near range */
   { float d = .1, x = p.x + uCam * d; vec4 g = region(p.x, d); float amp = (30. + 84. * g.r + 92. * g.a) * uS * (1. - .55 * g.b);
     float h = amp * (ridge(x / (270. * uS), 31) * .9 + .05); float c = smoothstep(-a, a, h - up);
-    if (c > 0.) { vec3 m = mix(uLand, uHaze, .47); m = mix(m, uLow, .34 * (1. - smoothstep(0., .9, up / (amp + 1.)))); col = mix(col, m, c); } }
+    if (c > 0.) { vec3 m = mix(uLand, uHaze, .47); m = mix(m, uLow, .34 * (1. - smoothstep(0., .9, up / (amp + 1.))));
+      /* dark forest, with snow showing where it thins out towards the top */
+      float white = smoothstep(.34, .9, g.a); if (white > 0.) { float patchy = fbm(vec2(x * .034, up * .06), 23); m = mix(m, mix(uLand, uHaze, .4), white * .8); m = mix(m, mix(uShade, uLit, .12) * .96, white * smoothstep(.4, .54, up / max(h, 1.) + (patchy - .5) * .8)); }
+      col = mix(col, m, c); } }
+  /* cable car */
+  { float d = .13, x = p.x + uCam * d, there = smoothstep(.8, .94, region(p.x, d).a);
+    if (there > 0. && up < 300. * uS) {
+      float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
+      float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
+      float rope = smoothstep(1.15, .35, abs(up - cable(x)));
+      float c = mod(x - uT * 13. * uS, 236. * uS) - 118. * uS, y = cable(x - c); vec2 q = vec2(c, up - y + 17. * uS);
+      float cabin = max(smoothstep(a, -a, slab(q, vec2(8.5, 6.4) * uS, 2.6 * uS)), smoothstep(1.1, .4, abs(c)) * step(y - 12. * uS, up) * step(up, y));
+      col = mix(col, mix(uLand, uHaze, .16), max(rope * .62, max(tower, cabin)) * there);
+      col += warm(.5) * smoothstep(a, -a, slab(q - vec2(0., 1.2 * uS), vec2(6., 2.4) * uS, .8 * uS)) * (.2 + .55 * uNight) * there; } }
 
   /* the rest passes quickly enough to smear */
   float v = min(abs(uVel), 90.); int N = v > 3. ? 6 : 1;
   /* the far town, then the near one: the same few lines run twice */
   if (up < 360. * uS) for (int row = 0; row < 2; row++) {
-    bool near = row == 1; float d = near ? .3 : .17; vec2 s = vec2(0.);
+    bool near = row == 1; float d = near ? .3 : .17; vec3 s = vec3(0.);
     for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, near ? 50. * uS + 6. : 27. * uS + 3., near ? 71 : 51, near ? 24. : 16., near ? 138. : 92., near ? .36 : .3, near ? vec2(6.5, 9.5) : vec2(5., 7.));
     s /= float(N);
     vec3 m = mix(uLand, uHaze, near ? .12 : .33); m = mix(m, uLow, (near ? .13 : .26) * (1. - smoothstep(0., 75. * uS, up)));
-    col = mix(col, m, s.x); col += warm(near ? .5 : .2) * s.y * (.17 + (near ? .74 : .62) * uNight); }
-  { float d = .56, c = 0.; if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 0.); c /= float(N); }
-    col = mix(col, uLand * .62, c); }
+    col = mix(col, m, s.x); col = mix(col, mix(uShade, uLit, near ? .55 : .4), s.z * .9); col += warm(near ? .5 : .2) * s.y * (.17 + (near ? .74 : .62) * uNight); }
+  { float d = .56; vec2 c = vec2(0.); if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d); c /= float(N); }
+    col = mix(col, uLand * .62, c.x); col = mix(col, mix(uShade, uLit, .42) * .94, c.y * .86); }
+  /* drifts along the track */
+  if (up < 46. * uS) { float d = .8, x = p.x + uCam * d, lies = frost(region(p.x, d)); float h = lies * uS * (9. + 24. * n1(x / (190. * uS), 84) + 5. * n1(x / (43. * uS), 85)); float c = smoothstep(-a, a, h - up) * step(.02, lies);
+    col = mix(col, mix(uShade, uLit, .16 + .5 * smoothstep(13. * uS, 0., h - up)) * .9, c); }
 
   /* mast and wires over the line */
-  { float x = p.x + uCam, w = 560., m = mod(x, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
+  { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
     float arm = smoothstep(1.6, .6, abs(up - 184. * uS - (m) * .12)) * step(0., m) * step(m, 44.) * step(b, 14.);
     float u = m / w * 2.; float wire = smoothstep(1.15, .35, abs(up - 170. * uS)) * .75 + smoothstep(1.1, .3, abs(up - (182. + 16. * u * u) * uS)) * .6;
     col = mix(col, uLand * .5, max(pole, max(arm, wire * .8))); }
 
   /* snow, only where it is alpine */
-  if (uSnow > .01) { float f = 0.; for (int i = 0; i < 3; i++) { float z = 1. + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
+  if (uSnow > .01) { float f = 0.; for (int i = 0; i < 4; i++) { float z = i == 0 ? .56 : .3 + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
       vec2 c = vec2(.15 + .7 * h2(id, 61 + i), .15 + .7 * h2(id, 63 + i)); vec2 e = (fract(q) - c) * 46.; e.x /= 1. + v * .16; f += step(.55, r) * smoothstep(2.1, .5, length(e)) * .5 / (1. + v * .02); }
     col = mix(col, vec3(.93, .95, 1.), f * uSnow); }
   return col;
@@ -179,19 +206,28 @@ vec3 tunnel(vec2 p){
 vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
   float dn = p.y - uTrack, x = p.x + uCam, v = min(abs(uVel), 90.);
   vec3 g;
+  float lies = inside ? 0. : frost(region(p.x, 1.));
+  /* how far the ground has dropped away under a bridge at this point: below zero is still hillside */
+  float drop = bridge ? min(p.x - uVia.x, uVia.y - p.x) * .86 - dn + 12. * uS * (n1(x / (34. * uS), 9) - 1.) + 3. * uS * n1(x / (7. * uS), 10) : -9.;
   if (inside) g = vec3(.018, .018, .023) + seen * .2 * exp(-dn / 46.);
-  else if (bridge) {
-    /* the ground falls away and stone arches carry the line */
+  else {
+    g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
+    if (lies > 0.) { float soft = .6 * n2(vec2(x / (150. * uS), dn / (15. * uS)), 21) + .4 * n2(vec2(x / (46. * uS), dn / (7. * uS)), 22); g = mix(g, mix(uShade, uLit, .1 + .42 * soft + .5 * smoothstep(-13. * uS, 0., drop)) * mix(.7, .2, smoothstep(0., 92. * uS, dn - 16. * soft)), lies * .94); }
+  }
+  if (drop > -1.) {
+    /* there stone arches carry the line */
     float W = 210. * uS, m = abs(mod(x, W) - .5 * W), r = W * .39, top = 26. * uS + r;
     float open = dn > top ? smoothstep(r + 1., r - 1., m) : smoothstep(r + 1., r - 1., length(vec2(m, dn - top)));
     float deck = step(dn, 13. * uS);
     vec3 valley = mix(uHaze, uLow, .35) * .62; valley = mix(valley, uLand * 1.1, smoothstep(24., 170. * uS, dn + 34. * n1((p.x + uCam * .2) / 60., 4)));
     vec3 stone = mix(uLand * 1.5, uHaze * .6, .22) * (.72 + .28 * n2(vec2(x * .09, dn * .16), 8)); stone += uSunC * .1 * smoothstep(r + 7., r + 1., m) * step(top, dn);
     float course = smoothstep(.9, .5, abs(fract(dn / (11. * uS)) - .5) * 2.); stone *= .86 + .14 * course;
-    g = mix(stone, valley, open * (1. - deck)); if (deck > .5) g = stone * 1.22;
-  } else g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
+    vec3 arch = deck > .5 ? stone * 1.22 : mix(stone, valley, open);
+    arch = mix(arch, mix(uShade, uLit, .3) * .8, lies * smoothstep(5.5 * uS, 4. * uS, dn + 2. * n1(x / 13., 21)));
+    g = mix(g, arch, smoothstep(-1., 1., drop));
+  }
   /* sleepers and the rail itself */
-  float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.));
+  float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.)) * (1. - .72 * lies);
   g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
   g = mix(g, mix(uHaze, uLow, .5) * .9 + .06, smoothstep(2.6, 1.6, dn));
   return g;
@@ -324,9 +360,9 @@ void main(){
       if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
-      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uMast: s.mast, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
-      for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor })) gl.uniform3fv(U[name], value);
+      for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);
       gl.uniform4fv(U.uMoon, s.moon);
       gl.uniform2fv(U.uTun, s.tunnel);
@@ -639,7 +675,44 @@ const Exhibits = (() => {
     return { start: run, stop() { t.clear(); finish(); } };
   }
 
-  const kinds = { lookup, orders, tests, figma, models, ledger };
+  /* the grill at the end of the line: two turns and dinner is ready */
+  function grill(el) {
+    const t = timers();
+    const tip = $("[data-tip]", el);
+    const sparks = $(".sparks", el);
+    const steps = ["Turn the skewers", "Once more", "Ready. Help yourself."];
+    let turns = 0;
+    const name = (text) => { tip.textContent = text; };
+    const rest = () => { turns = 0; el.dataset.turns = "0"; el.classList.remove("turning", "hinting"); name(steps[0]); };
+    const burst = () => {
+      for (let i = 0; i < 18; i += 1) {
+        const spark = document.createElement("b");
+        sparks.append(spark);
+        const x = (Math.random() - 0.5) * 120;
+        const up = 60 + Math.random() * 130;
+        const flight = spark.animate(
+          [{ transform: `translate(${x * 0.5}px,0) scale(1.3)`, opacity: 1 }, { transform: `translate(${x * 0.9}px,${-up * 0.7}px) scale(1)`, opacity: 0.95, offset: 0.45 }, { transform: `translate(${x * 1.25 + 18}px,${-up}px) scale(.2)`, opacity: 0 }],
+          { duration: 700 + Math.random() * 900, delay: Math.random() * 160, easing: "cubic-bezier(.2,.7,.4,1)", fill: "both" },
+        );
+        flight.onfinish = () => spark.remove();
+      }
+    };
+    $("[data-run]", el).addEventListener("click", () => {
+      if (el.classList.contains("turning")) return;
+      t.clear();
+      turns = turns >= 2 ? 1 : turns + 1;
+      el.dataset.turns = String(turns);
+      el.classList.add("turning", "hinting");
+      burst();
+      t.after(420, () => name(steps[turns]));
+      t.after(860, () => el.classList.remove("turning"));
+      if (turns === 2) t.after(5200, rest);
+      else t.after(4200, () => el.classList.remove("hinting"));
+    });
+    return { start() { t.clear(); rest(); t.after(1500, () => el.classList.add("hinting")); t.after(6200, () => el.classList.remove("hinting")); }, stop() { t.clear(); rest(); } };
+  }
+
+  const kinds = { lookup, orders, tests, figma, models, ledger, grill };
   return (el) => kinds[el.dataset.exhibit]?.(el) || null;
 })();
 
@@ -660,6 +733,8 @@ const Exhibits = (() => {
   const wheels = $$(".wheels i");
   const sweep = $(".sweep i");
   const platforms = stops.map((stop) => $(".platform", stop));
+  const shows = stops.map((stop) => $(".show", stop));
+  const scene = $(".ex-bench");
   const seat = $("[data-seat] i");
   const sayEl = $("[data-say]");
   const ledEl = document.querySelector("[data-led]");
@@ -673,20 +748,31 @@ const Exhibits = (() => {
 
   /* ---------- the light. at: where the sun is (x, height), its size and strength ---------- */
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
   const sky = (top, mid, low, haze, land, sun, at, moon, stars, night, cloud, snow, scrim, country) => ({ top: rgb(top), mid: rgb(mid), low: rgb(low), haze: rgb(haze), land: rgb(land), sun: rgb(sun), at, moon, stars, night, cloud, snow, scrim, country });
   const SKIES = {
-    predawn: sky("#070a16", "#141a35", "#5a3a4e", "#3a2f4a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.34], [0.47, 0.17, 15, 0.9], 0.95, 0.95, 0.7, 0, 0.35, [0.5, 0.75, 0, 0]),
-    sunrise: sky("#131530", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.467, 0.15, 23, 0.8], [0.3, 0.1, 14, 0], 0.14, 0.5, 1, 0, 0.75, [0.75, 0.55, 0, 0]),
+    predawn: sky("#070a18", "#161d3d", "#5d3f58", "#38355a", "#0b0d18", "#ff9a5c", [0.86, -0.03, 20, 0.3], [0.5, 0.17, 15, 0.95], 0.62, 0.95, 0.6, 0.55, 0.35, [0.72, 0.6, 0, 0.56]),
+    sunrise: sky("#131530", "#432b4e", "#e88453", "#9a5064", "#191120", "#ffb066", [0.467, 0.24, 23, 0.8], [0.3, 0.1, 14, 0], 0.14, 0.5, 1, 0.16, 0.75, [0.75, 0.42, 0, 0.46]),
     desert: sky("#15172b", "#573739", "#eca262", "#a56b4c", "#21141a", "#ffd08a", [0.74, 0.4, 28, 0.95], [0.3, 0.1, 14, 0], 0, 0.25, 0.5, 0, 0.85, [0.25, 0.8, 1, 0]),
-    golden: sky("#10152a", "#3b3959", "#df9259", "#855d69", "#14121e", "#ffbe78", [0.467, 0.13, 22, 0.62], [0.3, 0.1, 14, 0], 0.1, 0.66, 0.9, 0, 0.72, [0.4, 1, 0, 0]),
-    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, 0, 22, 0.46], [0.3, 0.1, 14, 0], 0.5, 0.9, 0.8, 0, 0.6, [0.35, 1, 0, 0]),
-    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.3, 0.1, 14, 0], 0.7, 0.95, 0.7, 0, 0.5, [0.45, 1, 0, 0]),
-    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0, 0.45, [0.55, 0.95, 0, 0]),
-    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.5, 0.8, 0, 0]),
-    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0, 0.3, [0.8, 0.5, 0, 0.25]),
+    golden: sky("#10152a", "#3b3959", "#df9259", "#855d69", "#14121e", "#ffbe78", [0.467, 0.2, 22, 0.62], [0.3, 0.1, 14, 0], 0.1, 0.66, 0.9, 0, 0.72, [0.5, 1, 0, 0.24]),
+    dusk: sky("#0a0d20", "#29234c", "#9a4d74", "#573765", "#0f0d1b", "#ff8a86", [0.5, 0, 22, 0.46], [0.3, 0.1, 14, 0], 0.5, 0.9, 0.8, 0, 0.6, [0.5, 1, 0, 0.28]),
+    evening: sky("#080b1d", "#1c1f4a", "#6b3f78", "#403166", "#0c0b19", "#c98aff", [0.52, -0.1, 20, 0.3], [0.3, 0.1, 14, 0], 0.7, 0.95, 0.7, 0, 0.5, [0.55, 0.95, 0, 0.32]),
+    bluehour: sky("#050917", "#12224a", "#3a5488", "#2b3d68", "#080c18", "#8ab4ff", [0.52, -0.16, 20, 0.22], [0.485, 0.15, 15, 0.75], 0.8, 1, 0.6, 0.12, 0.45, [0.6, 0.85, 0, 0.38]),
+    night: sky("#04060f", "#0b1024", "#27305c", "#1b2346", "#06080f", "#6a7cff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 1], 1, 1, 0.45, 0, 0.3, [0.55, 0.8, 0, 0.44]),
+    snownight: sky("#050812", "#0e152d", "#2f3d6a", "#222f55", "#070a13", "#7f93ff", [0.6, -0.2, 20, 0.1], [0.485, 0.14, 16, 0.7], 0.75, 1, 0.6, 0.45, 0.34, [0.65, 0.7, 0, 0.54]),
+    latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.485, 0.2, 16, 0.9], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
     alpsnight: sky("#060c20", "#16305c", "#8d86b4", "#4d6696", "#0b1424", "#c9b8ff", [0.4, 0.02, 20, 0.35], [0.485, 0.2, 16, 0], 0.85, 0.9, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
     alps: sky("#0a1430", "#284672", "#dfa3a0", "#7688b2", "#0f192b", "#ffb2a0", [0.467, 0.14, 20, 0.55], [0.3, 0.1, 14, 0], 0.3, 0.72, 0.7, 0.75, 0.66, [0.8, 0.14, 0, 1]),
-    finale: sky("#151936", "#5f3a5f", "#fba566", "#b9686a", "#1b1322", "#ffc27c", [0.5, 0.14, 32, 1], [0.3, 0.1, 14, 0], 0.12, 0.55, 1, 0, 0.72, [0.55, 0.8, 0, 0]),
+    finale: sky("#121a3c", "#56457a", "#ffb07a", "#8d7fae", "#171728", "#ffc27c", [0.49, 0.215, 30, 1], [0.3, 0.1, 14, 0], 0.12, 0.6, 0.9, 0.5, 0.66, [0.8, 0.16, 0, 1]),
+  };
+  /* Lying snow has no colour of its own: it takes the sun's, or at night the sky's. */
+  const snowOf = (light) => {
+    const day = smooth((light.low.reduce((a, b) => a + b) / 3 - 0.22) / 0.4);
+    const night = [0.6, 0.71, 0.98].map((v, i) => mix(light.haze[i], v, 0.56) * 0.82);
+    return {
+      lit: [0.93, 0.95, 1].map((v, i) => mix(night[i], mix(v, light.sun[i] + 0.28, 0.42) * 0.98, day)),
+      shade: light.mid.map((v, i) => mix(v, light.haze[i], 0.72) * mix(1.12, 0.92, day)),
+    };
   };
   const blend = (a, b, t) => {
     if (t <= 0 || a === b) return a;
@@ -696,6 +782,14 @@ const Exhibits = (() => {
     return out;
   };
   const skies = stops.map((stop) => SKIES[stop.dataset.sky]);
+  // How much of it lies on the platforms and the roof of the train. The landscape uses the same measure.
+  const lying = (light) => smooth((light.country[3] - 0.2) / 0.36);
+  stops.forEach((stop, i) => {
+    const snow = snowOf(skies[i]);
+    stop.style.setProperty("--frost", lying(skies[i]).toFixed(2));
+    stop.style.setProperty("--lit", css(snow.lit));
+    stop.style.setProperty("--shade", css(snow.shade));
+  });
 
   /* ---------- him, at the window ---------- */
   const POSES = ["rest", "crouch", "launch", "tuck", "land", "wave", "sit-dangle", "look-left", "look-right", "look-down", "grab", "compress", "push", "recover", "recoil", "dodge", "swat", "kick", "ouch", "surprise", "release", "typing-a", "typing-b", "inspect", "blaster-aim", "blaster-fire", "popcorn-watch", "popcorn-munch", "sleep", "yuna-pet", "wings", "balloon", "balloon-pull", "balloon-arrive"];
@@ -717,8 +811,10 @@ const Exhibits = (() => {
   }
 
   /* ---------- the line ---------- */
+  const OPENING = 19680;
+  const ENDING = 2780;
   let W = 0, H = 0, S = 1, T = 0, size = 1, phone = false, turns = false, density = 1;
-  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE;
+  let cams, spans, starts, dwell, total, windows, tunnel, NOSE, CRUISE, REST;
   const probe = document.createElement("i");
   probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
   document.body.append(probe);
@@ -791,7 +887,15 @@ const Exhibits = (() => {
       const fit = clamp(space / el.offsetHeight, 0.62, 1);
       if (fit < 1) el.style.transform = `scale(${fit.toFixed(3)})`;
     });
+    shows.forEach((el) => { el.style.opacity = ""; el.seen = 1; });
+    // The scene at the end is as large as the platform beside the train allows.
+    REST = W * 0.27;
+    const room = phone ? W - REST - 26 : W - NOSE - 24 - parseFloat(getComputedStyle(shows[last]).right);
+    const words = $(".copy", stops[last]);
+    const fits = phone ? Math.min(room / 318, (T - 27 * S - 18 - words.offsetTop - words.offsetHeight) / 166) : room > 540 ? room / 540 : (room - 198) / 342;
+    scene.style.setProperty("--u", clamp(Math.min(fits, phone ? 0.92 : S), 0.5, 1.5).toFixed(3));
     plant();
+    scatter();
     if (world) {
       const land = [];
       stops.forEach((_, i) => {
@@ -852,6 +956,45 @@ const Exhibits = (() => {
     });
   };
 
+  /* ---------- snowflakes between us and the train, and powder behind it ---------- */
+  const rime = $(".rime");
+  const powder = $(".powder");
+  let flakes = [];
+  let roof = 0;
+  const scatter = () => {
+    flakes.forEach(({ el }) => el.remove());
+    flakes = Array.from({ length: phone ? 9 : 17 }, (_, i) => {
+      const share = (by) => (0.37 + i * by) % 1;
+      const near = share(0.618) ** 1.6;
+      const el = document.createElement("span");
+      el.className = "flake";
+      el.setAttribute("aria-hidden", "true");
+      el.style.width = el.style.height = `${((5 + 9 * near) * (phone ? 0.8 : S)).toFixed(1)}px`;
+      stage.append(el);
+      return { el, near, x: share(0.7549), y: share(0.5698), sway: 900 + 1100 * share(0.31), falling: 0 };
+    });
+  };
+  function snowfall(now, amount, inside) {
+    const tall = 236 * size + 40;
+    flakes.forEach((flake) => {
+      const falling = inside ? 0 : clamp(amount * 1.7, 0, 1);
+      if (!falling && !flake.falling) return;
+      flake.falling = falling;
+      const { el, near } = flake;
+      el.style.visibility = falling ? "visible" : "hidden";
+      if (!falling) return;
+      const wide = W + 80;
+      const x = flake.x * wide - cam * (1.1 + 0.9 * near) + Math.sin(now / flake.sway + flake.y * 9) * (9 + 15 * near);
+      const fallen = (flake.y * tall + now * 0.001 * (34 + 50 * near) * S) % tall;
+      // They appear at the roof of the train, below the words, and are gone before the ground.
+      el.style.opacity = (falling * (0.34 + 0.46 * near) * smooth(fallen / (tall * 0.3)) * smooth((tall - fallen) / 46)).toFixed(2);
+      el.style.transform = `translate3d(${((((x % wide) + wide) % wide) - 40).toFixed(1)}px,${(T + 16 - tall + fallen).toFixed(1)}px,0) scaleX(${(1 + Math.min(60, Math.abs(speed)) / 13).toFixed(2)})`;
+    });
+    const thrown = inside ? 0 : clamp((Math.abs(speed) - 6) / 22, 0, 1) * roof;
+    if (thrown !== powder.thrown) { powder.thrown = thrown; powder.style.opacity = thrown.toFixed(2); powder.style.visibility = thrown ? "visible" : "hidden"; }
+    if (thrown) powder.firstChild.style.transform = `translate3d(${(-(((cam * 0.42) % 460) + 460) % 460).toFixed(1)}px,0,0)`;
+  }
+
   /* ---------- exhibits ---------- */
   const exhibits = stops.map((stop) => { const el = $("[data-exhibit]", stop); return el ? Exhibits(el) : null; });
   let playing = -1;
@@ -872,6 +1015,7 @@ const Exhibits = (() => {
   let speed = 0;
   let clock = performance.now();
   let painted = 0;
+  let fell = 0;
   let active = -1;
   let greetUntil = 0;
   let arriving = 0;
@@ -925,7 +1069,7 @@ const Exhibits = (() => {
       const is = turned && k === i;
       if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); }
     });
-    play((resting || t < 0.08 || t > 0.94) && (!turns || turned) ? here : -1);
+    play((resting || t < 0.08 || t > 0.94) && (!turns || turned || here === last) ? here : -1);
 
     if (moved) {
       stops.forEach((el, k) => {
@@ -933,6 +1077,9 @@ const Exhibits = (() => {
         const near = Math.abs(x) < W * 1.35;
         el.style.visibility = near ? "visible" : "hidden";
         if (near) el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+        // A panel on its way out makes room for the words that follow it.
+        const seen = turns || k !== i || !t ? 1 : 1 - smooth((-x / W - 0.2) / 0.34);
+        if (shows[k].seen !== seen) { shows[k].seen = seen; shows[k].style.opacity = seen === 1 ? "" : seen.toFixed(2); }
       });
       passes.forEach((el) => {
         const x = el.at - cam;
@@ -969,7 +1116,7 @@ const Exhibits = (() => {
     /* the train */
     const pull = smooth(t / 0.3) * smooth((1 - t) / 0.3);
     // On a phone the train fills the screen, except at the end: there it leaves room for the platform.
-    const halt = phone ? mix(i === last ? W * 0.47 : NOSE, next === last ? W * 0.47 : NOSE, smooth((t - 0.5) / 0.5)) : NOSE;
+    const halt = phone ? mix(i === last ? REST : NOSE, next === last ? REST : NOSE, smooth((t - 0.5) / 0.5)) : NOSE;
     const nose = mix(halt, CRUISE, pull) - glide;
     const sway = Math.min(1, Math.abs(speed) / 26);
     train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
@@ -978,7 +1125,8 @@ const Exhibits = (() => {
       wheels.forEach((wheel) => { wheel.style.transform = roll; });
     }
     strike(acting(now, i, t, at.stay));
-    seat.style.opacity = here === last && t === 0 ? "0" : "1";
+    const home = here === last && t === 0;
+    if (train.home !== home) { train.home = home; train.classList.toggle("home", home); seat.style.opacity = home ? "0" : "1"; }
     const inside = tunnel[0] - cam < nose && tunnel[1] - cam > nose - 700 * size;
     if (train.inside !== inside) { train.inside = inside; stage.classList.toggle("underground", inside); }
     if (inside) sweep.style.transform = `translate3d(${(-cam % 420).toFixed(1)}px,0,0)`;
@@ -989,10 +1137,16 @@ const Exhibits = (() => {
       if (el.near !== near) { el.near = near; el.style.opacity = (near * 0.9).toFixed(2); el.style.visibility = near ? "visible" : "hidden"; }
       if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.min(70, Math.abs(speed)) / 22).toFixed(2)})`;
     });
+    if (moved || now - fell > 30) { fell = now; snowfall(now, (light || skies[i]).snow, inside); }
     if (world && (moved || now - painted > 30)) {
       painted = now;
       const light = lightAt(at);
-      world.draw({ t: now / 1000, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
+      const white = snowOf(light);
+      // Which mountains, and where the masts stand: one view to open with, one to end on. They change places in the dark of the tunnel.
+      const early = cam < (tunnel[0] + tunnel[1] - W) / 2;
+      const far = early ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
+      const mast = (early ? (phone ? W * 0.72 : NOSE - 74 * size) : (phone ? -50 : NOSE - 96 * size) + cams[last]) - cam - (320 * S + 60);
+      world.draw({ t: now / 1000, far, mast, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: [W * (phone ? 0.8 : light.at[0]), T - (phone ? Math.min(H * light.at[1], 158 * size) : H * light.at[1]), light.at[2] * S, light.at[3]], moon: [W * (phone ? 0.9 : W < 1181 ? 0.45 : light.moon[0]), H * (phone ? 0.6 : light.moon[1]), light.moon[2] * S, light.moon[3]], stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam] });
       // If the graphics card cannot keep up, soften the landscape rather than the ride.
       slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
       if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
@@ -1009,9 +1163,15 @@ const Exhibits = (() => {
     stale = intro < 1;
   }
   let light = null;
-  const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
   function tint(now, ...near) {
     light = now;
+    roof = lying(now);
+    rime.style.opacity = roof.toFixed(2);
+    if (roof) {
+      const snow = snowOf(now);
+      rime.style.color = css(snow.lit.map((v) => mix(v, 1, 0.3)));
+      rime.style.setProperty("--shade", css(snow.shade.map((v) => mix(v, 1, 0.16))));
+    }
     near.forEach((k) => {
       platforms[k].style.setProperty("--land", css(now.land));
       platforms[k].style.setProperty("--low", css(now.low));

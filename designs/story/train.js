@@ -1,4 +1,6 @@
 // The train, drawn once at build time. One unit is one pixel on a 900px tall screen; the rails are at y = 176.
+import { drift } from "./snow.js";
+
 const lit = (x, w, y = 57, h = 50, extra = "") => `<g class="tw"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="url(#t-in)"/><rect x="${x + 5}" y="${y + 3.5}" width="${w - 10}" height="2.6" rx="1.3" fill="#fff4dc" opacity=".95"/>${extra}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="url(#t-glass)"/><rect x="${x + 0.6}" y="${y + 0.6}" width="${w - 1.2}" height="${h - 1.2}" rx="7.4" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/></g>`;
 // Seats seen from the side: a headrest, a back, and the edge of the next one.
 const seat = (x, flip = false) => `<g transform="translate(${x} 107)${flip ? " scale(-1 1)" : ""}"><path d="M0 0V-23Q0-30 6-30H9Q14-30 14-24V0Z" fill="#2c313d"/><path d="M1.500-24Q2-28.500 6-28.500H9Q12.500-28.500 12.500-24V-20H1.500Z" fill="#c98a3e"/></g>`;
@@ -56,4 +58,7 @@ export const midCar = (n, pantograph = false) => `<svg class="car" viewBox="0 0 
 // Their row starts below the skirt, which hides the top of every wheel.
 const CARS = [[0, 96, 544], [658, 96, 544], [1316, 98, 612]];
 export const wheels = () => `<span class="wheels">${CARS.flatMap(([from, ...bogies]) => bogies.flatMap((x) => [-33, 33].map((dx) => `<i style="left:${from + x + dx}px"></i>`))).join("")}</span>`;
+// Snow on the roofs: thin at the start, gone in the desert, back in the Alps. The page sets how much, and its colour.
+const mid = (from, seed) => [[4, 37, 30.8, 7], [37, 165, 16.5, 8], [165, 471, 30.8, 9], [471, 599, 16.5, 8], [599, 637, 30.8, 7]].map(([a, b, y, deep], i) => drift(from + a, from + b, y, deep, seed + i * 7));
+export const rime = () => `<svg class="rime" viewBox="0 0 2076 48" width="2076" height="48" aria-hidden="true"><defs><linearGradient id="t-rime" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="33"><stop stop-color="currentColor"/><stop offset="1" stop-color="var(--shade)"/></linearGradient></defs><path fill="url(#t-rime)" d="${[...mid(0, 3), ...mid(658, 41), ...[[3, 41, 30.8, 7], [41, 173, 16.5, 8], [173, 301, 30.8, 9], [301, 481, 18.5, 8], [481, 590, 31.4, 7]].map(([a, b, y, deep], i) => drift(1316 + a, 1316 + b, y, deep, 77 + i * 5))].join("")}"/></svg>`;
 export const gangway =`<svg class="gangway" viewBox="0 0 18 180" width="18" height="180" aria-hidden="true"><rect y="36" width="18" height="116" fill="#0d0f14"/><path d="M3 38v112M7 38v112M11 38v112M15 38v112" stroke="#23262f" stroke-width="1.600"/></svg>`;

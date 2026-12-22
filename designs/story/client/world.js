@@ -10,8 +10,8 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 
   const FRAG = `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS;
-uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC;
+uniform vec2 uRes; uniform float uPx, uT, uCam, uVel, uTrack, uS, uFar, uMast;
+uniform vec3 uTop, uMid, uLow, uHaze, uLand, uSunC, uLit, uShade;
 uniform vec4 uSun, uMoon;
 uniform float uStars, uNight, uSnow, uScrim, uWide, uCloud, uRegPad, uRegLen, uGlowDir;
 uniform vec2 uTun, uVia;
@@ -33,11 +33,13 @@ float ridge(float x, int s){ float v = 0., a = .55; for (int k = 0; k < 6; k++) 
 vec4 region(float sx, float d){ float c = uCam + (sx - .5 * uRes.x) * min(1. / d, 1.7); return textureLod(uReg, vec2((c + uRegPad) / uRegLen, .5), 0.); }
 
 float aa(){ return .8 / uPx; }
+/* how much snow is lying: the higher the country, the more. uLit and uShade are its colours in the light of the hour */
+float frost(vec4 g){ return smoothstep(.2, .56, g.a); }
 
-/* a row of buildings: x coverage, y lit windows */
-vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, float litR, vec2 wg){
+/* a row of buildings: x coverage, y lit windows, z snow on the roof */
+vec3 town(float sx, float up, float d, float cw, int s, float lo, float hi, float litR, vec2 wg){
   float x = sx + uCam * d, a = aa();
-  vec2 best = vec2(0.);
+  vec3 best = vec3(0.);
   int c0 = int(floor(x / cw));
   for (int j = -1; j <= 1; j++) {
     int id = c0 + j;
@@ -52,14 +54,14 @@ vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, floa
     if (up > H * 1.4 || H < 3.) continue;
     float t = sat(up / H);
     hw *= mix(1., 1. - .68 * pow(floor(t * 7.) / 7., 1.4), tall);
-    if (tall < .5 && r3 > .28 && up > H * .74) hw *= .58;
-    float dx = abs(x - cx);
+    float dx = abs(x - cx), eave = H;
+    if (tall < .5 && r3 > .28) { if (up > H * .74) hw *= .58; else if (dx > hw * .58) eave = H * .74; }
     float cov = smoothstep(hw + a, hw - a, dx) * smoothstep(H + a, H - a, up);
     float mast = step(.66, r1 + tall) * smoothstep(1.1 + a, .4, dx) * smoothstep(H * mix(1.2, 1.34, tall) + a, H * mix(1.2, 1.34, tall) - a, up);
     cov = max(cov, mast);
     if (cov > best.x) {
-      best.x = cov; best.y = 0.;
-      if (dx < hw - 2.5 && up < H - 4. && up > 3.) {
+      best.x = cov; best.y = 0.; float deep = min(3.6 * uS, H * .3) * (.7 + .3 * r1); best.z = cov * frost(g) * (1. - tall) * smoothstep(eave - deep - a, eave - deep + a, up);
+      if (dx < hw - 2.5 && up < eave - 4. - deep && up > 3.) {
         vec2 w = vec2((x - cx) / wg.x + 40., up / wg.y); ivec2 wi = ivec2(floor(w)); vec2 f = fract(w);
         float on = h2(wi + ivec2(id * 37, id * 11), s + 9);
         float flick = step(.985, h2(wi + ivec2(id, int(floor(uT * .35 + on * 9.))), s + 5));
@@ -71,25 +73,32 @@ vec2 town(float sx, float up, float d, float cw, int s, float lo, float hi, floa
   return best;
 }
 
-/* trees beside the line: a ragged canopy with the odd poplar, pines where it is alpine */
-float trees(float sx, float up, float d, float s0){
+/* trees beside the line: a ragged canopy with the odd poplar, pines where it is alpine. x coverage, y snow on them */
+vec2 trees(float sx, float up, float d){
   float x = sx + uCam * d, a = aa(), S = uS; vec4 g = region(sx, d);
-  float leafy = (1. - g.a) * (1. - .85 * g.b);
+  float high = smoothstep(.1, .62, g.a), leafy = (1. - high) * (1. - .85 * g.b), white = frost(g);
   float H = S * leafy * (6. + 44. * (.35 + .65 * g.r) * pow(n1(x / (92. * S), 91), 1.7) + 15. * n1(x / (24. * S), 92) + 6. * n1(x / (7.5 * S), 93) + 2.6 * n1(x / (2.6 * S), 94));
-  float cov = smoothstep(H + a, H - a, up);
+  vec2 cov = vec2(smoothstep(H + a, H - a, up), 0.); cov.y = cov.x * white * smoothstep(H - 7. * S, H, up) * .7;
   float cw = 27. * S + 3.; int c0 = int(floor(x / cw));
   for (int j = -1; j <= 1; j++) {
     int id = c0 + j; float r0 = h1(id, 95), r1 = h1(id, 96), r2 = h1(id, 97);
     float cx = (float(id) + .5 + (r1 - .5) * .8) * cw, dx = abs(x - cx);
-    /* pine */
-    float P = (34. + 78. * r0) * S * g.a; if (up < P) { float t = up / P; float hw = cw * (.46 + .2 * r2) * (1. - t) * (.66 + .34 * (1. - fract(up / (7. * S) + r1))) + .7; cov = max(cov, smoothstep(hw + a, hw - a, dx)); }
+    /* pine: every layer of branches carries snow along its slope, more on the side the wind came from */
+    float P = (34. + 78. * r0) * S * high; if (up < P) { float t = up / P, tier = fract(up / (7. * S) + r1); float hw = cw * (.46 + .2 * r2) * (1. - t) * (.66 + .34 * (1. - tier)) + .7; float c = smoothstep(hw + a, hw - a, dx);
+      float lies = smoothstep(hw * (x > cx ? .72 : .3) - .6, hw * (x > cx ? .95 : .74), dx) * (.35 + .65 * tier) + smoothstep(.86, 1., t);
+      cov = vec2(max(cov.x, c), mix(cov.y, min(lies, 1.) * white, c)); }
     /* poplar */
-    float Q = (38. + 40. * r0) * S * leafy * step(.8, r2); if (up < Q) { float t = up / Q; float hw = cw * .2 * sqrt(sat(sin(3.1416 * pow(t, .62)))) * (.8 + .3 * n1(up / (4. * S), id)); cov = max(cov, smoothstep(hw + a, hw - a, dx)); }
+    float Q = (38. + 40. * r0) * S * leafy * step(.8, r2); if (up < Q) { float t = up / Q; float hw = cw * .2 * sqrt(sat(sin(3.1416 * pow(t, .62)))) * (.8 + .3 * n1(up / (4. * S), id)); float c = smoothstep(hw + a, hw - a, dx); cov = vec2(max(cov.x, c), cov.y * (1. - c)); }
   }
   return cov;
 }
 
 vec3 warm(float k){ return mix(vec3(1., .72, .36), vec3(1., .86, .62), k); }
+
+/* a cable car between towers on the near slopes: how high it hangs at x, and a rounded box for the cabins */
+const float SPAN = 560.;
+float cable(float x){ float i = floor(x / (SPAN * uS)), f = x / (SPAN * uS) - i; return uS * (mix(206. + 84. * h1(int(i), 33), 206. + 84. * h1(int(i) + 1, 33), f) - 66. * f * (1. - f)); }
+float slab(vec2 q, vec2 b, float r){ vec2 e = abs(q) - b + r; return length(max(e, 0.)) + min(max(e.x, e.y), 0.) - r; }
 
 vec3 scene(vec2 p){
   float up = uTrack - p.y, k = sat(p.y / uTrack);
@@ -121,7 +130,7 @@ vec3 scene(vec2 p){
 
   float a = aa();
   /* far range */
-  { float d = .045, x = p.x + uCam * d; vec4 g = region(p.x, d); float amp = (46. + 118. * g.r + 330. * g.a) * uS * (1. - .7 * g.b);
+  { float d = .045, x = p.x - .5 * uRes.x + uFar; vec4 g = region(p.x, d); float amp = (46. + 118. * g.r + 330. * g.a) * uS * (1. - .7 * g.b);
     float r = max(ridge(x / (330. * uS), 11), g.a * ridge(x / (470. * uS) + 40., 17)); r = mix(r, pow(max(r, 0.), .72), g.a); float h = amp * (r * mix(1.02, .92, g.a) - .1); float c = smoothstep(-a, a, h - up);
     if (c > 0.) { float t = sat(up / max(h, 1.)); vec3 m = mix(uLand, uHaze, .74); m = mix(m, uLow, .5 * (1. - smoothstep(0., .8, up / (amp + 1.))));
       /* faces turn towards or away from the light along ridges that run down from each peak */
@@ -130,34 +139,52 @@ vec3 scene(vec2 p){
       float rough = fbm(vec2(x * .021 + dir * up * .017, up * .034), 7);
       float face = smoothstep(-.045, .045, -dir * e1 + .16 * (rough - .5));
       m += (uSunC * .3 + uLow * .1) * face * (.25 + .75 * g.a) * t;
-      float snow = g.a * smoothstep(.4, .47, t + (rough - .5) * .62);
-      m = mix(m, mix(mix(uMid, uHaze, .72) * .92, mix(vec3(.93, .95, 1.), uSunC + .28, .42) * .98, .1 + .9 * face), snow);
+      /* in the Alps it reaches far down every slope, on lower hills only what is high enough stays white */
+      float line = mix(.6, .4, g.a), high = mix(up / (amp * .7 + 1.), t, g.a * g.a);
+      float snow = smoothstep(.08, .34, g.a) * smoothstep(line, line + .07, high + (rough - .5) * mix(.4, .62, g.a));
+      m = mix(m, mix(uShade, uLit, .1 + .9 * face), snow);
       col = mix(col, m, c); } }
   /* near range */
   { float d = .1, x = p.x + uCam * d; vec4 g = region(p.x, d); float amp = (30. + 84. * g.r + 92. * g.a) * uS * (1. - .55 * g.b);
     float h = amp * (ridge(x / (270. * uS), 31) * .9 + .05); float c = smoothstep(-a, a, h - up);
-    if (c > 0.) { vec3 m = mix(uLand, uHaze, .47); m = mix(m, uLow, .34 * (1. - smoothstep(0., .9, up / (amp + 1.)))); col = mix(col, m, c); } }
+    if (c > 0.) { vec3 m = mix(uLand, uHaze, .47); m = mix(m, uLow, .34 * (1. - smoothstep(0., .9, up / (amp + 1.))));
+      /* dark forest, with snow showing where it thins out towards the top */
+      float white = smoothstep(.34, .9, g.a); if (white > 0.) { float patchy = fbm(vec2(x * .034, up * .06), 23); m = mix(m, mix(uLand, uHaze, .4), white * .8); m = mix(m, mix(uShade, uLit, .12) * .96, white * smoothstep(.4, .54, up / max(h, 1.) + (patchy - .5) * .8)); }
+      col = mix(col, m, c); } }
+  /* cable car */
+  { float d = .13, x = p.x + uCam * d, there = smoothstep(.8, .94, region(p.x, d).a);
+    if (there > 0. && up < 300. * uS) {
+      float L = SPAN * uS, i = floor(x / L + .5), side = abs(x - i * L), top = cable(i * L + .01);
+      float tower = max(smoothstep(1.7 * uS + a, 1.7 * uS - a, side - (top - up) * .012) * step(up, top + 3. * uS), smoothstep(1.4, .6, abs(up - top)) * step(side, 8. * uS));
+      float rope = smoothstep(1.15, .35, abs(up - cable(x)));
+      float c = mod(x - uT * 13. * uS, 236. * uS) - 118. * uS, y = cable(x - c); vec2 q = vec2(c, up - y + 17. * uS);
+      float cabin = max(smoothstep(a, -a, slab(q, vec2(8.5, 6.4) * uS, 2.6 * uS)), smoothstep(1.1, .4, abs(c)) * step(y - 12. * uS, up) * step(up, y));
+      col = mix(col, mix(uLand, uHaze, .16), max(rope * .62, max(tower, cabin)) * there);
+      col += warm(.5) * smoothstep(a, -a, slab(q - vec2(0., 1.2 * uS), vec2(6., 2.4) * uS, .8 * uS)) * (.2 + .55 * uNight) * there; } }
 
   /* the rest passes quickly enough to smear */
   float v = min(abs(uVel), 90.); int N = v > 3. ? 6 : 1;
   /* the far town, then the near one: the same few lines run twice */
   if (up < 360. * uS) for (int row = 0; row < 2; row++) {
-    bool near = row == 1; float d = near ? .3 : .17; vec2 s = vec2(0.);
+    bool near = row == 1; float d = near ? .3 : .17; vec3 s = vec3(0.);
     for (int i = 0; i < N; i++) s += town(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, near ? 50. * uS + 6. : 27. * uS + 3., near ? 71 : 51, near ? 24. : 16., near ? 138. : 92., near ? .36 : .3, near ? vec2(6.5, 9.5) : vec2(5., 7.));
     s /= float(N);
     vec3 m = mix(uLand, uHaze, near ? .12 : .33); m = mix(m, uLow, (near ? .13 : .26) * (1. - smoothstep(0., 75. * uS, up)));
-    col = mix(col, m, s.x); col += warm(near ? .5 : .2) * s.y * (.17 + (near ? .74 : .62) * uNight); }
-  { float d = .56, c = 0.; if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d, 0.); c /= float(N); }
-    col = mix(col, uLand * .62, c); }
+    col = mix(col, m, s.x); col = mix(col, mix(uShade, uLit, near ? .55 : .4), s.z * .9); col += warm(near ? .5 : .2) * s.y * (.17 + (near ? .74 : .62) * uNight); }
+  { float d = .56; vec2 c = vec2(0.); if (up < 130. * uS) { for (int i = 0; i < N; i++) c += trees(p.x + (float(i) / 6. - .42) * v * d * float(min(N - 1, 1)), up, d); c /= float(N); }
+    col = mix(col, uLand * .62, c.x); col = mix(col, mix(uShade, uLit, .42) * .94, c.y * .86); }
+  /* drifts along the track */
+  if (up < 46. * uS) { float d = .8, x = p.x + uCam * d, lies = frost(region(p.x, d)); float h = lies * uS * (9. + 24. * n1(x / (190. * uS), 84) + 5. * n1(x / (43. * uS), 85)); float c = smoothstep(-a, a, h - up) * step(.02, lies);
+    col = mix(col, mix(uShade, uLit, .16 + .5 * smoothstep(13. * uS, 0., h - up)) * .9, c); }
 
   /* mast and wires over the line */
-  { float x = p.x + uCam, w = 560., m = mod(x, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
+  { float w = 640. * uS + 120., m = mod(p.x - uMast, w) - .5 * w, b = v * .5; float pole = smoothstep(2.6 + b + a, 2.6 + b * .2 - a, abs(m)) * step(up, 205. * uS) * (2.6 / (2.6 + b * .8));
     float arm = smoothstep(1.6, .6, abs(up - 184. * uS - (m) * .12)) * step(0., m) * step(m, 44.) * step(b, 14.);
     float u = m / w * 2.; float wire = smoothstep(1.15, .35, abs(up - 170. * uS)) * .75 + smoothstep(1.1, .3, abs(up - (182. + 16. * u * u) * uS)) * .6;
     col = mix(col, uLand * .5, max(pole, max(arm, wire * .8))); }
 
   /* snow, only where it is alpine */
-  if (uSnow > .01) { float f = 0.; for (int i = 0; i < 3; i++) { float z = 1. + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
+  if (uSnow > .01) { float f = 0.; for (int i = 0; i < 4; i++) { float z = i == 0 ? .56 : .3 + float(i) * .7; vec2 q = (p * z + vec2(uCam * (.5 + .3 * z) + sin(uT * .6 + p.y * .01) * 14., -uT * (34. + 20. * z))) / 46.; ivec2 id = ivec2(floor(q)); float r = h2(id, 60 + i);
       vec2 c = vec2(.15 + .7 * h2(id, 61 + i), .15 + .7 * h2(id, 63 + i)); vec2 e = (fract(q) - c) * 46.; e.x /= 1. + v * .16; f += step(.55, r) * smoothstep(2.1, .5, length(e)) * .5 / (1. + v * .02); }
     col = mix(col, vec3(.93, .95, 1.), f * uSnow); }
   return col;
@@ -179,19 +206,28 @@ vec3 tunnel(vec2 p){
 vec3 below(vec2 p, vec3 seen, bool inside, bool bridge){
   float dn = p.y - uTrack, x = p.x + uCam, v = min(abs(uVel), 90.);
   vec3 g;
+  float lies = inside ? 0. : frost(region(p.x, 1.));
+  /* how far the ground has dropped away under a bridge at this point: below zero is still hillside */
+  float drop = bridge ? min(p.x - uVia.x, uVia.y - p.x) * .86 - dn + 12. * uS * (n1(x / (34. * uS), 9) - 1.) + 3. * uS * n1(x / (7. * uS), 10) : -9.;
   if (inside) g = vec3(.018, .018, .023) + seen * .2 * exp(-dn / 46.);
-  else if (bridge) {
-    /* the ground falls away and stone arches carry the line */
+  else {
+    g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
+    if (lies > 0.) { float soft = .6 * n2(vec2(x / (150. * uS), dn / (15. * uS)), 21) + .4 * n2(vec2(x / (46. * uS), dn / (7. * uS)), 22); g = mix(g, mix(uShade, uLit, .1 + .42 * soft + .5 * smoothstep(-13. * uS, 0., drop)) * mix(.7, .2, smoothstep(0., 92. * uS, dn - 16. * soft)), lies * .94); }
+  }
+  if (drop > -1.) {
+    /* there stone arches carry the line */
     float W = 210. * uS, m = abs(mod(x, W) - .5 * W), r = W * .39, top = 26. * uS + r;
     float open = dn > top ? smoothstep(r + 1., r - 1., m) : smoothstep(r + 1., r - 1., length(vec2(m, dn - top)));
     float deck = step(dn, 13. * uS);
     vec3 valley = mix(uHaze, uLow, .35) * .62; valley = mix(valley, uLand * 1.1, smoothstep(24., 170. * uS, dn + 34. * n1((p.x + uCam * .2) / 60., 4)));
     vec3 stone = mix(uLand * 1.5, uHaze * .6, .22) * (.72 + .28 * n2(vec2(x * .09, dn * .16), 8)); stone += uSunC * .1 * smoothstep(r + 7., r + 1., m) * step(top, dn);
     float course = smoothstep(.9, .5, abs(fract(dn / (11. * uS)) - .5) * 2.); stone *= .86 + .14 * course;
-    g = mix(stone, valley, open * (1. - deck)); if (deck > .5) g = stone * 1.22;
-  } else g = uLand * .34 + seen * .3 * exp(-dn / (66. * uS));
+    vec3 arch = deck > .5 ? stone * 1.22 : mix(stone, valley, open);
+    arch = mix(arch, mix(uShade, uLit, .3) * .8, lies * smoothstep(5.5 * uS, 4. * uS, dn + 2. * n1(x / 13., 21)));
+    g = mix(g, arch, smoothstep(-1., 1., drop));
+  }
   /* sleepers and the rail itself */
-  float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.));
+  float sl = smoothstep(.34, .3, abs(fract(x / 21.) - .5)); sl = mix(sl, .62, sat(v / 7.)) * (1. - .72 * lies);
   g = mix(g, uLand * .2, smoothstep(9., 7.6, dn) * sl * .8);
   g = mix(g, mix(uHaze, uLow, .5) * .9 + .06, smoothstep(2.6, 1.6, dn));
   return g;
@@ -324,9 +360,9 @@ void main(){
       if (!ready || !W) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U.uRes, W, H);
-      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
+      const one = { uPx: px, uT: s.t % 1000, uCam: s.cam, uVel: s.vel, uTrack: s.track, uS: s.scale, uStars: s.stars, uNight: s.night, uSnow: s.snow, uScrim: s.scrim, uWide: s.wide ? 1 : 0, uCloud: s.cloud, uRegPad: -regionSpan[0], uRegLen: regionSpan[1] - regionSpan[0], uFar: s.far, uMast: s.mast, uGlowDir: s.sun[0] > W / 2 ? 1 : -1 };
       for (const [name, value] of Object.entries(one)) gl.uniform1f(U[name], value);
-      for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor })) gl.uniform3fv(U[name], value);
+      for (const [name, value] of Object.entries({ uTop: s.top, uMid: s.mid, uLow: s.low, uHaze: s.haze, uLand: s.land, uSunC: s.sunColor, uLit: s.snowLit, uShade: s.snowShade })) gl.uniform3fv(U[name], value);
       gl.uniform4fv(U.uSun, s.sun);
       gl.uniform4fv(U.uMoon, s.moon);
       gl.uniform2fv(U.uTun, s.tunnel);
