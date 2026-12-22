@@ -4097,15 +4097,20 @@ html:not(.js) .path-line i {
   gap: 10px 24px;
 }
 
+/* Every item carries its dot on the left, and the edge clips the dot of whichever item starts a line. */
 .footer-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 0;
+  margin-left: -2em;
+  clip-path: inset(0 0 0 2em);
 }
 
-.footer-meta span + span::before {
+.footer-meta span::before {
   content: "·";
-  padding: 0 0.7em;
+  display: inline-block;
+  width: 2em;
+  text-align: center;
 }
 
 .footer-inner .textlink .icon-arrow {

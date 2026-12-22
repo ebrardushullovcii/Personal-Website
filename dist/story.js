@@ -47,6 +47,7 @@
   /* ---------- the road ---------- */
   let W, H, K, STEP, GY, R, phone, stops, roads, dwell, travel, starts, total, room, lights;
   let years = [];
+  let drawnFor = "";
   // The height that stays visible while a phone's address bar comes and goes.
   const probe = document.createElement("i");
   probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
@@ -75,7 +76,10 @@
     GY = Math.round(H - (phone ? (compact ? 76 : tablet ? 118 : 92) : clamp(H * 0.17, 104, 160)));
     R = phone ? 42 : clamp(H * 0.082, 48, 78);
     // On phones the words come first. The set, the sun and the moon share what is left under them.
-    const words = chapters.map((ch) => $(".ch-copy", ch).offsetTop + $(".ch-copy", ch).offsetHeight);
+    const words = chapters.map((ch) => {
+      const copy = $(".ch-copy", ch);
+      return copy.offsetTop + copy.offsetHeight;
+    });
     room = words.map((y) => GY - y);
     chapters.forEach((ch, i) => ch.style.setProperty("--room", `${Math.max(0, Math.round(room[i] - 20))}px`));
     stops = chapters.map((ch, i) => i * STEP + W * (phone ? (i === 0 ? (room[0] > 112 * K ? 0.5 : 0.84) : i === last ? 0.24 : tablet ? 0.17 : 0.215) : Number(ch.dataset.x)));
@@ -92,38 +96,45 @@
     story.style.height = `${total + H}px`;
     stage.style.setProperty("--floor", `${H - GY}px`);
     chapters.forEach((ch, i) => { ch.style.transform = `translate3d(${i * STEP}px, 0, 0)`; });
-    years = [];
-    chapters.forEach((ch, i) => {
-      const el = $(".ch-year", ch);
-      if (!el || !i) return;
+    years = chapters.flatMap((ch, i) => (i && $(".ch-year", ch) ? { el: $(".ch-year", ch), i, fill: -1 } : []));
+    years.forEach(({ el, i }) => {
       el.style.left = `${roads[i - 1].c - i * STEP}px`;
-      // It lives between two stops, so it has to fit between two screens.
       el.style.fontSize = "";
-      const tooWide = el.offsetWidth / ((STEP - W) * 0.96);
-      if (tooWide > 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) / tooWide}px`;
-      const width = el.offsetWidth;
-      years.push({ el, from: roads[i - 1].c - width / 2, width, fill: -1 });
+    });
+    const sets = chapters.map((ch) => $(".ch-set", ch).offsetHeight);
+    years.forEach((year) => {
+      year.width = year.el.offsetWidth;
+      year.size = parseFloat(getComputedStyle(year.el).fontSize);
+    });
+    // Each numeral lives between two stops, so it has to fit between two screens.
+    years.forEach((year) => {
+      const fit = Math.min(1, ((STEP - W) * 0.96) / year.width);
+      if (fit < 1) year.el.style.fontSize = `${year.size * fit}px`;
+      year.width *= fit;
+      year.from = roads[year.i - 1].c - year.width / 2;
     });
     // The sun climbs from 2017 to 2023, sets for the after-hours projects, and comes up again at the end.
     const height = [-0.2, -0.12, 0.02, 0.2, 0.5, 0.66, -0.3, -0.34, -0.3, 0.44];
     const stars = [1, 0.9, 0.7, 0.35, 0, 0, 0.85, 0.7, 0.35, 0];
     lights = chapters.map((ch, i) => {
       const sky = Number(ch.dataset.sky);
-      const gap = GY - $(".ch-set", ch).offsetHeight - words[i];
+      const gap = GY - sets[i] - words[i];
       const between = words[i] + gap / 2;
       const designed = GY - H * (phone ? 0.5 : 0.62) * height[sky];
       const night = sky > 5 && sky < 9;
       return {
         sky,
         stars: stars[sky],
-        sunX: W * (i === last ? 0.7 : 0.3 + i * 0.05),
+        // On wide screens it rises to the left of him in 2019, not right behind his head.
+        sunX: W * (i === last ? 0.7 : i === 3 && !phone ? 0.345 : 0.3 + i * 0.05),
         sunY: !phone ? designed : height[sky] > 0.3 && gap > 64 ? between : Math.max(designed, words[i] + 46),
         moon: night && (!phone || gap > 74) ? 1 : 0,
         moonX: W * (1.02 - i * 0.03),
         moonY: phone ? between : H * 0.17,
       };
     });
-    drawSkyline();
+    if (drawnFor !== `${W}x${H}`) drawSkyline();
+    drawnFor = `${W}x${H}`;
     placeLamps();
     drawn = -1;
   }
@@ -571,7 +582,8 @@
   sheet.src = story.dataset.sheet;
   sprite.style.backgroundImage = `url("${story.dataset.sheet}")`;
   measure();
-  document.fonts?.ready.then(() => measure());
+  // Text that changes font changes height, and the scenery is fitted around the text.
+  if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(measure);
   sheet.decode().catch(() => {}).then(() => {
     rider.classList.add("ready");
     const i = indexOf(location.hash);

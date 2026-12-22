@@ -987,14 +987,17 @@
   /* ---------- the clock where I am ---------- */
   const clock = document.querySelector("[data-local-time]");
   if (clock && window.Intl) {
+    let format;
     const tick = () => {
       try {
-        const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Belgrade", timeZoneName: "short" }).formatToParts(new Date());
+        format ||= new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Belgrade", timeZoneName: "short" });
+        const parts = format.formatToParts(new Date());
         const part = (type) => parts.find((item) => item.type === type)?.value || "";
         clock.textContent = `${part("hour")}:${part("minute")} ${part("timeZoneName")}`;
       } catch {}
     };
-    tick();
+    // Loading time zones is slow on phones, and the footer is a long way down.
+    (window.requestIdleCallback || ((run) => setTimeout(run, 800)))(tick);
     setInterval(tick, 20000);
   }
 
