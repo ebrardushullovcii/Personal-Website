@@ -1286,8 +1286,8 @@ const createAce = ({ act, him, view, clip, scale }) => {
   let slow = 0;
   let tinted = 0;
 
-  // The film at Nordri tells a story, so it begins when somebody is there to see it.
-  const rewind = (stop) => { const film = $(".n-screen video", stop); if (film && film.currentTime > 0.6) film.currentTime = 0; };
+  // The films at Nestor and Nordri tell a story, so they begin when somebody is there to see them.
+  const rewind = (stop) => { const film = $("#nestor .shelf-loop, .n-screen video", stop); if (film && film.currentTime > 0.6) film.currentTime = 0; };
   let fetched = false;
   function enter(i) {
     active = i;

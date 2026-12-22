@@ -1004,7 +1004,7 @@ html:not(.js) .seek canvas {
 
 [data-product="clipvault"] { --glow: rgba(72, 214, 174, 0.55); }
 [data-product="showtracker"] { --glow: rgba(255, 110, 100, 0.5); }
-[data-product="nestor"] { --glow: rgba(120, 165, 255, 0.5); }
+[data-product="nestor"] { --glow: rgba(232, 238, 220, 0.62); }
 
 .ex-lamps {
   display: none;

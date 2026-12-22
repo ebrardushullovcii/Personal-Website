@@ -90,7 +90,8 @@ export { billboard } from "./billboard.js";
 export const screen = (id) => {
   const item = personalProjects.find((project) => project.id === id);
   const cinema = id === "showtracker";
-  return `<div class="exhibit ex-screen${cinema ? " is-cinema" : ""}" data-product="${id}">${cinema ? drivein() : ""}<a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true"><span class="shelf-view"><img class="shelf-still" src="${item.loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(item.loop)}" />${loopVideo({ ...item.loop, poster: "" }, "shelf-loop")}</span></a><p class="ex-lamps" aria-hidden="true"><i></i><i></i><i></i></p>${cinema ? lot() : ""}</div>`;
+  const loop = item.atNight || item.loop;
+  return `<div class="exhibit ex-screen${cinema ? " is-cinema" : ""}" data-product="${id}">${cinema ? drivein() : ""}<a class="shelf-media has-loop" href="${item.url}" target="_blank" rel="noreferrer" tabindex="-1" aria-hidden="true"><span class="shelf-view"><img class="shelf-still" src="${loop.poster}" alt="${escapeHtml(item.imageAlt)}" loading="lazy" decoding="async" style="${framing(loop)}" />${loopVideo({ ...loop, poster: "" }, "shelf-loop")}</span></a><p class="ex-lamps" aria-hidden="true"><i></i><i></i><i></i></p>${cinema ? lot() : ""}</div>`;
 };
 
 /* the last stop: off the clock, with the grill on */

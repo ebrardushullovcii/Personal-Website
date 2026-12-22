@@ -2465,7 +2465,7 @@ html:not(.js) .shelf-loop {
 }
 
 .shelf-item[data-product="nestor"] {
-  --glow: rgba(155, 180, 220, 0.28);
+  --glow: rgba(112, 196, 164, 0.28);
 }
 
 .shelf-view {

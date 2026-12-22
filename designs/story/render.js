@@ -89,8 +89,8 @@ export const stops = [
   {
     id: "nestor", label: "Nestor", board: "Nestor", remark: "Job search", sign: "Nestor", sky: "latenight",
     kicker: "Nestor · In development", mark: "nestor",
-    title: "A desktop app for the *job hunt*.",
-    body: "It finds jobs, scores how well they fit and tracks your applications. Your records are stored on your own computer.",
+    title: "An\u00a0app\u00a0that\u00a0fills\u00a0in *job applications*.",
+    body: "It finds jobs that fit, writes a resume for each one and fills in the application. You check it and press send.",
     more: product("nestor"), show: ex.screen("nestor"),
   },
   {

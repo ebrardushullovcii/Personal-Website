@@ -574,22 +574,25 @@ export const personalProjects = [
     },
     "mark": "/assets/projects/nestor-mark.webp",
     "image": "/assets/projects/nestor-960.webp",
-    "imageAlt": "Nestor Job Finder with job results, fit scores, and the details of a selected job, on sample data",
+    "imageAlt": "Nestor’s job list with a score next to every job, and the reasons for one of them. The jobs are made up.",
     "loop": {
-      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
-      "poster": "/assets/projects/nestor-loop.webp",
-      "zoom": 1.42,
-      "origin": "69% 39.5%"
+      "src": "/assets/projects/nestor-loop.mp4",
+      "poster": "/assets/projects/nestor-loop.webp"
+    },
+    // the same clip in light mode, for the ride: its screen stands there at three in the morning
+    "atNight": {
+      "src": "/assets/projects/nestor-loop-light.mp4",
+      "poster": "/assets/projects/nestor-loop-light.webp"
     },
     "film": {
-      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-film.8e40fcf9.mp4",
+      "src": "/assets/projects/nestor-film.mp4",
       "poster": "/assets/projects/nestor-film.jpg",
-      "seconds": 38
+      "seconds": 45
     },
-    "summary": "A desktop app that finds jobs, scores how well they fit and tracks your applications. Still in development.",
+    "summary": "A desktop app that finds jobs that fit you, writes a resume for each one and fills in the application. You check it and press send. Still in development.",
     "points": [
-      "Built with Electron and React. Your records are stored on your own computer in SQLite.",
-      "Its browser automation runs on Playwright and picks up where it left off after an interruption."
+      "Every job gets a score with the reasons next to it, and one board shows where each application stands.",
+      "Built with Electron and React. It fills in the forms in its own browser with Playwright, and your records are stored on your own computer in SQLite."
     ],
     "stack": "Electron · React · TypeScript · SQLite · Playwright"
   }
@@ -628,12 +631,10 @@ export const heroShots = [
     "status": "In development",
     "url": "https://trynestor.netlify.app",
     "image": "/assets/projects/nestor-960.webp",
-    "imageAlt": "Nestor Job Finder with job results, fit scores, and the details of a selected job, on sample data",
+    "imageAlt": "Nestor’s job list with a score next to every job, and the reasons for one of them. The jobs are made up.",
     "loop": {
-      "src": "https://90xxcvtdx6yhbfed.public.blob.vercel-storage.com/nestor-loop.c1ecf3da.mp4",
-      "poster": "/assets/projects/nestor-loop.webp",
-      "zoom": 1.42,
-      "origin": "69% 39.5%"
+      "src": "/assets/projects/nestor-loop.mp4",
+      "poster": "/assets/projects/nestor-loop.webp"
     }
   },
   {
@@ -852,7 +853,7 @@ export const milestones = [
     "date": "2026-03",
     "label": "Nestor",
     "status": "In development",
-    "detail": "A desktop app that finds jobs, scores how well they fit and tracks your applications. Built with Electron, React and Playwright.",
+    "detail": "A desktop app that finds jobs that fit you, writes a resume for each one and fills in the application. Built with Electron, React and Playwright.",
     "kind": "project",
     "url": "https://trynestor.netlify.app",
     "image": "/assets/projects/nestor-960.webp",
