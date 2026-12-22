@@ -3338,7 +3338,7 @@ html:not(.js) .shelf-loop {
   position: absolute;
   left: 0;
   bottom: calc(100% + 10px);
-  width: 240px;
+  width: 272px;
   padding: 7px;
   border: 1px solid var(--line-2);
   border-radius: 13px;
@@ -3387,13 +3387,10 @@ html:not(.js) .shelf-loop {
 }
 
 .pop-detail {
-  display: -webkit-box;
+  display: block;
   margin: 3px 3px 2px;
   font-size: 11.5px;
   color: var(--ink-2);
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 .pill:hover .pill-pop,
