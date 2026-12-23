@@ -3182,6 +3182,15 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   border-color: var(--amber-2);
 }
 
+/* too fast to read: the names come back where it slows down */
+.route :is(a span, .route-hour) {
+  transition: opacity 200ms var(--ease), color 200ms var(--ease);
+}
+
+.stage.flies .route :is(a.on span, .route-hour) {
+  opacity: 0;
+}
+
 /* rushing past, close to the camera */
 .fore {
   position: absolute;

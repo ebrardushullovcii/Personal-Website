@@ -74,6 +74,7 @@
     latenight: sky("#04060e", "#0c1a30", "#2a4a63", "#1d3349", "#060b12", "#7fd0ff", [0.6, -0.2, 20, 0.12], [0.962, 0.21, 16, 0.95], 1, 1, 0.5, 0.55, 0.3, [0.85, 0.4, 0, 0.72]),
     alpsnight: sky("#060c20", "#16305c", "#7d7cb0", "#4a6494", "#0b1424", "#c9b8ff", [0.42, -0.08, 20, 0.25], [1.02, 0.44, 16, 0], 0.85, 0.94, 0.6, 0.7, 0.5, [0.8, 0.2, 0, 1]),
     alps: sky("#081128", "#1f3b69", "#bb93b2", "#6680ad", "#0d1728", "#ffa99c", [0.452, 0, 20, 0.42], [0.3, 0.1, 14, 0], 0.45, 0.82, 0.7, 0.75, 0.6, [0.8, 0.14, 0, 1]),
+    rushing: sky("#171a3d", "#4d355a", "#f0a066", "#a9666a", "#1a1421", "#ffc27c", [0.5, 0, 20, 0], [0.5, 0.2, 14, 0], 0.12, 0.8, 0.7, 0, 0.5, [0.5, 0.5, 0, 0]),
     finale: sky("#101837", "#4b3c70", "#f79c74", "#87789f", "#151626", "#ffb274", [0.47, 0.1, 28, 0.95], [0.3, 0.1, 14, 0], 0.16, 0.68, 0.9, 0.5, 0.78, [0.8, 0.16, 0, 1]),
   };
   /* Standing still, the world does not: scrolling through a stop is time passing. This is each sky by the time he leaves.
@@ -370,7 +371,7 @@
       el.style.opacity = (falling * (0.34 + 0.46 * near) * smooth(fallen / (tall * 0.3)) * smooth((tall - fallen) / 46)).toFixed(2);
       el.style.transform = `translate3d(${((((x % wide) + wide) % wide) - 40).toFixed(1)}px,${(T + 16 - tall + fallen).toFixed(1)}px,0) scaleX(${(1 + Math.min(60, Math.abs(speed)) / 13).toFixed(2)})`;
     });
-    const thrown = inside ? 0 : clamp((Math.abs(speed) - 6) / 22, 0, 1) * roof;
+    const thrown = inside ? 0 : clamp((Math.abs(speed) - 6) / 22, 0, 1) * roof * (1 - rush);
     powders.forEach((powder) => {
       const amount = powder.parentElement.shown ? thrown : 0;
       if (amount !== powder.amount) { powder.amount = amount; powder.style.opacity = amount.toFixed(2); powder.style.visibility = amount ? "visible" : "hidden"; }
@@ -406,21 +407,39 @@
   let arriving = 0;
   let slow = 0;
   let tinted = 0;
+  // Faster than anyone can look, the ride does not play every stop in a hurry: what is near melts into light until it slows down.
+  const FAST = [2300, 3900];
+  let rush = 0;
+  let flies = false;
+  let view = 0;
+  let glow = null;
+  let turnedBy = 0;
+  let trail = 0;
+  let passedBy = 0;
+  let beat = 16;
+  let blurred = false;
+  let trip = 0;
+  const melt = ({ top, mid, low, haze, land, sun, stars, night }) => ({ top, mid, low, haze, land, sun, stars, night });
+  const WARM = melt(SKIES.rushing);
 
   // The films at Nestor and Nordri tell a story, so they begin when somebody is there to see them.
   const rewind = (stop) => { const film = $("#nestor .shelf-loop, .n-screen video", stop); if (film && film.currentTime > 0.6) film.currentTime = 0; };
   let fetched = false;
-  function enter(i) {
-    active = i;
-    if (i >= LEAVES - 1 && !fetched) { fetched = true; new Image().src = getComputedStyle(story).getPropertyValue("--acts").replace(/^\s*url\(["']?|["']?\)\s*$/g, ""); }
-    if (!turns) rewind(stops[i]);
-    stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
+  let marked = -1;
+  function mark(i) {
+    marked = i;
     route.forEach((a, k) => {
       a.classList.toggle("on", k === i);
       a.classList.toggle("past", k < i);
       if (k === i) a.setAttribute("aria-current", "step");
       else a.removeAttribute("aria-current");
     });
+  }
+  function enter(i) {
+    active = i;
+    if (i >= LEAVES - 1 && !fetched) { fetched = true; new Image().src = getComputedStyle(story).getPropertyValue("--acts").replace(/^\s*url\(["']?|["']?\)\s*$/g, ""); }
+    if (!turns) rewind(stops[i]);
+    stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
     const stats = $(".stats", stops[i]);
     if (stats && !stats.classList.contains("in")) setTimeout(() => {
       stats.classList.add("in");
@@ -435,7 +454,19 @@
     clock = now;
     const goal = clamp(scrollY - top(), 0, total);
     if (scrollY > top() + total + H * 0.9 || document.hidden) return;
-    shown += (goal - shown) * (1 - Math.exp(-dt / 125));
+    // How fast it would have to go to keep up decides how much there is still to see.
+    const gap = goal - shown;
+    // A trip to the next stop that somebody asked for is shown in full, whatever its speed.
+    const asked = now < trip;
+    const want = asked ? 0 : smooth((Math.abs(gap) * 8 - FAST[0]) / (FAST[1] - FAST[0]));
+    rush += (want - rush) * (1 - Math.exp(-dt / (want > rush ? 80 : 300)));
+    if (Math.abs(want - rush) < 0.004) rush = want;
+    if (flies !== rush > 0.5) { flies = rush > 0.5; stage.classList.toggle("flies", flies); }
+    const clear = 1 - rush;
+    // While it gathers speed nothing new begins.
+    const busy = flies || want > rush + 0.05;
+    const reach = asked ? Infinity : (mix(2600, 30000, rush * rush) * dt) / 1000;
+    shown += clamp(gap * (1 - Math.exp(-dt / 125)), -reach, reach);
     if (Math.abs(goal - shown) < 0.3) shown = goal;
     const at = locate(shown);
     const { i, t } = at;
@@ -445,43 +476,51 @@
     const glide = (1 - (1 - (1 - intro) ** 3)) * (W * 0.5 + 900 * size);
     // Jumping to another stop is not travelling: no blur, no spinning wheels.
     const shifted = cam !== before;
-    const v = Math.abs(cam - before) > W * 1.1 ? 0 : ((cam - before) / dt) * 16.67;
+    const gone = cam - before;
+    const v = Math.abs(gone) > W * 1.1 ? 0 : (gone / dt) * 16.67;
     before = cam;
+    // The landscape, the light and the time of day follow more calmly the faster it goes.
+    const calm = (ms) => (rush ? 1 - Math.exp(-dt / (ms * rush + 1)) : 1);
+    view += (cam - view) * calm(340);
+    turnedBy += clamp(gone, -0.12 * W * (dt / 16.67), 0.12 * W * (dt / 16.67));
+    trail += Math.sign(gap) * rush * (dt / 1000) * 5.2;
     speed += (v - speed) * (1 - Math.exp(-dt / 58));
     if (Math.abs(speed) < 0.02) speed = 0;
-    const moved = shifted || speed !== 0 || stale || intro < 1;
+    const moved = shifted || speed !== 0 || stale || intro < 1 || rush > 0;
 
     const here = t > 0.5 ? next : i;
-    if (here !== active) enter(here);
+    if (here !== marked) mark(here);
+    if (here !== active && !busy) enter(here);
     const resting = !t && at.stay >= 0;
     // It leaves the way it is, too: the words do not come back while the platform slides away.
     const turned = turns && i > 0 && (t > 0 || at.stay > 0.46);
-    stops.forEach((el, k) => {
+    if (!busy) stops.forEach((el, k) => {
       const is = turned && k === i;
       if (Boolean(el.turned) !== is) { el.turned = is; el.classList.toggle("turned", is); if (is) rewind(el); }
     });
-    play((resting || t < 0.08 || t > 0.94) && (!turns || turned || here === last) ? here : -1);
+    play(!busy && (resting || t < 0.08 || t > 0.94) && (!turns || turned || here === last) ? here : -1);
 
     if (moved) {
       stops.forEach((el, k) => {
         const x = cams[k] - cam;
-        const near = Math.abs(x) < W * 1.35;
+        const near = Math.abs(x) < W * 1.35 && clear > 0.02;
         el.style.visibility = near ? "visible" : "hidden";
-        if (near) el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+        if (near) { el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`; fade(el, clear); }
         // A panel on its way out makes room for the words that follow it.
         const seen = turns || k !== i || !t ? 1 : 1 - smooth((-x / W - 0.2) / 0.34);
         if (shows[k].seen !== seen) { shows[k].seen = seen; shows[k].style.opacity = seen === 1 ? "" : seen.toFixed(2); }
       });
       passes.forEach((el) => {
         const x = el.at - cam;
-        const near = x > -W * 0.7 && x < W * 1.5;
+        const near = x > -W * 0.7 && x < W * 1.5 && clear > 0.02;
         el.style.visibility = near ? "visible" : "hidden";
-        if (near) el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+        if (near) { el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`; fade(el, clear); }
       });
       if (upper) {
-        const on = i === upper.k && t > 0.01 && t < 0.6;
+        const on = i === upper.k && t > 0.01 && t < 0.6 && clear > 0.02;
         upper.style.visibility = on ? "visible" : "hidden";
         if (on) {
+          fade(upper, clear);
           const shift = upper.at - cam;
           upper.style.transform = `translate3d(${shift.toFixed(2)}px,0,0)`;
           const wide = upperTrain.offsetWidth;
@@ -495,12 +534,12 @@
       const on = k === i && t > 0;
       const [from, to] = windows[k];
       const q = on ? (t - from) / (to - from) : -1;
-      const seen = on ? smooth((q + 0.08) / 0.12) * smooth((1.06 - q) / 0.1) : 0;
+      const seen = on ? smooth((q + 0.08) / 0.12) * smooth((1.06 - q) / 0.1) * clear : 0;
       show(talk, seen, q);
       if (talk.dark) {
         const [a, b] = talk.tunnel;
         const d = on ? (t - a - 0.012) / (b - a - 0.02) : -1;
-        show(talk.darkTalk ||= { el: talk.dark, words: $$("span", talk.dark) }, on ? smooth(d / 0.1) * smooth((1 - d) / 0.1) : 0, d);
+        show(talk.darkTalk ||= { el: talk.dark, words: $$("span", talk.dark) }, on ? smooth(d / 0.1) * smooth((1 - d) / 0.1) * clear : 0, d);
       }
     });
 
@@ -513,44 +552,46 @@
     const [stopsAt, goesAt, halfway] = talks[SWAPS].change;
     const swap = i < SWAPS ? 0 : i > SWAPS ? 1 : clamp((t - stopsAt) / (goesAt - stopsAt), 0, 1);
     const passed = cam - (cams[SWAPS] + halfway * spans[SWAPS].far);
-    seen(train, aboard);
-    seen(scoot, riding);
-    seen(seal, driving);
-    seen(charger, driving && i === SWAPS);
+    present(train, aboard, dt);
+    present(scoot, riding && !(flies && driving), dt);
+    present(seal, driving, dt);
+    seen(charger, driving && i === SWAPS && clear > 0.02);
+    fade(charger, clear);
     let front = NOSE;
 
     /* the train */
     if (aboard) {
       // In the tunnel he gets up, and the train goes on without him.
-      const gone = i === LEAVES ? clamp((t - 0.6) / 0.14, 0, 1) : 0;
-      front = mix(NOSE, CRUISE, pull) - glide;
-      const nose = front + gone * gone * (W - CRUISE + 2076 * size + 160);
+      const ahead = i === LEAVES ? clamp((t - 0.6) / 0.14, 0, 1) * clear : 0;
+      front = mix(mix(NOSE, CRUISE, pull), CRUISE, rush) - glide;
+      const nose = front + ahead * ahead * (W - CRUISE + 2076 * size + 160);
       train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
       if (moved) {
-        const roll = `rotate(${((((cam - glide + gone * gone * 3000) / (15 * size)) * 57.3) % 360).toFixed(1)}deg)`;
+        const roll = `rotate(${((((turnedBy - glide + ahead * ahead * 3000) / (15 * size)) * 57.3) % 360).toFixed(1)}deg)`;
         wheels.forEach((wheel) => { wheel.style.transform = roll; });
       }
       dress(seat, acting(now, i, t));
-      const up = i === LEAVES ? smooth((t - 0.572) / 0.026) : 0;
+      const up = i === LEAVES && !flies ? smooth((t - 0.572) / 0.026) : 0;
       if (seat.up !== up) { seat.up = up; seat.style.transform = up ? `translate(${(-190 * up).toFixed(1)}px,${(-9 * Math.sin(up * 9.4) ** 2).toFixed(1)}px)` : ""; }
     }
 
     /* the scooter */
-    stood = t || i <= LEAVES ? 0 : stood || now;
+    stood = t || busy || i <= LEAVES ? 0 : stood || now;
     const off = Boolean(stood && now - stood > 260 && ACTS[stops[i].id]);
     let beside = 0;
     if (riding) {
       const arrive = clamp((t - 0.63) / 0.11, 0, 1);
-      const x = i === LEAVES ? mix(mix(-170 * size, ROLL, 1 - (1 - arrive) ** 3), KERB, smooth((t - 0.86) / 0.14))
+      const at = i === LEAVES ? mix(mix(-170 * size, ROLL, 1 - (1 - arrive) ** 3), KERB, smooth((t - 0.86) / 0.14))
         : i < SWAPS ? mix(KERB, ROLL, pull)
         : t < stopsAt ? mix(mix(KERB, ROLL, smooth(t / (stopsAt * 0.4))), HALT, smooth((t - stopsAt * 0.45) / (stopsAt * 0.55)))
         : HALT - passed;
+      const x = mix(at, ROLL, rush);
       front = x;
       // On a phone the screen is above them, so he gets off on the side from where he can see it.
       beside = phone ? W * 0.21 : x + 128 * size;
       const left = i === SWAPS && swap > 0.22;
       scoot.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.abs(Math.sin(cam * 0.013)) * -0.9 * sway).toFixed(2)}px,0) scale(${size})`;
-      if (moved && !left) scootWheels.forEach((wheel) => { wheel.style.transform = `rotate(${((((cam + x) / (14.4 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
+      if (moved && !left) scootWheels.forEach((wheel) => { wheel.style.transform = `rotate(${((((turnedBy + x) / (14.4 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
       if (scoot.empty !== (off || left)) { scoot.empty = off || left; scoot.classList.toggle("empty", off || left); }
       const walk = i === SWAPS ? clamp((swap - 0.22) / 0.36, 0, 1) : 0;
       const walks = walk > 0 && walk < 1;
@@ -563,16 +604,17 @@
       // Where its front is at a stop: further back where he gets out and needs the room beside it.
       // At the drive-in he does not need any: he sits on it.
       const parks = (k) => { const seat = stops[k].id === "showtracker"; return k === last ? HOME : phone ? (ACTS[stops[k].id] && !seat ? W * 0.55 : W * 0.5 + 238 * size) : seat ? W * 0.43 : ACTS[stops[k].id] ? W * 0.345 : NOSE; };
-      const x = i === SWAPS
+      const at = i === SWAPS
         ? t < goesAt ? WAITS - passed : mix(mix(WAITS, DRIVE, smooth((t - goesAt) / ((1 - goesAt) * 0.45))), parks(next), smooth((t - 0.86) / 0.14))
         : mix(mix(parks(i), parks(next), smooth((t - 0.5) / 0.5)), DRIVE, pull);
+      const x = mix(at, DRIVE, rush);
       if (i > SWAPS || swap >= 1) front = x;
       seal.style.transform = `translate3d(${x.toFixed(2)}px,${(T + Math.sin(cam * 0.017) * 0.8 * sway).toFixed(2)}px,0) scale(${size})`;
-      if (moved && swap >= 1) discs.forEach((disc) => { disc.style.transform = `rotate(${((((cam + x) / (39.2 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
+      if (moved && (swap >= 1 || flies)) discs.forEach((disc) => { disc.style.transform = `rotate(${((((turnedBy + x) / (39.2 * size)) * 57.3) % 360).toFixed(1)}deg)`; });
       if (i === SWAPS) charger.style.transform = `translate3d(${(WAITS - passed).toFixed(2)}px,${(T - 24 * S).toFixed(1)}px,0) scale(${size})`;
       if (i > SWAPS) beside = x + (stops[i].id === "showtracker" ? -112 : 78) * size;
-      const home = i === last;
-      const state = `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home && !off ? " driven" : ""}${swap > 0.72 && !off ? " lamps" : ""}${home ? " home" : t ? "" : " halted"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
+      const home = i === last && !flies;
+      const state = flies ? "seal awake driven lamps" : `seal${swap > 0.1 && swap < 0.24 ? " blinks" : ""}${swap > 0.1 ? " awake" : ""}${swap > 0.6 && !home && !off ? " driven" : ""}${swap > 0.72 && !off ? " lamps" : ""}${home ? " home" : t ? "" : " halted"}${i === SWAPS && swap > 0.76 && t < goesAt + 0.13 ? " proud" : ""}`;
       if (seal.state !== state) { seal.state = state; seal.className = state; charger.classList.toggle("free", swap > 0.3); stops[last].classList.toggle("here", home); }
     }
     const bonnet = stops[i].id === "showtracker";
@@ -581,38 +623,47 @@
     if (bonnet && stops[i].parked !== off) { stops[i].parked = off; stops[i].classList.toggle("parked", off); }
     if (off) dress(acts, ACTS[stops[i].id](now));
     if (act.on !== off) { act.on = off; act.classList.toggle("on", off); if (!off) setTimeout(() => { if (!act.on) ace.leave(); }, 200); }
-    const inside = tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
+    const inside = !flies && tunnel[0] - cam < front && tunnel[1] - cam > front - (aboard ? 700 : 40) * size;
     const sweeps = inside && aboard;
     if (stage.sweeps !== sweeps) { stage.sweeps = sweeps; stage.classList.toggle("underground", sweeps); }
     if (sweeps) sweep.style.transform = `translate3d(${(-cam % 420).toFixed(1)}px,0,0)`;
 
     /* landscape: every frame while moving, half of them while standing */
     fore.forEach(({ el, every, at: offset, depth }) => {
-      const near = clamp((Math.abs(speed) - 5) / 26, 0, 1) * (inside ? 0 : 1);
+      const near = clamp((Math.abs(speed) - 5) / 26, 0, 1) * (inside ? 0 : 1) * clear * clear;
       if (el.near !== near) { el.near = near; el.style.opacity = (near * 0.9).toFixed(2); el.style.visibility = near ? "visible" : "hidden"; }
       if (near) el.style.transform = `translate3d(${(((offset - cam * depth) % every) + every) % every - every * 0.3}px,0,0) scaleX(${(1 + Math.min(70, Math.abs(speed)) / 22).toFixed(2)})`;
     });
-    if (moved || now - fell > 30) { fell = now; snowfall(now, (light || skies[i]).snow, inside); }
+    if (moved || now - fell > 30) { fell = now; snowfall(now, (light || skies[i]).snow * clear, inside); }
     // Time passes with every bit of scrolling: on the road by the kilometre, at a stop by the hour.
     const time = i + (t ? 1 : at.stay);
+    passedBy += rush ? clamp(time - elapsed, -0.0011 * dt, 0.0011 * dt) : time - elapsed;
     // The still under the landscape is only right for the first view.
     if (stage.off !== time > 0.02) { stage.off = time > 0.02; stage.classList.toggle("off", stage.off); }
     const turning = time !== elapsed;
     elapsed = time;
+    // Its colours are those of the place, and the warmer the faster it goes.
+    const real = lightAt(at);
+    glow = glow && rush ? blend(glow, real, calm(420)) : real;
+    const lit = rush ? { ...glow, ...blend(melt(glow), WARM, rush * 0.74) } : glow;
     if (world && (moved || turning || now - painted > 30)) {
       painted = now;
-      const light = lightAt(at);
+      if (blurred) { blurred = false; sharpen(); }
+      const light = lit;
       const white = snowOf(light);
       // Which mountains: one view to open with, one to end on. They change places in the dark of the tunnel, where the rails end too.
-      const far = cam < (tunnel[0] + tunnel[1] - W) / 2 ? OPENING * S + cam * 0.045 : ENDING * S + (cam - cams[last]) * 0.045;
-      const mast = (phone ? W * 0.72 : NOSE - 74 * size) - cam - (320 * S + 60);
-      world.draw({ t: now / 1000, drift: time, far, mast, rope: (cam - cams[last]) * 0.13 - TOWER, road: tunnel[1] - cam, snowLit: white.lit, snowShade: white.shade, cam, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - cam, tunnel[1] - cam], viaduct: [cams[last - 1] - W * 0.9 - cam, cams[last - 1] + W * 2.1 - cam], woods: [cams[last] - cam, i === last ? 1 : i === last - 1 ? smooth((t - 0.5) / 0.35) : 0, HOME - 84 * size, TALLEST] });
-      // If the graphics card cannot keep up, soften the landscape rather than the ride.
-      slow = clamp(slow + (moved && dt > 24 ? 1 : -0.4), 0, 60);
-      if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; sharpen(); }
+      const far = view < (tunnel[0] + tunnel[1] - W) / 2 ? OPENING * S + view * 0.045 : ENDING * S + (view - cams[last]) * 0.045;
+      const mast = (phone ? W * 0.72 : NOSE - 74 * size) - view - (320 * S + 60);
+      world.draw({ t: now / 1000, drift: passedBy, rush, flow: trail, far, mast, rope: (view - cams[last]) * 0.13 - TOWER, road: tunnel[1] - view, snowLit: white.lit, snowShade: white.shade, cam: view, vel: speed, track: T, scale: S, top: light.top, mid: light.mid, low: light.low, haze: light.haze, land: light.land, sunColor: light.sun, wide: phone, sun: sunAt(light), moon: moonAt(light), stars: light.stars, night: light.night, cloud: light.cloud, snow: light.snow, scrim: light.scrim, tunnel: [tunnel[0] - view, tunnel[1] - view], viaduct: [cams[last - 1] - W * 0.9 - view, cams[last - 1] + W * 2.1 - view], woods: [cams[last] - view, i === last ? 1 : i === last - 1 ? smooth((t - 0.5) / 0.35) : 0, HOME - 84 * size, TALLEST] });
+      // If the graphics card cannot keep up, soften the landscape rather than the ride. A phone that saves its battery draws
+      // every second frame on purpose, which shows while standing still: that is its beat, not a struggle.
+      // The new size waits for the next picture, because changing it empties the canvas.
+      beat = Math.min(beat * (moved ? 1 : 1.03), dt, 33.5);
+      slow = clamp(slow + (moved && dt > Math.max(24, beat * 1.3) ? 1 : -0.4), 0, 60);
+      if (slow > 34 && density > 0.5) { density *= 0.78; slow = 0; blurred = true; }
     }
     // The platforms take on the colour of the sky, a few times a second is plenty.
-    if (now - tinted > 160 && (moved || turning || late)) { tinted = now; late = false; tint(lightAt(at), i, next); } else if (moved || turning) late = true;
+    if (now - tinted > 160 && (moved || turning || late)) { tinted = now; late = false; tint(lit, i, next); } else if (moved || turning) late = true;
 
     /* the map and the announcements */
     routeFill.style.transform = `scaleX(${((i + (t ? way(i, t) : 0)) / last).toFixed(4)})`;
@@ -622,16 +673,30 @@
     const span = (k) => HOURS[stops[k].id];
     const minute = Math.round(t ? mix(span(i)[1], span(next)[0], way(i, t)) : mix(...span(i), at.stay));
     const hour = `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-    if (hour !== clocked) { clocked = hour; clocks.forEach((el) => { el.textContent = hour; }); }
-    announce(!t ? (i ? name(i) : stops[0].dataset.sign) : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "First stop: 2019" : `Next stop: ${name(next)}`);
+    if (hour !== clocked && (!flies || now - ticked > 90)) { ticked = now; clocked = hour; clocks.forEach((el) => { el.textContent = hour; }); }
+    if (!flies) announce(!t ? (i ? name(i) : stops[0].dataset.sign) : i === SWAPS && swap > 0 && swap < 1 ? "Change here" : i === 0 && t < 0.8 ? "First stop: 2019" : `Next stop: ${name(next)}`);
     stale = intro < 1;
   }
   let light = null;
+  let ticked = 0;
   let late = true;
   let stood = 0;
   // Where there is room for them: on a wide screen between the words and the exhibit, then above it; on a phone just over the hills.
   const sunAt = ({ at }) => [W * (phone ? 0.78 + (at[0] - 0.47) * 0.9 : at[0]), T - (phone ? Math.min(H * at[1] * 0.62, 250 * size) : H * at[1]), at[2] * S, at[3]];
   const moonAt = ({ moon }) => [W * (phone ? 0.14 + 0.78 * clamp((moon[0] - 0.468) / 0.5, 0, 1) : W < 1181 && moon[0] < 0.55 ? moon[0] - 0.022 : moon[0]), H * (phone ? 0.662 + 0.22 * clamp((moon[1] - 0.24) / 0.6, 0, 1) : moon[1]), moon[2] * S, moon[3]];
+  function fade(el, to) {
+    if (el.faded === to) return;
+    el.faded = to;
+    el.style.opacity = to >= 1 ? "" : to.toFixed(3);
+  }
+  // One vehicle takes over from the other out of sight. At full speed they melt into each other instead.
+  function present(el, yes, dt) {
+    const to = yes ? 1 : 0;
+    const there = el.there ?? to;
+    el.there = rush || (there > 0 && there < 1) ? clamp(there + (yes ? dt : -dt) / 190, 0, 1) : to;
+    fade(el, el.there);
+    seen(el, el.there > 0);
+  }
   function seen(el, yes) {
     if (el.shown === yes) return;
     el.shown = yes;
@@ -674,7 +739,11 @@
 
   /* ---------- getting around ---------- */
   const spotOf = (i) => (W ? top() + starts[i] + dwell[i] * (i === 0 ? 0 : turns ? 0.14 : 0.3) : stops[i].getBoundingClientRect().top + scrollY - 64);
-  const go = (i, smoothly = true) => scrollTo({ top: spotOf(clamp(i, 0, last)), behavior: smoothly ? "smooth" : "instant" });
+  const go = (i, smoothly = true) => {
+    if (smoothly && Math.abs(i - active) < 3) trip = performance.now() + 1800;
+    scrollTo({ top: spotOf(clamp(i, 0, last)), behavior: smoothly ? "smooth" : "instant" });
+  };
+  ["wheel", "touchmove"].forEach((type) => addEventListener(type, () => { trip = 0; }, { passive: true }));
   const nearest = () => stops.findLastIndex((el) => el.getBoundingClientRect().top < innerHeight / 2);
   const indexOf = (hash) => stops.findIndex((el) => `#${el.id}` === hash);
   document.addEventListener("click", (event) => {
@@ -695,6 +764,7 @@
       go(i, false);
       shown = clamp(scrollY - top(), 0, total);
       before = locate(shown).i === i ? cams[i] : before;
+      view = before;
       speed = 0;
       stale = true;
       requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("hopping")));
@@ -739,7 +809,7 @@
   if (first > 0) go(first, false);
   shown = W ? clamp(scrollY - top(), 0, total) : 0;
   if (W) {
-    before = cam = cams[locate(shown).i];
+    before = view = cam = cams[locate(shown).i];
     tint(lightAt(locate(shown)), locate(shown).i);
     if (shown < H * 0.1) {
       arriving = performance.now();
@@ -761,5 +831,5 @@
     measure();
     requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add("lit")));
   }, 60);
-  window.__ride = { go: (i) => { go(i, false); shown = clamp(scrollY - top(), 0, total); }, to: (i, t, stay = 0) => { scrollTo({ top: top() + (t ? starts[i] + dwell[i] + spans[i].len * t : starts[i] + dwell[i] * stay), behavior: "instant" }); shown = clamp(scrollY - top(), 0, total); }, count: stops.length, at: () => ({ ...locate(shown), active, pose: seat.pose, speed: Number(speed.toFixed(1)), density, playing }) };
+  window.__ride = { go: (i) => { go(i, false); shown = clamp(scrollY - top(), 0, total); rush = 0; }, to: (i, t, stay = 0) => { scrollTo({ top: top() + (t ? starts[i] + dwell[i] + spans[i].len * t : starts[i] + dwell[i] * stay), behavior: "instant" }); shown = clamp(scrollY - top(), 0, total); rush = 0; }, count: stops.length, at: () => ({ ...locate(shown), active, pose: seat.pose, speed: Number(speed.toFixed(1)), density, playing, veil: Number(rush.toFixed(2)) }) };
 })();
