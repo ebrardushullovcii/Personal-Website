@@ -1093,6 +1093,13 @@
     );
     const watcher = new IntersectionObserver((entries) => entries.forEach((entry) => (entry.isIntersecting ? playClip(entry.target) : pauseClip(entry.target))), { rootMargin: "80px 0px", threshold: 0.15 });
     shelfClips.forEach((video) => {
+      // On the ride the clip belongs to a stop, and the ride says when somebody is there.
+      if (root.classList.contains("riding") && video.closest("[data-story]")) {
+        video.addEventListener("clip:load", () => loadClip(video));
+        video.addEventListener("clip:play", () => playClip(video));
+        video.addEventListener("clip:pause", () => pauseClip(video));
+        return;
+      }
       preloader.observe(video);
       watcher.observe(video);
     });

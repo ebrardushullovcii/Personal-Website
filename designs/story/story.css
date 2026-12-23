@@ -1677,12 +1677,19 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   position: relative;
 }
 
+/* the space the browser's own bars leave behind when they slide away: the ground goes on there */
+@media (pointer: coarse) {
+  .riding {
+    --bar: calc(100lvh - 100svh);
+  }
+}
+
 .riding .stage {
   --edge: max(5.6vw, calc((100vw - 1420px) / 2));
   position: sticky;
   top: 0;
   height: 100vh;
-  height: 100svh;
+  height: calc(100svh + var(--bar, 0px));
   margin-top: calc(var(--header) * -1);
   overflow: hidden;
   background: var(--plain-sky, linear-gradient(#070a18, #161d3d 43%, #5d3f58 83%, #0b0c16 83.2%));
@@ -1725,7 +1732,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 
-.riding .stage.off .dawn {
+.riding .dawn.off {
   opacity: 0;
 }
 
@@ -1913,7 +1920,8 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 .riding .copy > :nth-child(2) { transition-delay: 60ms; }
 .riding .copy > :nth-child(3) { transition-delay: 130ms; }
 
-.riding .stop.is-on .copy > * {
+/* Named one by one: "every child" would make the browser restyle the whole stop. */
+.riding .stop.is-on :is(.copy-kicker, h1, h2, .more) {
   opacity: 1;
   translate: 0 0;
 }
@@ -2195,18 +2203,14 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 .is-on :is(.d-ray, .d-pool) {
-  animation: film-light 5.2s steps(1) infinite;
+  animation: film-light 5.2s ease-in-out infinite;
 }
 
 @keyframes film-light {
   0%, 100% { opacity: 1; }
-  9% { opacity: 0.78; }
-  17% { opacity: 0.93; }
-  31% { opacity: 0.7; }
-  38% { opacity: 1; }
-  56% { opacity: 0.86; }
-  63% { opacity: 0.74; }
-  80% { opacity: 0.95; }
+  34% { opacity: 0.84; }
+  62% { opacity: 0.94; }
+  80% { opacity: 0.86; }
 }
 
 .riding .d-lot {
@@ -2244,20 +2248,13 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   filter: drop-shadow(0 0 5px rgba(255, 62, 48, 0.9));
 }
 
-/* old neon, buzzing a little when he parks */
-.parked :is(.d-neon, .d-glow) {
-  animation: neon 1700ms 380ms steps(1);
+/* old neon, warming up when he parks */
+:is(.d-neon, .d-glow).warm {
+  animation: neon 1200ms ease-out;
 }
 
 @keyframes neon {
-  0% { opacity: 0.25; }
-  6% { opacity: 0.95; }
-  11% { opacity: 0.2; }
-  24% { opacity: 0.8; }
-  28% { opacity: 0.35; }
-  36% { opacity: 1; }
-  63% { opacity: 0.5; }
-  67%, 100% { opacity: 1; }
+  0% { opacity: 0.55; }
 }
 
 .d-bulbs circle {
@@ -2626,6 +2623,14 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 }
 
 /* ---------- the scooter ---------- */
+.riding :is(.scoot, .seal) {
+  opacity: 0;
+}
+
+.riding :is(.walks, .charger) {
+  visibility: hidden;
+}
+
 .riding :is(.scoot, .act, .walks, .seal, .charger) {
   position: absolute;
   z-index: 4;
@@ -2635,7 +2640,6 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   width: 0;
   height: 0;
   transform-origin: 0 0;
-  visibility: hidden;
   will-change: transform;
   pointer-events: none;
 }
@@ -2677,7 +2681,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 160ms var(--ease);
 }
 
-.empty .rider {
+.rider.gone {
   opacity: 0;
 }
 
@@ -2701,7 +2705,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 400ms var(--ease);
 }
 
-.empty .scoot-beam {
+.scoot-beam.gone {
   opacity: 0;
 }
 
@@ -2865,7 +2869,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 260ms var(--ease), translate 420ms var(--ease-out);
 }
 
-.driven .driver {
+.driver.in {
   opacity: 1;
   translate: 0 0;
 }
@@ -2899,20 +2903,20 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 600ms var(--ease);
 }
 
-.lamps .beam {
+.seal .beam.on {
   opacity: 1;
 }
 
 /* standing: dipped. At the end: off, the morning does the rest */
-.halted .beam {
+.seal .beam.dipped {
   opacity: 0.26;
 }
 
-.seal.home :is(.beam, .glow) {
+.seal :is(.beam, .glow).morning {
   opacity: 0;
 }
 
-.seal.home :is(.drl, .tail) {
+.seal :is(.drl, .tail).morning {
   opacity: 0.5;
 }
 
@@ -2922,7 +2926,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 300ms var(--ease);
 }
 
-.awake :is(.drl, .tail) {
+:is(.drl, .tail).on {
   opacity: 1;
 }
 
@@ -2937,7 +2941,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 400ms var(--ease);
 }
 
-.awake .glow {
+.glow.on {
   opacity: 1;
 }
 
@@ -2956,7 +2960,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   top: -138px;
 }
 
-.blinks .blink {
+.blink.on {
   animation: blink 420ms steps(2, jump-none) 2;
 }
 
@@ -2970,7 +2974,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   top: -232px;
 }
 
-.proud .seat-say {
+.seal .seat-say.proud {
   opacity: 1;
   scale: 1;
 }
@@ -3090,7 +3094,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   will-change: transform;
 }
 
-.underground .sweep {
+.sweep.on {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;
@@ -3102,7 +3106,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   z-index: 6;
   left: var(--edge);
   right: var(--edge);
-  bottom: clamp(20px, 3.6vh, 36px);
+  bottom: calc(clamp(20px, 3.6vh, 36px) + var(--bar, 0px));
   display: flex;
   justify-content: space-between;
 }
@@ -3187,7 +3191,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   transition: opacity 200ms var(--ease), color 200ms var(--ease);
 }
 
-.stage.flies .route :is(a.on span, .route-hour) {
+.route.flies :is(a.on span, .route-hour) {
   opacity: 0;
 }
 
@@ -3526,37 +3530,42 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
     margin-top: 12px;
   }
 
-  /* taking turns */
-  .in-turns .copy .more {
-    transition: opacity 320ms var(--ease), translate 420ms var(--ease-out);
+  /* Words and picture fade with the finger, see rest() in client/ride.js. Each is a layer of its own, so fading redraws nothing. */
+  .riding .stop :is(.copy, .show, .platform),
+  .in-turns .copy :is(.more, h2) {
+    will-change: transform, opacity;
   }
 
-  .riding.in-turns .stop .show {
-    opacity: 0;
-    visibility: hidden;
-    translate: 0 22px;
-    transition: opacity 340ms var(--ease), translate 560ms var(--ease-out), visibility 0s 340ms;
-  }
-
-  .riding.in-turns .stop.turned .show {
+  .riding .stop:not(.stop-start) .copy > * {
     opacity: 1;
-    visibility: inherit;
-    translate: 0 0;
-    transition-delay: 90ms, 90ms, 0s;
+    translate: none;
+    transition: none;
   }
 
+  /* Only what can be seen can be touched. In the pictures that is said to the links and buttons themselves,
+     not to everything around them: a phone would look at hundreds of parts each time. */
+  .riding .stop.is-on {
+    pointer-events: none;
+  }
+
+  .riding .stop.is-on :is(.copy-kicker, h1, h2, .more),
+  .riding .stop.is-on .show :is(a, button, [data-part]) {
+    pointer-events: auto;
+  }
+
+  .riding.in-turns .stop.is-on:not(.turned, #contact) .show :is(a, button, [data-part]),
   .riding.in-turns .stop.is-on.turned:not(#contact) .copy .more {
-    opacity: 0;
-    visibility: hidden;
-    translate: 0 -12px;
+    pointer-events: none;
   }
 
-  /* a product keeps its name above the screen, a miniature carries its own */
-  .riding.in-turns .stop.is-on.turned:not(#contact, .stop-product) .copy h2 {
-    opacity: 0;
-    visibility: hidden;
-    translate: 0 -12px;
-    transition-delay: 0ms;
+  /* nothing on the big sign moves by itself: every change would draw all of it again */
+  .is-on :is(.d-ray, .d-pool),
+  .is-on .d-bulbs circle {
+    animation: none;
+  }
+
+  .d-bulbs circle {
+    opacity: 0.75;
   }
 
   .in-turns .exhibit {
@@ -3572,12 +3581,6 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
     bottom: calc(var(--floor) + 176px * var(--size) + 20px);
   }
 
-
-  .riding.in-turns #contact .show {
-    opacity: 1;
-    visibility: inherit;
-    translate: 0 0;
-  }
 
   .d-bank {
     position: absolute;
@@ -4117,7 +4120,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   .riding .route {
     left: 22px;
     right: 22px;
-    bottom: calc(20px + env(safe-area-inset-bottom));
+    bottom: calc(20px + env(safe-area-inset-bottom) + var(--bar, 0px));
   }
 
   .route a {
