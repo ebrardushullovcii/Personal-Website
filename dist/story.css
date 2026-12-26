@@ -2363,19 +2363,19 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   opacity: 0.2;
 }
 
-.riding .in-tunnel {
+.riding .centered {
   left: 50%;
   top: 27vh;
   width: min(80vw, 1000px);
   margin-left: max(-40vw, -500px);
-  font-size: clamp(38px, 6.2vw, 104px);
+  font-size: clamp(38px, min(6.2vw, 9.5svh), 104px);
   text-align: center;
   text-wrap: balance;
   text-shadow: 0 0 60px rgba(255, 196, 120, 0.35);
 }
 
 /* what it all comes down to gets its own line */
-:is(.beat, .in-tunnel) span:not(.em) + .em::before {
+.beat span:not(.em) + .em::before {
   content: "\a";
   white-space: pre;
 }
@@ -2428,10 +2428,11 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 
 /* the upper line */
 .riding .upper {
+  --clearance: calc(236px * var(--s));
   position: absolute;
   z-index: 1;
   left: 0;
-  bottom: calc(var(--floor) + 236px * var(--s));
+  bottom: calc(var(--floor) + var(--clearance));
   height: calc(13px * var(--s));
   margin: 0;
   background: linear-gradient(#7d8595, #333844 30%, #1c1f28);
@@ -2442,7 +2443,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   content: "";
   position: absolute;
   inset: 100% 0 auto;
-  height: calc(236px * var(--s));
+  height: var(--clearance);
   background: repeating-linear-gradient(90deg, transparent 0 calc(250px * var(--s)), #1d2029 calc(250px * var(--s)), #343946 calc(255px * var(--s)), #14161d calc(268px * var(--s)), transparent calc(268.500px * var(--s)) calc(420px * var(--s)));
 }
 
@@ -3257,6 +3258,15 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 /* ==========================================================================
    Shorter laptop windows
    ========================================================================== */
+.riding.low .between:has(+ .upper) {
+  top: calc(var(--header) + 12px);
+  font-size: min(3vw, 6svh);
+}
+
+.riding.low .upper {
+  --clearance: calc(204px * var(--size));
+}
+
 .riding.low .copy {
   top: 78px;
 }
@@ -3333,6 +3343,33 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
 .riding.low .m-out {
   min-height: 52px;
   margin-top: 8px;
+}
+
+/* Leave room for the parked vehicles in a shallow desktop window. */
+@media (min-width: 861px) and (max-height: 640px) {
+  .riding :is(#testingmill, #figma-to-next, #ai-infrastructure, #clipvault) .copy {
+    --gap: clamp(4px, 5svh - 20px, 11px);
+    width: min(41vw, 580px);
+
+    .copy-kicker { margin-bottom: var(--gap); line-height: 1.3; }
+    h2 { font-size: min(3vw, 5.4svh); }
+    .copy-body {
+      max-width: none;
+      font-size: clamp(13.5px, 2.65svh, 15.5px);
+      line-height: 1.3;
+    }
+    :is(.copy-body, .stats, .stack, .actions) { margin-top: var(--gap); }
+    .stack { font-size: 11.5px; column-gap: 5px; line-height: 1.3; }
+    .btn-sm, .textlink { padding-block: 6px; }
+  }
+}
+
+@media (min-width: 861px) and (max-height: 560px) {
+  .riding #clipvault .copy {
+    width: min(50vw, 620px);
+
+    .copy-kicker img { width: 20px; height: 20px; }
+  }
 }
 
 @media (min-width: 861px) and (max-width: 1180px) {
@@ -4098,10 +4135,10 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
     line-height: 1.16;
   }
 
-  .riding .in-tunnel {
+  .riding .centered {
     top: 24svh;
     margin-left: 0;
-    font-size: clamp(33px, 10.4vw, 72px);
+    font-size: clamp(33px, min(10.4vw, 8.7svh), 72px);
   }
 
   .riding .passing {
@@ -4109,7 +4146,7 @@ html:not(.js) :is([data-case], .ex-run, .o-modes, .tip) {
   }
 
   .riding .upper {
-    bottom: calc(var(--floor) + 160px * var(--size));
+    --clearance: calc(218px * var(--size));
   }
 
   .seat-say {

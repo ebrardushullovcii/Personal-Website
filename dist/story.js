@@ -934,7 +934,7 @@ const createAce = ({ act, him, view, clip, scale }) => {
   const root = document.documentElement;
   const stage = $(".stage");
   const stops = $$(".stop");
-  const talks = $$("[data-between]").map((el) => ({ el, words: $$("span", el), len: Number(el.dataset.len), far: Number(el.dataset.far), via: el.dataset.via, tunnel: el.dataset.tunnel?.split(",").map(Number), change: el.dataset.change?.split(",").map(Number), dark: $(`[data-dark="${el.dataset.between}"]`) }));
+  const talks = $$("[data-between]").map((el) => ({ el, words: $$("span", el), len: Number(el.dataset.len), far: Number(el.dataset.far), via: el.dataset.via, tunnel: el.dataset.tunnel?.split(",").map(Number), change: el.dataset.change?.split(",").map(Number) }));
   const passes = $$("[data-pass]");
   const upper = $("[data-upper]");
   const upperTrain = $(".upper-train");
@@ -1080,6 +1080,8 @@ const createAce = ({ act, him, view, clip, scale }) => {
   // He leaves the train in the tunnel, and the scooter where the car is waiting.
   const LEAVES = talks.findIndex((talk) => talk.tunnel);
   const SWAPS = talks.findIndex((talk) => talk.change);
+  const [entrance, exit] = talks[LEAVES].tunnel;
+  const firstAct = stops.findIndex((stop) => ACTS[stop.id]);
   const probe = document.createElement("i");
   probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:100vh;height:100svh";
   document.body.append(probe);
@@ -1152,15 +1154,16 @@ const createAce = ({ act, him, view, clip, scale }) => {
       const line = talks[i];
       const reach = Math.max(...line.words.map((word) => word.offsetLeft + word.offsetWidth)) + line.el.offsetLeft;
       const clear = phone ? 0.96 : clamp((reach + 40 - $(".copy", stops[i + 1]).offsetLeft) / W + 0.1, 0.5, 0.95);
-      return [when(i, Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), talks[i].tunnel ? 0.5 : when(i, 1 - Math.min(0.42, (W * clear) / span.far))];
+      return [when(i, Math.min(0.42, (W * (phone ? 0.8 : 0.5)) / span.far)), when(i, 1 - Math.min(0.42, (W * clear) / span.far))];
     });
-    const k = LEAVES;
-    tunnel = talks[k].tunnel.map((at) => cams[k] + way(k, at) * spans[k].far + CRUISE);
+    tunnel = talks[LEAVES].tunnel.map((at) => cams[LEAVES] + way(LEAVES, at) * spans[LEAVES].far + CRUISE);
+    // The elevated line spans the road between the two platforms, clear of their signs.
     if (upper) {
-      const from = cams[k] + way(k, 0.06) * spans[k].far;
-      upper.style.width = `${(way(k, 0.5) - way(k, 0.06)) * spans[k].far + W}px`;
-      upper.at = from;
-      upper.k = k;
+      const margin = W * (phone ? 0.8 : 0.4);
+      upper.k = Number(upper.dataset.upper);
+      upper.at = cams[upper.k] + W + margin;
+      upper.span = spans[upper.k].far - W - 2 * margin;
+      upper.style.width = `${upper.span}px`;
     }
     passes.forEach((el) => { el.at = cams[el.dataset.pass] + way(el.dataset.pass, Number(el.dataset.at)) * spans[el.dataset.pass].far + W * 0.62; });
     // Taking turns on a phone: a miniature gets exactly the space between the line above it and the train below.
@@ -1393,7 +1396,7 @@ const createAce = ({ act, him, view, clip, scale }) => {
   function enter(i) {
     active = i;
     [i, i + 1, i + 2, i - 1].forEach(stills);
-    if (i >= LEAVES - 1 && !fetched) { fetched = true; new Image().src = getComputedStyle(story).getPropertyValue("--acts").replace(/^\s*url\(["']?|["']?\)\s*$/g, ""); }
+    if (i >= firstAct - 2 && !fetched) { fetched = true; new Image().src = getComputedStyle(story).getPropertyValue("--acts").replace(/^\s*url\(["']?|["']?\)\s*$/g, ""); }
     if (!turns) rewind(stops[i]);
     stops.forEach((el, k) => el.classList.toggle("is-on", k === i));
     const stats = $(".stats", stops[i]);
@@ -1500,14 +1503,14 @@ const createAce = ({ act, him, view, clip, scale }) => {
         if (near) { el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`; fade(el, clear); }
       });
       if (upper) {
-        const on = i === upper.k && t > 0.01 && t < 0.6 && clear > 0.02;
+        const on = i === upper.k && t > 0 && clear > 0.02;
         upper.style.visibility = on ? "visible" : "hidden";
         if (on) {
           fade(upper, clear);
           const shift = upper.at - cam;
           upper.style.transform = `translate3d(${shift.toFixed(2)}px,0,0)`;
-          const wide = upperTrain.offsetWidth;
-          upperTrain.style.transform = `translate3d(${(mix(W * 1.02, -wide - 40, clamp((t - 0.11) / 0.4, 0, 1)) - shift).toFixed(2)}px,0,0)`;
+          const progress = clamp((W - shift) / (W + upper.span), 0, 1);
+          upperTrain.style.transform = `translate3d(${((upper.span - upperTrain.offsetWidth) * progress).toFixed(2)}px,0,0)`;
         }
       }
     }
@@ -1519,17 +1522,14 @@ const createAce = ({ act, him, view, clip, scale }) => {
       const q = on ? (t - from) / (to - from) : -1;
       const seen = on ? smooth((q + 0.08) / 0.12) * smooth((1.06 - q) / 0.1) * clear : 0;
       show(talk, seen, q);
-      if (talk.dark) {
-        const [a, b] = talk.tunnel;
-        const d = on ? (t - a - 0.012) / (b - a - 0.02) : -1;
-        show(talk.darkTalk ||= { el: talk.dark, words: $$("span", talk.dark) }, on ? smooth(d / 0.1) * smooth((1 - d) / 0.1) * clear : 0, d);
-      }
     });
 
     const pull = smooth(t / 0.3) * smooth((1 - t) / 0.3);
     const sway = Math.min(1, Math.abs(speed) / 26);
-    const aboard = i < LEAVES || (i === LEAVES && t < 0.745);
-    const riding = i === LEAVES ? t > 0.63 : i > LEAVES && i <= SWAPS;
+    // Time the handoff against the tunnel itself, independent of the approach to it.
+    const crossing = (t - entrance) / (exit - entrance);
+    const aboard = i < LEAVES || (i === LEAVES && crossing < 0.87);
+    const riding = i === LEAVES ? crossing > 0.36 : i > LEAVES && i <= SWAPS;
     const driving = i >= SWAPS && (i > SWAPS || t > 0.1);
     // The change of vehicle, as a share of the halt: he walks round the car and gets in on the far side.
     const [stopsAt, goesAt, halfway] = talks[SWAPS].change;
@@ -1546,7 +1546,7 @@ const createAce = ({ act, him, view, clip, scale }) => {
     /* the train */
     if (aboard || (flies && i <= LEAVES)) {
       // In the tunnel he gets up, and the train goes on without him.
-      const ahead = i === LEAVES ? clamp((t - 0.6) / 0.14, 0, 1) * clear : 0;
+      const ahead = i === LEAVES ? clamp((crossing - 0.22) / 0.62, 0, 1) * clear : 0;
       front = mix(mix(NOSE, CRUISE, pull), CRUISE, rush) - glide;
       const nose = front + ahead * ahead * (W - CRUISE + 2076 * size + 160);
       train.style.transform = `translate3d(${nose.toFixed(2)}px,${(T + Math.sin(cam * 0.021) * 0.7 * sway).toFixed(2)}px,0) scale(${size})`;
@@ -1555,7 +1555,7 @@ const createAce = ({ act, him, view, clip, scale }) => {
         wheels.forEach((wheel) => { wheel.style.transform = roll; });
       }
       dress(seat, acting(now, i, t));
-      const up = i === LEAVES && !flies ? smooth((t - 0.572) / 0.026) : 0;
+      const up = i === LEAVES && !flies ? smooth((crossing - 0.1) / 0.12) : 0;
       if (seat.up !== up) { seat.up = up; seat.style.transform = up ? `translate(${(-190 * up).toFixed(1)}px,${(-9 * Math.sin(up * 9.4) ** 2).toFixed(1)}px)` : ""; }
     }
 
@@ -1564,8 +1564,8 @@ const createAce = ({ act, him, view, clip, scale }) => {
     const off = Boolean(stood && now - stood > 260 && ACTS[stops[i].id]);
     let beside = 0;
     if (riding) {
-      const arrive = clamp((t - 0.63) / 0.11, 0, 1);
-      const at = i === LEAVES ? mix(mix(-170 * size, ROLL, 1 - (1 - arrive) ** 3), KERB, smooth((t - 0.86) / 0.14))
+      const arrive = clamp((crossing - 0.36) / 0.48, 0, 1);
+      const at = i === LEAVES ? mix(mix(-170 * size, ROLL, 1 - (1 - arrive) ** 3), KERB, smooth((t - 0.76) / 0.24))
         : i < SWAPS ? mix(KERB, ROLL, pull)
         : t < stopsAt ? mix(mix(KERB, ROLL, smooth(t / (stopsAt * 0.4))), HALT, smooth((t - stopsAt * 0.45) / (stopsAt * 0.55)))
         : HALT - passed;

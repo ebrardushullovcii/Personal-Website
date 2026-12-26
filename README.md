@@ -10,7 +10,7 @@ _The homepage in December 2026. [Open the website](https://ebrar-dushullovci.net
 
 There is no frontend framework. Content lives in `data.js`; `site.js` and `lib/html.js` render it. The static build writes the root `index.html` and deployable `dist/` folder. Netlify builds and publishes `main`.
 
-The front page is `designs/story/`, one trip with eleven stops. Scrolling moves it along the line: a train through the working years, an electric scooter out of the tunnel after hours, then a car through the Alps to a cabin in the woods. At a stop, scrolling makes time pass instead, so the whole trip is one day, from before sunrise to the next sunrise, and each stop has a small working model of what was built there.
+The front page is `designs/story/`, one trip with eleven stops. Scrolling takes you by train to Orderific, by electric scooter to TestingMill, then by car through the rest of the stops and over the Alps to a cabin in the woods. At a stop, scrolling makes time pass instead, so the whole trip is one day, from before sunrise to the next sunrise, and each stop has a small working model of what was built there.
 
 - `render.js` holds the stops, their words and the sentences in between
 - `train.js`, `scooter.js`, `seal.js`, `drivein.js`, `grill.js` and `snow.js` draw the things in the scene at build time, as SVG, from measurements of the real ones

@@ -1,4 +1,4 @@
-// "The ride": the career as one night train. Scrolling moves it along the line; standing still lets each stop play.
+// "The ride": one day by train, scooter and car. Scrolling moves it along the line; standing still lets each stop play.
 // Stops are the engineering work. Everything before it is a station the train passes without stopping.
 // Without JavaScript or with reduced motion, the same stops are simply stacked down the page.
 import { accent, arrow, arrowUpRight, companionPicture, diagram, escapeHtml, head, icon, list, outcomeValue, stackLine } from "../../lib/html.js";
@@ -117,11 +117,12 @@ export const stops = [
 export const between = [
   { len: 1.9, far: 3.6, text: "My first job was in a call center. *By 2019 I was a developer.*", passing: [["Sales desk", "2016"], ["Help desk", "2017"], ["Marketing", "2018"]] },
   { len: 1.8, far: 3.5, via: "desert", text: "For almost two years I ran customer experience. *Then I went back to engineering.*", passing: [["Restaurant visits", "Dubai"]] },
-  { len: 1, far: 2 },
-  { len: 1, far: 2 },
-  { len: 1, far: 2 },
-  { len: 3.4, far: 8, via: "night", upper: true, tunnel: [0.55, 0.775], text: "New developers needed four weeks to get going. *I got it down to ten days.*", dark: "After hours, I build things *I want to use*." },
+  // Leave the train after Orderific, ride the scooter for TestingMill, then drive the rest of the way.
+  { len: 2, far: 4.8, tunnel: [0.24, 0.62] },
   { len: 2.5, far: 3, change: [0.36, 0.7, 0.45] },
+  { len: 1.9, far: 4, upper: true, text: "New developers needed four weeks to get going. *I got it down to ten days.*" },
+  { len: 1.5, far: 3.2, via: "night", centered: true, text: "After hours, I build things *I want to use*." },
+  { len: 1, far: 2 },
   { len: 1, far: 2 },
   { len: 1.2, far: 2.4, via: "alpsnight" },
   { len: 1.9, far: 3.9 },
@@ -132,7 +133,7 @@ const upperFacts = [["Infotech, 2022 to 2026", ".NET consultant"], ["End-of-day 
 
 // The same journey in three pictures, for whoever does not get the moving one. Nobody else downloads them.
 const still = (name) => `\n        <div class="still still-${name}" aria-hidden="true"></div>`;
-const STILLS = { 0: still("train"), 5: still("scooter"), 8: still("car") };
+const STILLS = { 0: still("train"), [ROAD]: still("scooter"), [between.findIndex((item) => item.change)]: still("car") };
 
 const words = (text = "") => accent(text).split(/(<em>.*?<\/em>)/).map((part) => {
   const em = part.startsWith("<em>");
@@ -152,8 +153,7 @@ const stopHtml = (stop, i) => `
           <div class="show">${i === 0 ? board() : stop.show}</div>
         </section>`;
 const betweenHtml = (item, i) => `
-        <p class="between${/\*\.?$/.test(item.text) ? " beat" : ""}" data-between="${i}" data-len="${item.len}" data-far="${item.far}"${item.via ? ` data-via="${item.via}"` : ""}${item.tunnel ? ` data-tunnel="${item.tunnel.join()}"` : ""}${item.change ? ` data-change="${item.change.join()}"` : ""}>${words(item.text)}</p>
-        ${item.dark ? `<p class="between in-tunnel" data-dark="${i}">${words(item.dark)}</p>` : ""}
+        <p class="between${/\*\.?$/.test(item.text) ? " beat" : ""}${item.centered ? " centered" : ""}" data-between="${i}" data-len="${item.len}" data-far="${item.far}"${item.via ? ` data-via="${item.via}"` : ""}${item.tunnel ? ` data-tunnel="${item.tunnel.join()}"` : ""}${item.change ? ` data-change="${item.change.join()}"` : ""}>${words(item.text)}</p>
         ${(item.passing || []).map(([name, year], k) => `<p class="passing" data-pass="${i}" data-at="${(0.2 + k * 0.245).toFixed(3)}"><b>${year}</b><span>${name}</span></p>`).join("")}
         ${item.upper ? `<div class="upper" data-upper="${i}"><ul class="upper-train">${upperFacts.map(([a, b]) => `<li><span>${a}</span><strong>${b}</strong></li>`).join("")}</ul></div>` : ""}`;
 
